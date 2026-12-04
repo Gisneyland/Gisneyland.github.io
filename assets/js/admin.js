@@ -2637,7 +2637,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const mappedCount = [...locationCounts.values()].reduce((total, location) => total + location.count, 0);
     const modeLabels = { all: '總篩檢', hiv: 'HIV', syphilis: '梅毒' };
-    screeningMapSummary.textContent = `${modeLabels[mapMode]}：${mapResponses.length} 筆紀錄，陽性 ${totalPositiveCount} 件，${mappedCount} 筆可定位`;
+    screeningMapSummary.textContent = `${modeLabels[mapMode]}：${mapResponses.length} 筆紀錄，陽性 ${totalPositiveCount} 件，${mappedCount} 筆可定位${mappedCount < mapResponses.length ? `，${mapResponses.length - mappedCount} 筆找不到地點（可在紀錄的「修正填答」中重新選擇地點）` : ''}`;
     renderScreeningMap([...locationCounts.values()], totalPositiveCount, mapResponses.length);
   }
 
@@ -2662,13 +2662,41 @@ document.addEventListener('DOMContentLoaded', () => {
     return values.some(value => typeof value === 'string' && value.startsWith(`${mode}_`));
   }
 
+  function parseCoordinates(value) {
+    const parts = Array.isArray(value) ? value : String(value ?? '').split(',');
+    const coordinates = parts.length === 2 && parts.every(part => String(part).trim() !== '') ? parts.map(Number) : null;
+    return coordinates && window.AdminPlacePicker.validCoordinates(coordinates) ? coordinates : null;
+  }
+
+  // 前台選點／後台修改時存下的座標最準確：優先對應到最近的常用地點，否則以座標自成一個熱區。
+  const coordinatePlaces = new Map();
+  function findPlaceByCoordinates(response) {
+    const coordinates = parseCoordinates(response.response_data?.screening_place_coordinates);
+    if (!coordinates) return null;
+    const nearest = screeningPlaces
+      .map(place => ({ place, km: distanceBetweenKm(coordinates[1], coordinates[0], Number(place.coordinates?.[1]), Number(place.coordinates?.[0])) }))
+      .filter(item => Number.isFinite(item.km) && item.km <= 0.15)
+      .sort((left, right) => left.km - right.km)[0];
+    if (nearest) return nearest.place;
+    const key = coordinates.map(item => item.toFixed(3)).join(',');
+    if (!coordinatePlaces.has(key)) {
+      const label = String(response.response_data?.screening_place || '').trim() || key;
+      coordinatePlaces.set(key, { name: `座標：${label}`, label, coordinates });
+    }
+    return coordinatePlaces.get(key);
+  }
+
   function findScreeningPlace(response) {
+    const byCoordinates = findPlaceByCoordinates(response);
+    if (byCoordinates) return byCoordinates;
     const normalizedLocation = normalizePlace(String(response.response_data?.screening_place || '').trim());
     if (!normalizedLocation) return null;
-    return screeningPlaces.find(place => [place.name, place.label, ...(place.aliases || [])]
-      .map(normalizePlace)
-      .filter(Boolean)
-      .some(alias => normalizedLocation.includes(alias))) || null;
+    const aliasesOf = place => [place.name, place.label, String(place.label || '').split('、')[0], ...(place.aliases || [])]
+      .map(normalizePlace).filter(Boolean);
+    return screeningPlaces.find(place => aliasesOf(place).some(alias => normalizedLocation.includes(alias)))
+      // 填寫內容比別名短或只是片段（如「風城」）時，反向比對。
+      || screeningPlaces.find(place => normalizedLocation.length >= 3 && aliasesOf(place).some(alias => alias.includes(normalizedLocation)))
+      || null;
   }
 
   function initializeMapToggle() {
@@ -3326,7 +3354,7 @@ document.addEventListener('DOMContentLoaded', () => {
     return fields;
   }
 
-  function createResponseFieldControl(key, value) {
+  function createResponseFieldControl(key, value, coordinatesValue) {
     const id = `response-edit-${key}`;
     const optionLabels = { ...(RESPONSE_VALUE_LABELS[key] || {}), ...(RESPONSE_EXTRA_OPTIONS[key] || {}) };
     if (key === 'screening_interpretation') {
@@ -3354,6 +3382,15 @@ document.addEventListener('DOMContentLoaded', () => {
       wrapper.dataset.editKind = 'checks';
       wrapper.dataset.editKey = key;
       return wrapper;
+    }
+    if (key === 'screening_place') {
+      const picker = window.AdminPlacePicker.create({
+        value: value === undefined || value === null ? '' : String(value),
+        coordinates: parseCoordinates(coordinatesValue),
+        localPlaces: screeningPlaces
+      });
+      picker.dataset.editKey = key;
+      return picker;
     }
     const isBoolean = typeof value === 'boolean'
       || (value === undefined && RESPONSE_BOOLEAN_FIELD_PATTERN.test(key));
@@ -3388,6 +3425,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function readResponseFieldControl(control) {
     const kind = control.dataset.editKind;
+    if (kind === 'place') return control.getValue() || undefined;
     if (kind === 'checks') {
       return [...control.querySelectorAll('input:checked')].map(input => input.value);
     }
@@ -3438,7 +3476,7 @@ document.addEventListener('DOMContentLoaded', () => {
       keys.forEach(key => {
         const field = document.createElement('div');
         field.className = 'response-edit-field';
-        const control = createResponseFieldControl(key, data[key]);
+        const control = createResponseFieldControl(key, data[key], data.screening_place_coordinates);
         const label = document.createElement('label');
         label.textContent = RESPONSE_FIELD_LABELS[key] || humanizeFieldName(key);
         if (control.id) label.htmlFor = control.id;
@@ -3486,6 +3524,11 @@ document.addEventListener('DOMContentLoaded', () => {
         const value = readResponseFieldControl(control);
         if (value === undefined || (Array.isArray(value) && !value.length)) delete nextData[key];
         else nextData[key] = value;
+        if (control.dataset.editKind === 'place') {
+          const coordinates = value === undefined ? null : control.getCoordinates();
+          if (coordinates) nextData.screening_place_coordinates = coordinates.map(item => Number(item.toFixed(6))).join(',');
+          else delete nextData.screening_place_coordinates;
+        }
       });
       const markComplete = draft && complete.checked;
       if (markComplete && !hasResponseValue(nextData.screener)) {

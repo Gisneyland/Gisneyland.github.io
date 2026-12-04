@@ -1071,6 +1071,7 @@ function applyPreferredScreeningPlace(staffSessionReady) {
 function initializeScreeningPlace(inputId = 'screening_place', idPrefix = 'screening-place', locateButtonId = 'screening-locate-button') {
   const input = document.getElementById(inputId);
   const locateButton = document.getElementById(locateButtonId);
+  const coordinatesInput = document.getElementById(`${inputId}_coordinates`);
   const suggestions = document.getElementById(`${idPrefix}-suggestions`);
   const status = document.getElementById(`${idPrefix}-status`);
   const map = document.getElementById(`${idPrefix}-map`);
@@ -1149,6 +1150,16 @@ function initializeScreeningPlace(inputId = 'screening_place', idPrefix = 'scree
     }
   };
 
+  // 儲存選定地點的座標，讓後台熱區不必只靠文字比對。
+  let coordinatesLabel = '';
+  const syncCoordinates = () => {
+    if (!coordinatesInput) return;
+    coordinatesInput.value = currentPosition && input.value.trim()
+      ? currentPosition.map(value => Number(value).toFixed(6)).join(',')
+      : '';
+    coordinatesLabel = input.value;
+  };
+
   const showMap = coordinates => {
     const [longitude, latitude] = coordinates || [];
     if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return;
@@ -1168,6 +1179,7 @@ function initializeScreeningPlace(inputId = 'screening_place', idPrefix = 'scree
           input.value = label;
           lastLocatedLabel = label;
         }
+        syncCoordinates();
       };
       placeMarker.on('dragend', () => updateFromMap(placeMarker.getLatLng()));
       leafletMap.on('click', event => {
@@ -1206,6 +1218,7 @@ function initializeScreeningPlace(inputId = 'screening_place', idPrefix = 'scree
         lastLocatedLabel = '';
         currentPosition = place.coordinates;
         if (currentPosition) showMap(currentPosition);
+        syncCoordinates();
         clearLocationError();
         closeSuggestions();
       });
@@ -1334,6 +1347,7 @@ function initializeScreeningPlace(inputId = 'screening_place', idPrefix = 'scree
 
   input.addEventListener('input', () => {
     if (input.value !== lastLocatedLabel) lastLocatedLabel = '';
+    if (coordinatesInput && input.value !== coordinatesLabel) coordinatesInput.value = '';
     clearTimeout(nominatimTimer);
     photonRequest?.abort();
     nominatimRequest?.abort();
@@ -1366,6 +1380,7 @@ function initializeScreeningPlace(inputId = 'screening_place', idPrefix = 'scree
         input.value = label;
         lastLocatedLabel = label;
       }
+      syncCoordinates();
     }, error => {
       locateButton.disabled = false;
       showLocationError(error.code === 1
@@ -1412,6 +1427,7 @@ function initializeScreeningPlace(inputId = 'screening_place', idPrefix = 'scree
     searchRevision += 1;
     currentPosition = null;
     lastLocatedLabel = '';
+    if (coordinatesInput) coordinatesInput.value = '';
     closeSuggestions();
     clearLocationError();
     map.hidden = true;
@@ -2401,7 +2417,7 @@ function applyGoogleTranslation(language, attempts = 20, menuOpened = false) {
 
 /* 受檢者先送出為草稿，篩檢員之後在後台補完篩檢結果。 */
 const draftScreenerFields = [
-  'screener', 'screening_at', 'screening_place', 'screening_interpretation', 'hiv_window_period',
+  'screener', 'screening_at', 'screening_place', 'screening_place_coordinates', 'screening_interpretation', 'hiv_window_period',
   'hiv_positive_appointment', 'hiv_positive_address', 'hiv_positive_notes', 'hiv_positive_contact_phone'
 ];
 
