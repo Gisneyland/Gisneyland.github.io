@@ -1443,9 +1443,12 @@ function initializeScreeningPlace(inputId = 'screening_place', idPrefix = 'scree
     map.hidden = true;
     setInfoOpen(false);
   };
+  const form = input.form;
+  form?.addEventListener('reset', reset);
   // 動態新增／移除的欄位需要解除全域監聽並釋放地圖。
   reset.destroy = () => {
     reset();
+    form?.removeEventListener('reset', reset);
     document.removeEventListener('keydown', onDocumentKeydown);
     document.removeEventListener('pointerdown', onDocumentPointerdown);
     leafletMap?.remove();

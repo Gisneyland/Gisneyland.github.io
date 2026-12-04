@@ -80,6 +80,9 @@ function frontend() {
     'screening-place-map-canvas', 'screening-place-info-button', 'screening-place-info-popover'];
   const elements = Object.fromEntries(ids.map(id => [id, element()]));
   elements['screening-place-info-button'].parentElement = element();
+  const form = { listeners: {}, addEventListener(type, callback) { this.listeners[type] = callback; },
+    removeEventListener(type, callback) { if (this.listeners[type] === callback) delete this.listeners[type]; } };
+  elements.screening_place.form = form;
   const requests = [];
   const gps = [];
   const mapHandlers = {};
@@ -96,7 +99,7 @@ function frontend() {
   const source = read('assets/js/main.js');
   vm.runInContext(source.slice(source.indexOf('function initializeScreeningPlace('), source.indexOf('function initializeLocationPickers(')), context);
   const reset = context.initializeScreeningPlace();
-  return { elements, requests, gps, mapHandlers, reset };
+  return { elements, requests, gps, mapHandlers, form, reset };
 }
 
 const response = label => ({ ok: true, json: async () => ({ features: [{ properties: { name: label } }] }) });
@@ -147,4 +150,24 @@ test('frontend ignores GPS results after manual changes or reset', () => {
   reset();
   gps[1].failure({ code: 1 });
   assert.equal(e['screening-place-status'].hidden, true);
+});
+
+test('native form reset invalidates pending location results and removes its handler on destroy', async () => {
+  const { elements: e, gps, requests, form, reset } = frontend();
+  e['screening-locate-button'].listeners.click();
+  gps[0].success({ coords: { longitude: 120, latitude: 24 } });
+  e['screening-locate-button'].listeners.click();
+
+  form.listeners.reset();
+  e.screening_place.value = '';
+  e.screening_place_coordinates.value = '';
+  gps[1].success({ coords: { longitude: 121, latitude: 25 } });
+  requests[0].resolve(response('stale reverse lookup'));
+  await flush();
+
+  assert.equal(e.screening_place.value, '');
+  assert.equal(e.screening_place_coordinates.value, '');
+
+  reset.destroy();
+  assert.equal(form.listeners.reset, undefined);
 });
