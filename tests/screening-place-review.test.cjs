@@ -1,0 +1,150 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const test = require('node:test');
+const vm = require('node:vm');
+
+const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+
+function element() {
+  return {
+    value: '', hidden: false, disabled: false, dataset: {}, children: [], listeners: {},
+    setAttribute() {}, append(...children) { this.children.push(...children); },
+    replaceChildren(...children) { this.children = children; },
+    addEventListener(type, callback) { this.listeners[type] = callback; },
+    dispatchEvent() {}, contains() { return false; }, focus() {},
+    get childElementCount() { return this.children.length; }
+  };
+}
+
+function deferred() {
+  let resolve;
+  const promise = new Promise(done => { resolve = done; });
+  return { promise, resolve };
+}
+
+test('coordinate hotspots have stable distinct keys and reflect current records', () => {
+  const source = read('assets/js/admin.js');
+  const code = source.slice(source.indexOf('  function parseCoordinates('), source.indexOf('  function initializeMapToggle()'));
+  const context = vm.createContext({
+    window: { AdminPlacePicker: { validCoordinates: () => true } },
+    screeningPlaces: [], distanceBetweenKm: () => Infinity, normalizePlace: value => value
+  });
+  vm.runInContext(code, context);
+  const response = (place, coordinates) => ({ response_data: {
+    screening_place: place, screening_place_coordinates: coordinates
+  } });
+  const first = context.findScreeningPlace(response('同名', '120.1001,24.1001'));
+  const different = context.findScreeningPlace(response('同名', '121.1001,25.1001'));
+  const edited = context.findScreeningPlace(response('新名稱', '120.1002,24.1002'));
+  assert.notEqual(context.placeKey(first), context.placeKey(different));
+  assert.equal(context.placeKey(first), context.placeKey(edited));
+  assert.equal(edited.label, '新名稱');
+  assert.deepEqual(Array.from(edited.coordinates), [120.1002, 24.1002]);
+});
+
+test('admin GPS callbacks cannot overwrite a later choice or report stale errors', async () => {
+  const callbacks = [];
+  const window = { setTimeout, requestAnimationFrame() {}, AdminPlaceSearch: { reverse: async () => [] } };
+  const context = vm.createContext({
+    window, document: { createElement: element }, navigator: { geolocation: {
+      getCurrentPosition(success, failure) { callbacks.push({ success, failure }); }
+    } }, Event, AbortController
+  });
+  vm.runInContext(read('assets/js/admin-place-picker.js'), context);
+  const picker = window.AdminPlacePicker.create({
+    value: '', coordinates: [120, 24], localPlaces: [{ label: 'landmark', coordinates: [121, 25] }]
+  });
+  const [controls, actions, status] = picker.children;
+  const [pickerBox] = controls.children;
+  const [input, options] = pickerBox.children;
+  const locate = actions.children[1];
+  locate.listeners.click();
+  input.listeners.focus();
+  options.children[0].listeners.click();
+  callbacks[0].success({ coords: { latitude: 26, longitude: 122 } });
+  assert.equal(picker.getValue(), 'landmark');
+  assert.deepEqual(Array.from(picker.getCoordinates()), [121, 25]);
+  locate.listeners.click();
+  input.value = 'manual';
+  input.listeners.input();
+  callbacks[1].failure();
+  assert.notEqual(status.textContent, '無法取得目前位置；請確認瀏覽器定位權限，或在地圖上選點。');
+  assert.equal(picker.getValue(), 'manual');
+  assert.equal(picker.getCoordinates(), null);
+});
+
+function frontend() {
+  const ids = ['screening_place', 'screening-locate-button', 'screening_place_coordinates',
+    'screening-place-suggestions', 'screening-place-status', 'screening-place-map',
+    'screening-place-map-canvas', 'screening-place-info-button', 'screening-place-info-popover'];
+  const elements = Object.fromEntries(ids.map(id => [id, element()]));
+  elements['screening-place-info-button'].parentElement = element();
+  const requests = [];
+  const gps = [];
+  const mapHandlers = {};
+  const marker = { addTo() { return this; }, on() {}, setLatLng() {} };
+  const map = { setView() { return this; }, on(name, callback) { mapHandlers[name] = callback; }, invalidateSize() {}, remove() {} };
+  const window = { L: { map: () => map, marker: () => marker, tileLayer: () => ({ addTo() {} }) },
+    requestAnimationFrame: callback => callback() };
+  const context = vm.createContext({
+    window, document: { getElementById: id => elements[id], createElement: element, addEventListener() {}, removeEventListener() {} },
+    navigator: { geolocation: { getCurrentPosition(success, failure) { gps.push({ success, failure }); } } },
+    fetch: () => { const request = deferred(); requests.push(request); return request.promise; },
+    URLSearchParams, AbortController, setTimeout, clearTimeout
+  });
+  const source = read('assets/js/main.js');
+  vm.runInContext(source.slice(source.indexOf('function initializeScreeningPlace('), source.indexOf('function initializeLocationPickers(')), context);
+  const reset = context.initializeScreeningPlace();
+  return { elements, requests, gps, mapHandlers, reset };
+}
+
+const response = label => ({ ok: true, json: async () => ({ features: [{ properties: { name: label } }] }) });
+const flush = () => new Promise(resolve => setImmediate(resolve));
+
+test('frontend map selection synchronizes immediately and ignores stale reverse lookups', async () => {
+  const { elements: e, requests, gps, mapHandlers, reset } = frontend();
+  e['screening_place'].value = 'old landmark';
+  e['screening-locate-button'].listeners.click();
+  gps[0].success({ coords: { longitude: 120, latitude: 24 } });
+  assert.equal(e.screening_place.value, '24.00000, 120.00000');
+  assert.equal(e.screening_place_coordinates.value, '120.000000,24.000000');
+  mapHandlers.click({ latlng: { lng: 121, lat: 25 } });
+  assert.equal(e.screening_place.value, '25.00000, 121.00000');
+  assert.equal(e.screening_place_coordinates.value, '121.000000,25.000000');
+  requests[1].resolve(response('new'));
+  await flush();
+  requests[0].resolve(response('old'));
+  await flush();
+  assert.equal(e.screening_place.value, 'new');
+  assert.equal(e.screening_place_coordinates.value, '121.000000,25.000000');
+  mapHandlers.click({ latlng: { lng: 122, lat: 26 } });
+  e.screening_place.value = 'manual';
+  e.screening_place.listeners.input();
+  requests[2].resolve(response('stale'));
+  await flush();
+  assert.equal(e.screening_place.value, 'manual');
+  assert.equal(e.screening_place_coordinates.value, '');
+  mapHandlers.click({ latlng: { lng: 123, lat: 27 } });
+  reset();
+  e.screening_place.value = '';
+  requests[3].resolve(response('stale after reset'));
+  await flush();
+  assert.equal(e.screening_place.value, '');
+  assert.equal(e.screening_place_coordinates.value, '');
+});
+
+test('frontend ignores GPS results after manual changes or reset', () => {
+  const { elements: e, gps, requests, reset } = frontend();
+  e['screening-locate-button'].listeners.click();
+  e.screening_place.value = 'manual';
+  e.screening_place.listeners.input();
+  gps[0].success({ coords: { longitude: 120, latitude: 24 } });
+  assert.equal(e.screening_place.value, 'manual');
+  assert.equal(e.screening_place_coordinates.value, '');
+  assert.equal(requests.length, 0);
+  e['screening-locate-button'].listeners.click();
+  reset();
+  gps[1].failure({ code: 1 });
+  assert.equal(e['screening-place-status'].hidden, true);
+});

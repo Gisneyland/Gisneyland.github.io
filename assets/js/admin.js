@@ -2482,7 +2482,7 @@ document.addEventListener('DOMContentLoaded', () => {
           && uploadState.pending.some(entry => entry.unit === uploadFilter.value.slice('needs-upload-'.length)));
       const submittedAt = new Date(response.created_at).getTime();
       const matchesRange = !rangeValid || (Number.isFinite(submittedAt) && submittedAt >= rangeStart && submittedAt <= rangeEnd);
-      const matchesPlace = ignorePlace || !selectedMapPlace || findScreeningPlace(response)?.name === selectedMapPlace;
+      const matchesPlace = ignorePlace || !selectedMapPlace || placeKey(findScreeningPlace(response)) === selectedMapPlace;
       const matchesTask = matchesTaskFilter(response);
       const matchesMode = matchesScreeningMode(response, mapMode);
       const matchesStatus = !statusFilter || statusFilter.value === 'all'
@@ -2627,8 +2627,9 @@ document.addEventListener('DOMContentLoaded', () => {
       const matchedPlace = findScreeningPlace(response);
       if (!matchedPlace) return;
       const positiveCount = getPositiveResultCountForMap(response, mapMode);
-      const previousLocation = locationCounts.get(matchedPlace.name);
-      locationCounts.set(matchedPlace.name, {
+      const key = placeKey(matchedPlace);
+      const previousLocation = locationCounts.get(key);
+      locationCounts.set(key, {
         place: matchedPlace,
         count: (previousLocation?.count || 0) + 1,
         positiveCount: (previousLocation?.positiveCount || 0) + positiveCount
@@ -2669,7 +2670,10 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // 前台選點／後台修改時存下的座標最準確：優先對應到最近的常用地點，否則以座標自成一個熱區。
-  const coordinatePlaces = new Map();
+  function placeKey(place) {
+    return place ? (place.key || `place:${place.name}`) : null;
+  }
+
   function findPlaceByCoordinates(response) {
     const coordinates = parseCoordinates(response.response_data?.screening_place_coordinates);
     if (!coordinates) return null;
@@ -2678,12 +2682,9 @@ document.addEventListener('DOMContentLoaded', () => {
       .filter(item => Number.isFinite(item.km) && item.km <= 0.15)
       .sort((left, right) => left.km - right.km)[0];
     if (nearest) return nearest.place;
-    const key = coordinates.map(item => item.toFixed(3)).join(',');
-    if (!coordinatePlaces.has(key)) {
-      const label = String(response.response_data?.screening_place || '').trim() || key;
-      coordinatePlaces.set(key, { name: `座標：${label}`, label, coordinates });
-    }
-    return coordinatePlaces.get(key);
+    const coordinateKey = coordinates.map(item => item.toFixed(3)).join(',');
+    const label = String(response.response_data?.screening_place || '').trim() || coordinateKey;
+    return { key: `coordinates:${coordinateKey}`, name: `座標：${label}`, label, coordinates };
   }
 
   function findScreeningPlace(response) {
@@ -2727,7 +2728,7 @@ document.addEventListener('DOMContentLoaded', () => {
       filters.push({ label: `篩檢類型：${mode === 'hiv' ? 'HIV' : '梅毒'}`, clear: () => { mapModeControls.find(control => control.value === 'all').checked = true; } });
     }
     if (selectedMapPlace) {
-      filters.push({ label: `地點：${screeningPlaces.find(place => place.name === selectedMapPlace)?.label || selectedMapPlace}`, clear: () => { selectedMapPlace = null; } });
+      filters.push({ label: `地點：${selectedMapPlaceLabel()}`, clear: () => { selectedMapPlace = null; } });
     }
     selectedNationalities.forEach(country => {
       filters.push({
@@ -2792,16 +2793,21 @@ document.addEventListener('DOMContentLoaded', () => {
     renderActiveFilters();
   }
 
-  function selectMapPlace(name) {
-    selectedMapPlace = name && name !== selectedMapPlace ? name : null;
+  function selectMapPlace(key) {
+    selectedMapPlace = key && key !== selectedMapPlace ? key : null;
     currentPage = 1;
     renderResponses();
     if (selectedMapPlace) document.querySelector('.questionnaire-workspace')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
+  function selectedMapPlaceLabel() {
+    const place = responses.map(findScreeningPlace).find(item => placeKey(item) === selectedMapPlace);
+    return place?.label || place?.name || selectedMapPlace || '';
+  }
+
   function renderPlaceFilterChip() {
     placeFilterChip.hidden = !selectedMapPlace;
-    document.getElementById('place-filter-name').textContent = screeningPlaces.find(place => place.name === selectedMapPlace)?.label || selectedMapPlace || '';
+    document.getElementById('place-filter-name').textContent = selectedMapPlaceLabel();
   }
 
   function filterResponsesForMap(filteredResponses, mapMode) {
@@ -2896,13 +2902,13 @@ document.addEventListener('DOMContentLoaded', () => {
       placeName.textContent = place.label || place.name;
       placeCount.textContent = `${positiveCount} 件陽性 / ${count} 筆篩檢；篩檢量占比 ${Math.round(screeningShare * 100)}%，陽性占比 ${Math.round(positiveShare * 100)}%`;
       popup.append(placeName, placeCount);
-      const isSelected = selectedMapPlace === place.name;
+      const isSelected = selectedMapPlace === placeKey(place);
       if (isSelected) marker.setStyle({ color: '#1b3a57', weight: 4 });
       const hint = document.createElement('p');
       hint.textContent = isSelected ? '已篩選此地點，再點一次取消。' : '點選可只看此地點的紀錄。';
       popup.append(hint);
       marker.bindPopup(popup).addTo(screeningHotspotLayer);
-      marker.on('click', () => selectMapPlace(place.name));
+      marker.on('click', () => selectMapPlace(placeKey(place)));
     });
 
     if (locations.length === 1) {

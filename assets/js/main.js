@@ -1092,6 +1092,7 @@ function initializeScreeningPlace(inputId = 'screening_place', idPrefix = 'scree
   let photonRequest = null;
   let nominatimRequest = null;
   let searchRevision = 0;
+  let locationRevision = 0;
   let lastLocatedLabel = '';
   let leafletMap = null;
   let placeMarker = null;
@@ -1160,6 +1161,21 @@ function initializeScreeningPlace(inputId = 'screening_place', idPrefix = 'scree
     coordinatesLabel = input.value;
   };
 
+  const chooseMapPoint = async coordinates => {
+    const revision = ++locationRevision;
+    currentPosition = coordinates;
+    input.value = `${coordinates[1].toFixed(5)}, ${coordinates[0].toFixed(5)}`;
+    lastLocatedLabel = input.value;
+    syncCoordinates();
+    const label = await reverseGeocode(coordinates);
+    if (revision !== locationRevision) return;
+    if (label) {
+      input.value = label;
+      lastLocatedLabel = label;
+      syncCoordinates();
+    }
+  };
+
   const showMap = coordinates => {
     const [longitude, latitude] = coordinates || [];
     if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return;
@@ -1172,15 +1188,7 @@ function initializeScreeningPlace(inputId = 'screening_place', idPrefix = 'scree
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
       }).addTo(leafletMap);
       placeMarker = window.L.marker([latitude, longitude], { draggable: true }).addTo(leafletMap);
-      const updateFromMap = async position => {
-        currentPosition = [position.lng, position.lat];
-        const label = await reverseGeocode(currentPosition);
-        if (label) {
-          input.value = label;
-          lastLocatedLabel = label;
-        }
-        syncCoordinates();
-      };
+      const updateFromMap = position => chooseMapPoint([position.lng, position.lat]);
       placeMarker.on('dragend', () => updateFromMap(placeMarker.getLatLng()));
       leafletMap.on('click', event => {
         placeMarker.setLatLng(event.latlng);
@@ -1214,6 +1222,7 @@ function initializeScreeningPlace(inputId = 'screening_place', idPrefix = 'scree
       option.append(label, source);
       option.addEventListener('pointerdown', event => event.preventDefault());
       option.addEventListener('click', () => {
+        locationRevision += 1;
         input.value = place.label;
         lastLocatedLabel = '';
         currentPosition = place.coordinates;
@@ -1346,6 +1355,7 @@ function initializeScreeningPlace(inputId = 'screening_place', idPrefix = 'scree
   };
 
   input.addEventListener('input', () => {
+    locationRevision += 1;
     if (input.value !== lastLocatedLabel) lastLocatedLabel = '';
     if (coordinatesInput && input.value !== coordinatesLabel) coordinatesInput.value = '';
     clearTimeout(nominatimTimer);
@@ -1365,24 +1375,22 @@ function initializeScreeningPlace(inputId = 'screening_place', idPrefix = 'scree
   });
 
   locateButton.addEventListener('click', () => {
+    const revision = ++locationRevision;
     if (!navigator.geolocation) {
       showLocationError('此瀏覽器不支援定位，請直接輸入地點。');
       return;
     }
     clearLocationError();
     locateButton.disabled = true;
-    navigator.geolocation.getCurrentPosition(async position => {
-      currentPosition = [position.coords.longitude, position.coords.latitude];
-      showMap(currentPosition);
+    navigator.geolocation.getCurrentPosition(position => {
       locateButton.disabled = false;
-      const label = await reverseGeocode(currentPosition);
-      if (label && (!input.value.trim() || input.value === lastLocatedLabel)) {
-        input.value = label;
-        lastLocatedLabel = label;
-      }
-      syncCoordinates();
+      if (revision !== locationRevision) return;
+      const coordinates = [position.coords.longitude, position.coords.latitude];
+      showMap(coordinates);
+      chooseMapPoint(coordinates);
     }, error => {
       locateButton.disabled = false;
+      if (revision !== locationRevision) return;
       showLocationError(error.code === 1
         ? '未取得定位權限，仍可直接輸入或搜尋地點。'
         : '目前無法取得位置，請直接輸入或搜尋地點。');
@@ -1425,6 +1433,8 @@ function initializeScreeningPlace(inputId = 'screening_place', idPrefix = 'scree
     photonRequest?.abort();
     nominatimRequest?.abort();
     searchRevision += 1;
+    locationRevision += 1;
+    locateButton.disabled = false;
     currentPosition = null;
     lastLocatedLabel = '';
     if (coordinatesInput) coordinatesInput.value = '';

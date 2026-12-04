@@ -236,14 +236,19 @@
       }
     });
     locate.addEventListener('click', () => {
+      const revision = ++state.revision;
       if (!navigator.geolocation) {
         say('此瀏覽器不支援目前位置定位。');
         return;
       }
       say('正在取得目前位置…');
       navigator.geolocation.getCurrentPosition(
-        position => chooseMapPoint(position.coords.latitude, position.coords.longitude),
-        () => say('無法取得目前位置；請確認瀏覽器定位權限，或在地圖上選點。'),
+        position => {
+          if (revision === state.revision) chooseMapPoint(position.coords.latitude, position.coords.longitude);
+        },
+        () => {
+          if (revision === state.revision) say('無法取得目前位置；請確認瀏覽器定位權限，或在地圖上選點。');
+        },
         { timeout: 10000 }
       );
     });
