@@ -30,6 +30,7 @@
     input.autocomplete = 'off';
     input.placeholder = '輸入地址或選擇地標';
     input.setAttribute('role', 'combobox');
+    input.setAttribute('aria-labelledby', 'response-edit-label-screening_place');
     input.setAttribute('aria-autocomplete', 'list');
     input.setAttribute('aria-expanded', 'false');
     input.value = value;

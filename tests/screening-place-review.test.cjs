@@ -9,7 +9,7 @@ const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 function element() {
   return {
     value: '', hidden: false, disabled: false, dataset: {}, children: [], listeners: {},
-    setAttribute() {}, append(...children) { this.children.push(...children); },
+    attributes: {}, setAttribute(name, value) { this.attributes[name] = value; }, append(...children) { this.children.push(...children); },
     replaceChildren(...children) { this.children = children; },
     addEventListener(type, callback) { this.listeners[type] = callback; },
     dispatchEvent() {}, contains() { return false; }, focus() {},
@@ -58,6 +58,8 @@ test('admin GPS callbacks cannot overwrite a later choice or report stale errors
   const [controls, actions, status] = picker.children;
   const [pickerBox] = controls.children;
   const [input, options] = pickerBox.children;
+  assert.equal(input.attributes['aria-labelledby'], 'response-edit-label-screening_place');
+  assert.match(read('assets/js/admin.js'), /label\.id = `response-edit-label-\$\{key\}`/);
   const locate = actions.children[1];
   locate.listeners.click();
   input.listeners.focus();
@@ -104,6 +106,46 @@ function frontend() {
 
 const response = label => ({ ok: true, json: async () => ({ features: [{ properties: { name: label } }] }) });
 const flush = () => new Promise(resolve => setImmediate(resolve));
+
+test('scheduled place defaults include coordinates without overriding existing input', async () => {
+  const { elements: e } = frontend();
+  const source = read('assets/js/main.js');
+  const context = vm.createContext({
+    document: { getElementById: id => e[id] }, Intl, Date
+  });
+  vm.runInContext(source.slice(source.indexOf('function applyPreferredScreeningPlace('),
+    source.indexOf('function initializeScreeningPlace(')), context);
+  const preferences = { rules: [{
+    frequency: 'weekly', weekdays: [0, 1, 2, 3, 4, 5, 6],
+    startTime: '00:00', endTime: '23:59',
+    place: { label: 'custom venue', coordinates: [120.9718534, 24.8035879] }
+  }] };
+  // Use a fixed Taipei time away from the daily boundary.
+  context.Date = class extends Date {
+    constructor(...args) { super(...(args.length ? args : ['2026-12-04T04:00:00Z'])); }
+  };
+  const state = { state: 'staff', screeningPreferences: preferences };
+  context.applyPreferredScreeningPlace(Promise.resolve(state));
+  await flush();
+  assert.equal(e.screening_place.value, 'custom venue');
+  assert.equal(e.screening_place_coordinates.value, '120.971853,24.803588');
+
+  e.screening_place.value = 'manual';
+  e.screening_place.listeners.input();
+  assert.equal(e.screening_place_coordinates.value, '');
+  context.applyPreferredScreeningPlace(Promise.resolve(state));
+  await flush();
+  assert.equal(e.screening_place.value, 'manual');
+  assert.equal(e.screening_place_coordinates.value, '');
+
+  e.screening_place.value = '';
+  preferences.rules[0].place.coordinates = [999, 24];
+  e.screening_place_coordinates.value = 'stale';
+  context.applyPreferredScreeningPlace(Promise.resolve(state));
+  await flush();
+  assert.equal(e.screening_place.value, 'custom venue');
+  assert.equal(e.screening_place_coordinates.value, '');
+});
 
 test('frontend map selection synchronizes immediately and ignores stale reverse lookups', async () => {
   const { elements: e, requests, gps, mapHandlers, reset } = frontend();

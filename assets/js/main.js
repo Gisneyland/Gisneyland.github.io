@@ -1060,7 +1060,17 @@ function applyPreferredScreeningPlace(staffSessionReady) {
     ]));
     if (matchingPlaces.size !== 1) return;
 
-    input.value = [...matchingPlaces.values()][0].label;
+    const place = [...matchingPlaces.values()][0];
+    input.value = place.label;
+    const coordinatesInput = document.getElementById('screening_place_coordinates');
+    if (coordinatesInput) {
+      const coordinates = place.coordinates;
+      coordinatesInput.value = Array.isArray(coordinates) && coordinates.length === 2
+        && coordinates.every(Number.isFinite)
+        && Math.abs(coordinates[0]) <= 180 && Math.abs(coordinates[1]) <= 90
+        ? coordinates.map(value => value.toFixed(6)).join(',')
+        : '';
+    }
     if (status) {
       status.textContent = '已依目前日期與時段帶入常用地點；你仍可修改。';
       status.hidden = false;
