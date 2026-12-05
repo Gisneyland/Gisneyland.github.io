@@ -27,6 +27,7 @@ function placeReviewHarness(responses, update) {
   const panel = element();
   const dashboardStatus = element();
   const pickerOptions = [];
+  let currentResponses = responses;
   const candidates = [
     { label: 'Place A', coordinates: [120, 24] },
     { label: 'Place B', coordinates: [121, 25] }
@@ -51,6 +52,7 @@ function placeReviewHarness(responses, update) {
     },
     activeStaffProfile: {},
     dashboardStatus,
+    responses: currentResponses,
     normalizePlace: value => String(value || '').trim().toLowerCase(),
     screeningPlaces: [],
     findPlaceCandidates: () => candidates.map(place => ({ place })),
@@ -60,14 +62,41 @@ function placeReviewHarness(responses, update) {
       status.hidden = false;
       status.isError = isError;
     },
-    renderResponses() { context.renderPlaceReview(responses); }
+    renderResponses() { context.renderPlaceReview(context.responses); }
   });
   const source = read('assets/js/admin.js');
   const code = source.slice(source.indexOf('  function renderPlaceReview('),
     source.indexOf('  function getPositiveResultCountForMap('));
   vm.runInContext(`const savingPlaceReviewGroups = new Set();\n${code}\nthis.renderPlaceReview = renderPlaceReview;`, context);
-  return { context, panel, dashboardStatus, pickerOptions, render: () => context.renderPlaceReview(responses) };
+  return {
+    context, panel, dashboardStatus, pickerOptions,
+    render: () => context.renderPlaceReview(context.responses),
+    setResponses(nextResponses) { currentResponses = nextResponses; context.responses = currentResponses; }
+  };
 }
+
+test('invalid screening date ranges clear the place review panel', () => {
+  const source = read('assets/js/admin.js');
+  const start = source.indexOf('  function renderScreeningAnalytics(');
+  const end = source.indexOf('  // 找不到或有多個可能地點的紀錄', start);
+  const context = vm.createContext({
+    document: {
+      getElementById: () => ({ textContent: '' }),
+      querySelector: () => ({ value: 'all' })
+    },
+    ExternalTasksModel: { summarize: () => ({ done: 0, total: 0 }) },
+    getConsultationCode: () => '',
+    getResponseTasks: () => [],
+    filterResponsesForMap: () => null,
+    renderScreeningMap: (...args) => { context.mapArguments = args; },
+    renderPlaceReview: (...args) => { context.placeReviewArguments = args; }
+  });
+  vm.runInContext(source.slice(start, end), context);
+  context.renderScreeningAnalytics([]);
+
+  assert.deepEqual(Array.from(context.mapArguments[0]), []);
+  assert.deepEqual(Array.from(context.placeReviewArguments[0]), []);
+});
 
 test('coordinate hotspots have stable distinct keys and reflect current records', () => {
   const source = read('assets/js/admin.js');
@@ -334,4 +363,21 @@ test('place review reports failures in dashboard status and releases the group l
   assert.equal(harness.dashboardStatus.textContent, '1 筆儲存失敗，請稍後再試。');
   assert.equal(harness.dashboardStatus.isError, true);
   assert.equal(harness.panel.children[2].children[1].children[0].disabled, false);
+});
+
+test('place review applies successful saves to responses loaded during the batch', async () => {
+  const pendingUpdate = deferred();
+  const responses = [{ id: 'one', response_data: { screening_place: 'unknown' } }];
+  const harness = placeReviewHarness(responses, () => pendingUpdate.promise);
+  harness.render();
+
+  const save = harness.panel.children[2].children[1].children[0].listeners.click();
+  const reloadedResponses = [{ id: 'one', response_data: { screening_place: 'unknown' } }];
+  harness.setResponses(reloadedResponses);
+  pendingUpdate.resolve({ data: { updated_at: 'latest' }, error: null });
+  await save;
+
+  assert.equal(reloadedResponses[0].response_data.screening_place, 'Place A');
+  assert.equal(reloadedResponses[0].response_data.screening_place_coordinates, '120,24');
+  assert.equal(reloadedResponses[0].updated_at, 'latest');
 });

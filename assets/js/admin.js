@@ -2617,6 +2617,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const mapResponses = filterResponsesForMap(mapBaseResponses, mapMode);
     if (!mapResponses) {
       renderScreeningMap([]);
+      renderPlaceReview([]);
       return;
     }
 
@@ -2698,6 +2699,11 @@ document.addEventListener('DOMContentLoaded', () => {
               else {
                 item.response_data = nextData;
                 item.updated_at = updated.updated_at;
+                const currentItem = responses.find(response => response.id === item.id);
+                if (currentItem) {
+                  currentItem.response_data = nextData;
+                  currentItem.updated_at = updated.updated_at;
+                }
               }
             } catch {
               failed += 1;
