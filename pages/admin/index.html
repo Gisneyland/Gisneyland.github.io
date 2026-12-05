@@ -117,6 +117,10 @@ permalink: /admin/
         <span class="material-icons notranslate" translate="no" aria-hidden="true">campaign</span>
         <span class="admin-tab-label">新聞與活動</span>
       </button>
+      <button id="admin-tab-payments" class="admin-tab" type="button" role="tab" aria-label="收款與對帳" aria-selected="false" aria-controls="admin-panel-payments" tabindex="-1" hidden>
+        <span class="material-icons notranslate" translate="no" aria-hidden="true">payments</span>
+        <span class="admin-tab-label">收款與對帳</span>
+      </button>
       <button id="admin-tab-settings" class="admin-tab" type="button" role="tab" aria-selected="false" aria-controls="admin-panel-settings" tabindex="-1">
         <span class="material-icons notranslate" translate="no" aria-hidden="true">settings</span>
         <span class="admin-tab-label">設定</span>
@@ -510,11 +514,13 @@ permalink: /admin/
         </dialog>
     </section>
     </section>
-    <section id="admin-panel-settings" class="admin-tab-panel settings-panel" role="tabpanel" aria-labelledby="admin-tab-settings" tabindex="0" hidden>
+    {% capture account_settings %}
+      <section class="settings-group" aria-labelledby="settings-account-title">
+      <h2 id="settings-account-title" class="settings-group-title">我的帳號</h2>
       <section class="admin-panel account-settings" aria-labelledby="admin-account-title">
         <div>
           <p class="eyebrow">帳號設定</p>
-          <h2 id="admin-account-title">目前登入帳號</h2>
+          <h3 id="admin-account-title">目前登入帳號</h3>
           <p id="admin-account-email" class="admin-muted"></p>
         </div>
         <form id="account-profile-form" class="account-profile-form">
@@ -542,9 +548,14 @@ permalink: /admin/
           <p id="screener-number-status" class="admin-status" role="status" hidden></p>
         </section>
       </section>
+      </section>
+    {% endcapture %}
+    {% capture payment_method_settings %}
+      <section class="settings-group" aria-labelledby="settings-payment-title">
+      <h2 id="settings-payment-title" class="settings-group-title">付款方式</h2>
       <details id="payment-method-settings" class="admin-panel admin-disclosure" aria-labelledby="payment-method-settings-title" hidden>
         <summary class="admin-disclosure-summary">
-          <div><p class="eyebrow">付款設定</p><h2 id="payment-method-settings-title">付款方式</h2></div>
+          <div><p class="eyebrow">付款設定</p><h3 id="payment-method-settings-title">新增或編輯付款方式</h3></div>
           <span class="material-icons notranslate disclosure-chevron" translate="no" aria-hidden="true">expand_more</span>
         </summary>
         <div class="admin-disclosure-body">
@@ -593,31 +604,46 @@ permalink: /admin/
           <p id="payment-method-settings-status" class="admin-status" role="status" hidden></p>
         </div>
       </details>
-      <details id="cash-ledger" class="admin-panel admin-disclosure" aria-labelledby="cash-ledger-title" hidden>
-        <summary class="admin-disclosure-summary">
-          <div><p class="eyebrow">付款紀錄</p><h2 id="cash-ledger-title">現金收款簿</h2></div>
-          <span class="material-icons notranslate disclosure-chevron" translate="no" aria-hidden="true">expand_more</span>
-        </summary>
-        <div class="admin-disclosure-body">
+      </section>
+    {% endcapture %}
+    <section id="admin-panel-payments" class="admin-tab-panel payments-panel" role="tabpanel" aria-labelledby="admin-tab-payments" tabindex="0" hidden>
+      <h2>收款與對帳</h2>
+      <section id="cash-ledger" class="admin-panel" aria-labelledby="cash-ledger-title" hidden>
+        <h3 id="cash-ledger-title">登記現金</h3>
           <p id="cash-ledger-help" class="admin-muted">實際收款並找零後才登記。同一筆現金只用一個收款編號（HIV 與梅毒合收也只登記一次）。請勿輸入問卷編號或受檢者資料。</p>
           <form id="cash-ledger-entry" class="screening-institution-form" aria-describedby="cash-ledger-help">
             <label>收款編號（收據或收款簿流水號）
               <input name="receipt" required maxlength="40" autocomplete="off" spellcheck="false">
             </label>
-            <label>操作
-              <select name="action">
-                <option value="receive">確認現金已收</option>
-                <option value="correct" hidden disabled>更正原收款總額（0 為作廢）</option>
-                <option value="refund" hidden disabled>登記已退還的現金</option>
-              </select>
-            </label>
             <label>金額（NT$）
               <input name="amount" type="number" min="1" max="9999999" step="1" inputmode="numeric" required>
             </label>
-            <button class="admin-button" type="submit">登記現金紀錄</button>
+            <button class="admin-button" type="submit">確認現金已收</button>
           </form>
           <p id="cash-ledger-entry-status" class="admin-status" role="status" hidden></p>
           <div id="cash-ledger-review" hidden>
+            <h3>現金更正與退款</h3>
+            <p class="admin-muted">先查詢原收款編號。更正請填更正後的收款總額；退款請在實際退還現金後，填本次退還的金額。</p>
+            <form id="cash-ledger-lookup" class="screening-institution-form">
+              <label>原收款編號
+                <input name="receipt" required maxlength="40" autocomplete="off" spellcheck="false">
+              </label>
+              <button class="admin-button secondary" type="submit">查詢原收款</button>
+            </form>
+            <p id="cash-ledger-lookup-status" class="admin-status" role="status" hidden></p>
+            <form id="cash-ledger-adjustment" class="screening-institution-form" aria-describedby="cash-ledger-lookup-status" hidden>
+              <label>操作
+                <select name="action">
+                  <option value="correct">更正收款總額（未退款可填 0 作廢）</option>
+                  <option value="refund">登記已退還的現金</option>
+                </select>
+              </label>
+              <label>金額（NT$）
+                <input name="amount" type="number" min="0" max="9999999" step="1" inputmode="numeric" required disabled>
+              </label>
+              <button class="admin-button" type="submit" disabled>登記更正</button>
+            </form>
+            <p id="cash-ledger-adjustment-status" class="admin-status" role="status" hidden></p>
             <h3>現金日結（台灣時間）</h3>
             <p class="admin-muted">本日淨額為本日登記的收款加上更正、扣除退款。不含期初零用金，也不含 LINE Pay 或問卷填報金額。</p>
             <form id="cash-ledger-review-form" class="screening-institution-form">
@@ -627,11 +653,10 @@ permalink: /admin/
             <p id="cash-ledger-review-status" class="admin-status" role="status" hidden></p>
             <ul id="cash-ledger-events" class="screening-institution-list"></ul>
           </div>
-        </div>
-      </details>
+      </section>
       <details id="payment-order-lookup" class="admin-panel admin-disclosure" aria-labelledby="payment-order-lookup-title" hidden>
         <summary class="admin-disclosure-summary">
-          <div><p class="eyebrow">付款設定</p><h2 id="payment-order-lookup-title">付款訂單查詢</h2></div>
+          <div><p class="eyebrow">付款紀錄</p><h3 id="payment-order-lookup-title">LINE Pay 訂單查詢</h3></div>
           <span class="material-icons notranslate disclosure-chevron" translate="no" aria-hidden="true">expand_more</span>
         </summary>
         <div class="admin-disclosure-body">
@@ -646,6 +671,12 @@ permalink: /admin/
           <dl id="payment-order-lookup-result" class="response-details"></dl>
         </div>
       </details>
+    </section>
+    <section id="admin-panel-settings" class="admin-tab-panel settings-panel" role="tabpanel" aria-labelledby="admin-tab-settings" tabindex="0" hidden>
+      {{ account_settings }}
+      {% capture integration_settings %}
+      <section class="settings-group" aria-labelledby="settings-integration-title">
+      <h2 id="settings-integration-title" class="settings-group-title">外部連結與串接</h2>
       <details id="external-links-card" class="admin-panel admin-disclosure" aria-labelledby="external-links-title" hidden>
         <summary class="admin-disclosure-summary"><div><p class="eyebrow">待辦連結</p><h2 id="external-links-title">外國問卷與衛生局／疾管署網站</h2></div><span class="material-icons notranslate disclosure-chevron" translate="no" aria-hidden="true">expand_more</span></summary>
         <div class="admin-disclosure-body">
@@ -714,6 +745,10 @@ permalink: /admin/
         <p id="local-bureau-status" class="admin-status" role="status" hidden></p>
         </div>
       </details>
+      </section>
+      {% endcapture %}
+      <section class="settings-group" aria-labelledby="settings-screening-title">
+      <h2 id="settings-screening-title" class="settings-group-title">篩檢與排程</h2>
       <details id="screening-plan-card" class="admin-panel admin-disclosure screening-plan-card" aria-labelledby="screening-plan-title">
         <summary class="admin-disclosure-summary"><div><p class="eyebrow">篩檢規劃</p><h2 id="screening-plan-title">常用地點與時段</h2></div><span class="material-icons notranslate disclosure-chevron" translate="no" aria-hidden="true">expand_more</span></summary>
         <div class="admin-disclosure-body">
@@ -843,6 +878,11 @@ permalink: /admin/
         </ul>
         <button class="admin-button secondary" type="button" data-close-screening-plan-info>知道了</button>
       </dialog>
+      </section>
+      {{ integration_settings }}
+      {{ payment_method_settings }}
+      <section class="settings-group" aria-labelledby="settings-staff-title">
+      <h2 id="settings-staff-title" class="settings-group-title">人員與權限</h2>
       <details id="staff-management" class="admin-panel admin-disclosure staff-management" aria-labelledby="staff-management-title" hidden>
         <summary class="admin-disclosure-summary">
           <div>
@@ -882,6 +922,7 @@ permalink: /admin/
         <p id="staff-list-empty" class="admin-empty" hidden>目前沒有工作人員帳號。</p>
         </div>
       </details>
+      </section>
   </section>
 </section>
 

@@ -420,7 +420,22 @@ html[data-theme="dark"] .admin-body .content-switch-track::after { background: v
   align-items: start;
 }
 
-.account-settings h2 {
+.settings-group {
+  display: grid;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.settings-group:not(:has(> .admin-panel:not([hidden]))) {
+  display: none;
+}
+
+.settings-group-title, .payments-panel > h2 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.account-settings h3 {
   margin: 0 0 0.4rem;
   font-size: 1.1rem;
 }
@@ -631,7 +646,7 @@ html[data-theme="dark"] .admin-body .content-switch-track::after { background: v
   min-width: 0;
 }
 
-.admin-disclosure-summary h2 {
+.admin-disclosure-summary :is(h2, h3) {
   margin: 0 0 0.2rem;
   font-size: 1.05rem;
 }
@@ -3972,7 +3987,7 @@ html[data-theme="dark"] .admin-body .consultation-code-status.is-uploaded { colo
   .admin-nav .admin-tabs { flex-direction: row; gap: 0.25rem; padding-block: 0.35rem; }
   .admin-nav .admin-tab {
     flex: 1 1 0; flex-direction: column; justify-content: center; gap: 0.15rem; min-height: 3.6rem; padding: 0.35rem 0.25rem;
-    font-size: 0.78rem; white-space: normal; text-align: center;
+    min-width: 0; font-size: 0.78rem; white-space: normal; text-align: center;
   }
   .admin-nav-toggle { justify-content: center; width: auto; min-height: 1.75rem; margin: 0 auto; padding: 0 1rem; border: 0; gap: 0.25rem; font-size: 0.8rem; }
   .admin-nav.is-collapsed .admin-tabs { display: none; }

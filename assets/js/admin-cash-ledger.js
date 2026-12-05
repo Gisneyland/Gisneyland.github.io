@@ -3,23 +3,33 @@ document.addEventListener('DOMContentLoaded', () => {
   const panel = document.getElementById('cash-ledger');
   if (!client || !panel) return;
   const entry = document.getElementById('cash-ledger-entry');
-  const receipt = entry.elements.receipt;
-  const action = entry.elements.action;
-  const amount = entry.elements.amount;
   const save = entry.querySelector('button[type="submit"]');
   const entryStatus = document.getElementById('cash-ledger-entry-status');
   const review = document.getElementById('cash-ledger-review');
+  const lookup = document.getElementById('cash-ledger-lookup');
+  const lookupReceipt = lookup.elements.receipt;
+  const find = lookup.querySelector('button[type="submit"]');
+  const lookupStatus = document.getElementById('cash-ledger-lookup-status');
+  const adjustment = document.getElementById('cash-ledger-adjustment');
+  const action = adjustment.elements.action;
+  const amount = adjustment.elements.amount;
+  const adjust = adjustment.querySelector('button[type="submit"]');
+  const adjustmentStatus = document.getElementById('cash-ledger-adjustment-status');
   const reviewForm = document.getElementById('cash-ledger-review-form');
   const date = reviewForm.elements.date;
   const reviewStatus = document.getElementById('cash-ledger-review-status');
   const list = document.getElementById('cash-ledger-events');
-  const adjustments = Array.from(action.options).filter(option => option.value !== 'receive');
   const dateFormat = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Taipei', dateStyle: 'short' });
   const timeFormat = new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', timeStyle: 'medium' });
   const labels = { receive: '收款', correct: '更正', refund: '退款' };
+  const receiptPattern = /^[A-Z0-9-]{1,40}$/;
+  const pageSize = 250;
   let access = null;
   let generation = 0;
   let query = 0;
+  let receiptQuery = 0;
+  let balance = null;
+  let saving = false;
   let pending = null;
 
   function show(node, message) {
@@ -29,7 +39,27 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function syncAction() {
     amount.min = action.value === 'correct' ? '0' : '1';
-    save.textContent = { receive: '確認現金已收', correct: '登記更正', refund: '登記現金已退' }[action.value];
+    adjust.textContent = action.value === 'correct' ? '登記更正' : '登記現金已退';
+  }
+
+  function syncControls() {
+    const retryAdjustment = pending && pending.operation !== 'receive';
+    save.disabled = saving || Boolean(retryAdjustment);
+    lookupReceipt.readOnly = find.disabled = saving || Boolean(retryAdjustment);
+    adjustment.hidden = !balance || review.hidden;
+    action.disabled = amount.disabled = adjustment.hidden || saving;
+    adjust.disabled = adjustment.hidden || saving || pending?.operation === 'receive';
+  }
+
+  function normalize(input) {
+    return input.value.trim().toUpperCase();
+  }
+
+  function clearBalance() {
+    balance = null;
+    adjustment.reset();
+    syncAction();
+    syncControls();
   }
 
   function setAccess(profile) {
@@ -39,42 +69,64 @@ document.addEventListener('DOMContentLoaded', () => {
     if (access !== next || !next) {
       generation++;
       pending = null;
+      saving = false;
       entry.reset();
-      save.disabled = false;
+      lookup.reset();
+      clearBalance();
       show(entryStatus, '');
+      show(lookupStatus, '');
+      show(adjustmentStatus, '');
       show(reviewStatus, '');
       list.replaceChildren();
       date.value = dateFormat.format(new Date());
-      panel.open = false;
-      syncAction();
     }
     access = next;
     panel.hidden = !role;
     review.hidden = role !== 'administrator';
-    for (const option of adjustments) option.disabled = option.hidden = review.hidden;
+    syncControls();
   }
 
   action.addEventListener('change', syncAction);
-  entry.addEventListener('submit', async event => {
+  entry.addEventListener('submit', event => {
     event.preventDefault();
-    if (panel.hidden || save.disabled || (action.value !== 'receive' && review.hidden)) return;
-    const reference = receipt.value.trim().toUpperCase();
-    const value = amount.valueAsNumber;
-    const operation = action.value;
-    if (!/^[A-Z0-9-]{1,40}$/.test(reference) || !Object.hasOwn(labels, operation)
-      || !Number.isInteger(value) || value < Number(amount.min) || value > 9_999_999) {
-      show(entryStatus, '請輸入有效的收款編號（英文字母、數字或連字號）與整數金額。');
+    if (panel.hidden || save.disabled) return;
+    return record(normalize(entry.elements.receipt), 'receive', entry.elements.amount.valueAsNumber, entryStatus);
+  });
+
+  adjustment.addEventListener('submit', event => {
+    event.preventDefault();
+    if (panel.hidden || review.hidden || adjust.disabled || !balance || balance.reference !== normalize(lookupReceipt)) return;
+    if (!['correct', 'refund'].includes(action.value)) return;
+    return record(balance.reference, action.value, amount.valueAsNumber, adjustmentStatus);
+  });
+
+  async function record(reference, operation, value, status) {
+    const isAdjustment = operation !== 'receive';
+    if (!receiptPattern.test(reference) || !Number.isInteger(value)
+      || value < (operation === 'correct' ? 0 : 1) || value > 9_999_999) {
+      show(status, '請輸入有效的收款編號（英文字母、數字或連字號）與整數金額。');
       return;
     }
     const key = JSON.stringify([reference, operation, value]);
     if (pending && pending.key !== key) {
-      show(entryStatus, '上次登記結果未明。請先以原編號、操作與金額重試，勿另建收款。');
+      show(status, '上次登記結果未明。請先以原編號、操作與金額重試，勿另建收款。');
       return;
     }
-    pending ??= { key, id: crypto.randomUUID() };
+    if (!pending && isAdjustment) {
+      if (operation === 'correct' && value < balance.refunded) {
+        show(status, '更正後的收款總額不得低於已退款金額。');
+        return;
+      }
+      if (operation === 'refund' && value > balance.remaining) {
+        show(status, '退款金額不得超過可退餘額。');
+        return;
+      }
+    }
+    pending ??= { key, operation, id: crypto.randomUUID() };
     const current = generation;
-    save.disabled = true;
-    show(entryStatus, '正在登記…');
+    saving = true;
+    syncControls();
+    show(status, '正在登記…');
     try {
       const { error } = await client.rpc('record_cash_ledger_event', {
         p_receipt: reference, p_action: operation, p_amount: value, p_request_id: pending.id
@@ -83,25 +135,93 @@ document.addEventListener('DOMContentLoaded', () => {
       if (error) {
         const message = {
           '23505': '此收款編號已登記。請勿換編號重登同一筆現金；如需更正請聯絡管理員。',
-          '22023': '無法登記：請確認編號、操作與金額，或是否超過可退餘額。',
+          '22023': isAdjustment ? '無法登記：請重新查詢原收款，並確認可退餘額及金額。'
+            : '無法登記：請確認編號與金額。',
           '42501': '目前帳號沒有權限執行此操作。',
           'P0002': '查無原收款，請確認收款編號。'
         }[error.code];
         if (!message) throw error;
         pending = null;
-        show(entryStatus, message);
+        if (isAdjustment) {
+          clearBalance();
+          show(lookupStatus, '');
+        }
+        show(status, message);
         return;
       }
       pending = null;
-      entry.reset();
-      syncAction();
-      show(entryStatus, `${reference}：已登記${labels[operation]}。`);
-      if (!review.hidden) await loadDay();
+      if (!isAdjustment) entry.reset();
+      show(status, `${reference}：已登記${labels[operation]}。`);
+      if (!review.hidden) {
+        await Promise.all([loadDay(), isAdjustment ? loadReceipt(reference) : undefined]);
+      }
     } catch {
-      if (current === generation) show(entryStatus, '未收到登記確認。請留在此頁，以相同編號、操作與金額重試。');
+      if (current === generation) show(status, '未收到登記確認。請留在此頁，以相同編號、操作與金額重試。');
     } finally {
-      if (current === generation) save.disabled = false;
+      if (current === generation) {
+        saving = false;
+        syncControls();
+      }
     }
+  }
+
+  async function loadReceipt(reference) {
+    const current = generation;
+    const run = ++receiptQuery;
+    const isCurrent = () => current === generation && run === receiptQuery && !review.hidden
+      && reference === normalize(lookupReceipt);
+    clearBalance();
+    if (!receiptPattern.test(reference)) {
+      show(lookupStatus, '請輸入有效的收款編號（英文字母、數字或連字號）。');
+      return;
+    }
+    let gross = null;
+    let refunded = 0;
+    show(lookupStatus, '正在查詢原收款…');
+    try {
+      for (let offset = 0; ; offset += pageSize) {
+        const { data, error } = await client.from('cash_ledger_events')
+          .select('action,amount').eq('receipt', reference)
+          .order('id').range(offset, offset + pageSize - 1);
+        if (!isCurrent()) return;
+        if (error || !Array.isArray(data)) throw new Error('Cash ledger unavailable');
+        if (!offset && !data.length) {
+          show(lookupStatus, `${reference}：查無原收款。`);
+          return;
+        }
+        for (const row of data) {
+          if (row.action === (gross === null ? 'receive' : 'correct')) {
+            gross = row.amount;
+          } else if (gross !== null && row.action === 'refund') {
+            refunded += row.amount;
+          } else {
+            throw new Error('Incomplete receipt history');
+          }
+        }
+        if (data.length < pageSize) break;
+      }
+      const remaining = gross - refunded;
+      if (!Number.isInteger(gross) || !Number.isInteger(refunded) || remaining < 0) throw new Error('Invalid receipt balance');
+      const nt = value => `NT$${value.toLocaleString('zh-TW')}`;
+      balance = { reference, refunded, remaining };
+      show(lookupStatus, `${reference}｜收款總額 ${nt(gross)}｜已退款 ${nt(refunded)}｜可退餘額 ${nt(remaining)}`);
+      syncControls();
+    } catch {
+      if (isCurrent()) show(lookupStatus, '無法讀取完整的收款紀錄；請稍後重試。');
+    }
+  }
+
+  lookupReceipt.addEventListener('input', () => {
+    receiptQuery++;
+    clearBalance();
+    show(lookupStatus, '');
+    show(adjustmentStatus, '');
+  });
+  lookup.addEventListener('submit', event => {
+    event.preventDefault();
+    if (panel.hidden || review.hidden || find.disabled) return;
+    show(adjustmentStatus, '');
+    return loadReceipt(normalize(lookupReceipt));
   });
 
   async function loadDay() {
@@ -119,7 +239,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const rows = [];
     show(reviewStatus, '正在讀取現金紀錄…');
     try {
-      const pageSize = 250;
       for (let offset = 0; ; offset += pageSize) {
         const { data, error } = await client.from('cash_ledger_events')
           .select('receipt,action,amount,delta,recorded_at,actor_id')

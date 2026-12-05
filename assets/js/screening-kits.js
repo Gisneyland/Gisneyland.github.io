@@ -96,6 +96,12 @@
       paymentLink.hidden = true;
       const checkoutNote = make('p');
       checkoutNote.hidden = true;
+      const cashLink = make('a', '前往登記現金（另開視窗）');
+      cashLink.className = 'screening-kit-payment-link';
+      cashLink.target = '_blank';
+      cashLink.rel = 'noopener noreferrer';
+      cashLink.hidden = true;
+      if (showPaymentLinks && container.dataset.cashLedgerUrl) cashLink.href = container.dataset.cashLedgerUrl;
       const followUp = make('input');
       followUp.type = 'text';
       const followUpLabel = field(followUp, '');
@@ -104,10 +110,10 @@
       const retry = make('button', '重新載入付款方式');
       retry.type = 'button';
       retry.addEventListener('click', fetchMethods);
-      donation.append(make('legend', '捐款（選填，NT$）'), field(method, '付款方式'), field(amount, '金額'), instructions, paymentLink, checkoutNote, followUpLabel, paymentStatus, retry);
+      donation.append(make('legend', '捐款（選填，NT$）'), field(method, '付款方式'), field(amount, '金額'), instructions, paymentLink, checkoutNote, cashLink, followUpLabel, paymentStatus, retry);
       panel.append(donation);
       panels.append(panel);
-      return [kind, { panel, results, donation, method, amount, instructions, paymentLink, checkoutNote, followUp, followUpLabel, paymentStatus, retry, historical: null }];
+      return [kind, { panel, results, donation, method, amount, instructions, paymentLink, checkoutNote, cashLink, followUp, followUpLabel, paymentStatus, retry, historical: null }];
     }));
     let methods;
     let loading = false;
@@ -133,9 +139,10 @@
       const monitored = configured?.checkout_provider === 'line_pay';
       const cash = method?.id === 'cash' && !monitored;
       section.checkoutNote.textContent = cash
-        ? '這裡只填報捐款，不代表已收款。找零後請在後台「設定 → 現金收款簿」按實收金額登記，同一筆現金只登記一次。'
+        ? '這裡只填報捐款，不代表已收款。找零後請在後台「收款與對帳」按實收金額登記，同一筆現金只登記一次。'
         : '請先送出問卷以建立訂單，再前往付款。送出問卷不代表已收款。';
       section.checkoutNote.hidden = !cash && (!showPaymentLinks || !monitored);
+      section.cashLink.hidden = !cash || !section.cashLink.hasAttribute('href');
       const paymentUrl = showPaymentLinks && configured?.enabled && !monitored
         ? root.PaymentMethods.normalizePaymentUrl(configured.payment_url) : null;
       section.paymentLink.hidden = !paymentUrl;

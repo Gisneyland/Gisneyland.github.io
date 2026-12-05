@@ -129,9 +129,9 @@ test('site initialization and permission-gated admin interactions', {
     }) };
     window.fetch = async () => { throw new Error('External requests disabled in regression tests'); };
   ` });
-  const open = async (route, fixture) => {
+  const open = async (route, fixture, hash = '') => {
     errors.length = 0;
-    await send('Page.navigate', { url: `${origin}${route}?fixture=${fixture}` });
+    await send('Page.navigate', { url: `${origin}${route}?fixture=${fixture}${hash}` });
     await waitFor('document.readyState === "complete"');
   };
   const click = selector => evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
@@ -480,11 +480,14 @@ test('site initialization and permission-gated admin interactions', {
         storedUrl: 'payment_url' in record.screening_donations.syphilis };
       method.value = 'cash';
       method.dispatchEvent(new Event('change', { bubbles: true }));
-      return { ...checkout, hiddenAfterChange: link.hidden, cleared: !link.hasAttribute('href') };
+      const cash = panel.querySelector('a[href$="#cash-ledger"]');
+      return { ...checkout, hiddenAfterChange: link.hidden, cleared: !link.hasAttribute('href'),
+        cashHref: cash.getAttribute('href'), cashVisible: !cash.hidden, cashRel: cash.rel };
     })()`);
     assert.deepEqual(checkout, {
       hidden: false, href: 'https://pay.example.test/checkout?merchant=demo', target: '_blank', rel: 'noopener noreferrer',
-      storedUrl: false, hiddenAfterChange: true, cleared: true
+      storedUrl: false, hiddenAfterChange: true, cleared: true,
+      cashHref: '/admin/#cash-ledger', cashVisible: true, cashRel: 'noopener noreferrer'
     });
     const recorded = await evaluate(`(() => {
       const panel = screeningKitPicker.getPanel('syphilis');
@@ -696,6 +699,34 @@ test('site initialization and permission-gated admin interactions', {
     assert.deepEqual(errors, []);
   });
 
+  await t.test('cash shortcut lands in payments without exposing management to screeners', async () => {
+    await open('/admin/', 'reader', '#cash-ledger');
+    await waitFor('!document.getElementById("admin-panel-payments").hidden && !document.getElementById("cash-ledger").hidden');
+    assert.equal(await hidden('cash-ledger-review'), true);
+    assert.equal(await hidden('payment-order-lookup'), true);
+    assert.equal(await hidden('payment-method-settings'), true);
+    assert.equal(await evaluate('document.querySelector("#cash-ledger-entry input[name=amount]").value'), '');
+    await open('/admin/', 'administrator', '#cash-ledger');
+    await waitFor('!document.getElementById("admin-panel-payments").hidden && !document.getElementById("cash-ledger-review").hidden');
+    assert.equal(await hidden('payment-order-lookup'), false);
+    assert.equal(await hidden('admin-panel-settings'), true);
+    await click('#admin-tab-settings');
+    assert.equal(await hidden('admin-panel-payments'), true);
+    assert.equal(await hidden('payment-method-settings'), false);
+    await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 700, deviceScaleFactor: 1, mobile: true });
+    try {
+      assert.equal(await evaluate(`(() => {
+        const tabs = document.querySelector('.admin-tabs');
+        return tabs.clientWidth > 0 && tabs.scrollWidth <= tabs.clientWidth &&
+          getComputedStyle(document.querySelector('#admin-tab-payments .admin-tab-label')).display !== 'none' &&
+          getComputedStyle(document.querySelector('#admin-panel-settings')).gridTemplateColumns.split(' ').length === 1;
+      })()`), true);
+    } finally {
+      await send('Emulation.clearDeviceMetricsOverride');
+    }
+    assert.deepEqual(errors, []);
+  });
+
   await t.test('restricted and pending staff do not gain management access', async () => {
     await open('/admin/', 'reader');
     await waitFor('!document.getElementById("admin-dashboard").hidden');
@@ -703,9 +734,9 @@ test('site initialization and permission-gated admin interactions', {
     assert.equal(await hidden('staff-management'), true);
     assert.equal(await hidden('admin-tab-questionnaire'), false);
     assert.deepEqual(errors, []);
-    await open('/admin/', 'pending');
+    await open('/admin/', 'pending', '#cash-ledger');
     await waitFor('!document.getElementById("staff-access-gate").hidden');
-    for (const id of ['admin-tab-questionnaire', 'admin-tab-content', 'admin-tab-settings', 'staff-management']) {
+    for (const id of ['admin-tab-questionnaire', 'admin-tab-content', 'admin-tab-payments', 'admin-tab-settings', 'staff-management']) {
       assert.equal(await hidden(id), true);
     }
     assert.deepEqual(errors, []);

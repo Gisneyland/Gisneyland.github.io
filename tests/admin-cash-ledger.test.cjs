@@ -16,18 +16,28 @@ function setup(role) {
     };
   }
   const ids = ['cash-ledger', 'cash-ledger-entry', 'cash-ledger-entry-status', 'cash-ledger-review',
-    'cash-ledger-review-form', 'cash-ledger-review-status', 'cash-ledger-events'];
+    'cash-ledger-lookup', 'cash-ledger-lookup-status', 'cash-ledger-adjustment',
+    'cash-ledger-adjustment-status', 'cash-ledger-review-form', 'cash-ledger-review-status', 'cash-ledger-events'];
   const nodes = Object.fromEntries(ids.map(id => [id, element()]));
   const entry = nodes['cash-ledger-entry'];
+  const lookup = nodes['cash-ledger-lookup'];
+  const adjustment = nodes['cash-ledger-adjustment'];
   const review = nodes['cash-ledger-review-form'];
-  const button = element();
-  entry.elements = { receipt: element(), action: element(), amount: element() };
-  entry.elements.action.options = ['receive', 'correct', 'refund'].map(value => ({ value }));
-  entry.querySelector = () => button;
+  for (const form of [entry, lookup, adjustment]) {
+    form.button = element();
+    form.querySelector = () => form.button;
+  }
+  entry.elements = { receipt: element(), amount: element() };
   entry.reset = () => {
-    entry.elements.action.value = 'receive';
     entry.elements.receipt.value = '';
     entry.elements.amount.valueAsNumber = NaN;
+  };
+  lookup.elements = { receipt: element() };
+  lookup.reset = () => { lookup.elements.receipt.value = ''; };
+  adjustment.elements = { action: element(), amount: element() };
+  adjustment.reset = () => {
+    adjustment.elements.action.value = 'correct';
+    adjustment.elements.amount.valueAsNumber = NaN;
   };
   review.elements = { date: element() };
   const document = element();
@@ -37,6 +47,7 @@ function setup(role) {
   let serial = 0;
   const calls = [];
   const ranges = [];
+  const lookups = [];
   const client = {
     auth: { onAuthStateChange(fn) { signOut = () => fn('SIGNED_OUT'); } },
     rpc(name, data) {
@@ -45,12 +56,18 @@ function setup(role) {
     },
     from(table) {
       assert.equal(table, 'cash_ledger_events');
+      let receipt;
       return {
         select() { return this; },
+        eq(column, value) { assert.equal(column, 'receipt'); receipt = value; return this; },
         gte(column, value) { assert.equal(column, 'recorded_at'); ranges.push(value); return this; },
         lt(column, value) { assert.equal(column, 'recorded_at'); ranges.push(value); return this; },
-        order() { return this; },
-        range() { return client.rows; }
+        order(column) { assert.equal(column, 'id'); return this; },
+        range(from, to) {
+          if (!receipt) return client.rows ?? { data: [] };
+          lookups.push([receipt, from, to]);
+          return client.receiptRows(receipt, from, to);
+        }
       };
     }
   };
@@ -59,18 +76,25 @@ function setup(role) {
     crypto: { randomUUID: () => `id-${++serial}` }
   });
   document.events.DOMContentLoaded();
-  document.events['staff-profile-ready']({
+  const setRole = role => document.events['staff-profile-ready']({
     detail: { user_id: 'someone', account_role: role, approval_status: 'approved', privacy_consent_at: 'now' }
   });
-  return { nodes, entry, review, client, calls, ranges, signOut };
+  setRole(role);
+  return { nodes, entry, lookup, adjustment, review, client, calls, ranges, lookups, signOut, setRole };
 }
 
 test('screeners confirm actual cash with no default and reuse the same request after an ambiguous result', async () => {
-  const { nodes, entry, client, calls } = setup('screener');
-  const { receipt, action, amount } = entry.elements;
+  const { nodes, entry, lookup, adjustment, client, calls, lookups } = setup('screener');
+  const { receipt, amount } = entry.elements;
   assert.equal(nodes['cash-ledger'].hidden, false);
+  assert.equal(nodes['cash-ledger'].open, undefined);
   assert.equal(nodes['cash-ledger-review'].hidden, true);
-  assert.equal(action.options[2].disabled, true);
+  assert.equal(adjustment.hidden, true);
+  lookup.elements.receipt.value = 'R-123';
+  await lookup.events.submit(event);
+  await adjustment.events.submit(event);
+  assert.deepEqual(lookups, []);
+  assert.deepEqual(calls, []);
   assert.ok(Number.isNaN(amount.valueAsNumber));
   receipt.value = ' r-123 ';
   amount.valueAsNumber = 175;
@@ -86,6 +110,141 @@ test('screeners confirm actual cash with no default and reuse the same request a
     p_receipt: 'R-123', p_action: 'receive', p_amount: 175, p_request_id: 'id-1'
   }]));
   assert.match(nodes['cash-ledger-entry-status'].textContent, /已登記收款/);
+});
+
+test('administrator must look up the exact receipt before adjusting and sees the refreshed balance after success', async () => {
+  const { nodes, lookup, adjustment, client, calls, lookups } = setup('administrator');
+  const { action, amount } = adjustment.elements;
+  const rows = [
+    { action: 'receive', amount: 500 },
+    { action: 'refund', amount: 100 },
+    { action: 'correct', amount: 400 },
+    { action: 'refund', amount: 50 }
+  ];
+  client.receiptRows = () => ({ data: rows });
+  assert.equal(adjustment.hidden, true);
+  assert.equal(adjustment.button.disabled, true);
+  lookup.elements.receipt.value = ' r-123 ';
+  amount.valueAsNumber = 200;
+  await adjustment.events.submit(event);
+  assert.deepEqual(calls, []);
+  await lookup.events.submit(event);
+  assert.deepEqual(lookups, [['R-123', 0, 249]]);
+  assert.match(nodes['cash-ledger-lookup-status'].textContent, /收款總額 NT\$400｜已退款 NT\$150｜可退餘額 NT\$250/);
+  assert.equal(adjustment.hidden, false);
+  assert.equal(adjustment.button.disabled, false);
+  assert.ok(Number.isNaN(amount.valueAsNumber));
+
+  amount.valueAsNumber = 149;
+  await adjustment.events.submit(event);
+  assert.match(nodes['cash-ledger-adjustment-status'].textContent, /不得低於/);
+  action.value = 'refund';
+  action.events.change();
+  amount.valueAsNumber = 251;
+  await adjustment.events.submit(event);
+  assert.match(nodes['cash-ledger-adjustment-status'].textContent, /不得超過/);
+  assert.deepEqual(calls, []);
+
+  amount.valueAsNumber = 250;
+  client.result = { error: null };
+  rows.push({ action: 'refund', amount: 250 });
+  await adjustment.events.submit(event);
+  assert.deepEqual(calls, [['record_cash_ledger_event', {
+    p_receipt: 'R-123', p_action: 'refund', p_amount: 250, p_request_id: 'id-1'
+  }]]);
+  assert.match(nodes['cash-ledger-adjustment-status'].textContent, /已登記退款/);
+  assert.match(nodes['cash-ledger-lookup-status'].textContent, /已退款 NT\$400｜可退餘額 NT\$0/);
+  assert.ok(Number.isNaN(amount.valueAsNumber));
+
+  lookup.elements.receipt.value = 'R-456';
+  lookup.elements.receipt.events.input();
+  assert.equal(adjustment.hidden, true);
+  assert.equal(nodes['cash-ledger-lookup-status'].hidden, true);
+});
+
+test('ambiguous adjustment only permits retrying the same receipt, operation, amount and request ID', async () => {
+  const { nodes, entry, lookup, adjustment, client, calls, lookups } = setup('administrator');
+  const rows = [{ action: 'receive', amount: 500 }];
+  client.receiptRows = () => ({ data: rows });
+  lookup.elements.receipt.value = 'R-1';
+  await lookup.events.submit(event);
+  adjustment.elements.amount.valueAsNumber = 0;
+  client.result = { error: {} };
+  rows.push({ action: 'correct', amount: 0 });
+  await adjustment.events.submit(event);
+  assert.match(nodes['cash-ledger-adjustment-status'].textContent, /未收到登記確認/);
+  assert.equal(lookup.elements.receipt.readOnly, true);
+  assert.equal(entry.button.disabled, true);
+  await lookup.events.submit(event);
+  assert.equal(lookups.length, 1);
+  adjustment.elements.amount.valueAsNumber = 1;
+  await adjustment.events.submit(event);
+  assert.equal(calls.length, 1);
+  assert.match(nodes['cash-ledger-adjustment-status'].textContent, /上次登記結果未明/);
+  adjustment.elements.amount.valueAsNumber = 0;
+  client.result = { error: null };
+  await adjustment.events.submit(event);
+  assert.deepEqual(calls, Array(2).fill(['record_cash_ledger_event', {
+    p_receipt: 'R-1', p_action: 'correct', p_amount: 0, p_request_id: 'id-1'
+  }]));
+  assert.equal(lookup.elements.receipt.readOnly, false);
+  assert.match(nodes['cash-ledger-lookup-status'].textContent, /收款總額 NT\$0/);
+});
+
+test('a rejected adjustment clears stale balances and requires another lookup', async () => {
+  const { nodes, lookup, adjustment, client, calls } = setup('administrator');
+  const rows = [{ action: 'receive', amount: 500 }];
+  client.receiptRows = () => ({ data: rows });
+  lookup.elements.receipt.value = 'R-5';
+  await lookup.events.submit(event);
+  adjustment.elements.action.value = 'refund';
+  adjustment.elements.amount.valueAsNumber = 300;
+  rows.push({ action: 'refund', amount: 300 });
+  client.result = { error: { code: '22023' } };
+  await adjustment.events.submit(event);
+  assert.match(nodes['cash-ledger-adjustment-status'].textContent, /重新查詢原收款/);
+  assert.equal(adjustment.hidden, true);
+  assert.equal(nodes['cash-ledger-lookup-status'].hidden, true);
+  assert.equal(lookup.button.disabled, false);
+  await adjustment.events.submit(event);
+  assert.equal(calls.length, 1);
+  await lookup.events.submit(event);
+  assert.match(nodes['cash-ledger-lookup-status'].textContent, /可退餘額 NT\$200/);
+});
+
+test('lookup never enables adjustments on missing, incomplete or stale reads', async () => {
+  const { nodes, lookup, adjustment, client, lookups, setRole } = setup('administrator');
+  lookup.elements.receipt.value = 'R-1';
+  client.receiptRows = () => ({ data: [] });
+  await lookup.events.submit(event);
+  assert.match(nodes['cash-ledger-lookup-status'].textContent, /查無原收款/);
+  assert.equal(adjustment.hidden, true);
+
+  const firstPage = [{ action: 'receive', amount: 500 }, ...Array(249).fill({ action: 'refund', amount: 1 })];
+  client.receiptRows = (receipt, from) => from ? { error: {} } : { data: firstPage };
+  await lookup.events.submit(event);
+  assert.deepEqual(lookups.slice(-2), [['R-1', 0, 249], ['R-1', 250, 499]]);
+  assert.match(nodes['cash-ledger-lookup-status'].textContent, /無法讀取完整/);
+  assert.equal(adjustment.hidden, true);
+
+  let resolve;
+  client.receiptRows = () => new Promise(callback => { resolve = callback; });
+  const staleInput = lookup.events.submit(event);
+  lookup.elements.receipt.value = 'R-2';
+  lookup.elements.receipt.events.input();
+  resolve({ data: [{ action: 'receive', amount: 500 }] });
+  await staleInput;
+  assert.equal(nodes['cash-ledger-lookup-status'].hidden, true);
+  assert.equal(adjustment.hidden, true);
+
+  const staleSession = lookup.events.submit(event);
+  setRole('screener');
+  setRole('administrator');
+  lookup.elements.receipt.value = 'R-2';
+  resolve({ data: [{ action: 'receive', amount: 500 }] });
+  await staleSession;
+  assert.equal(nodes['cash-ledger-lookup-status'].hidden, true);
+  assert.equal(adjustment.hidden, true);
 });
 
 test('administrator daily totals apply signed ledger movements within Taiwan dates and clear on sign-out', async () => {

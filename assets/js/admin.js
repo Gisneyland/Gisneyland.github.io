@@ -825,6 +825,10 @@ document.addEventListener('DOMContentLoaded', () => {
       nextTab.focus();
     });
   });
+  window.addEventListener('hashchange', () => {
+    const tab = cashShortcutTab();
+    if (tab) selectAdminTab(tab);
+  });
   previousPageButton.addEventListener('click', () => changePage(-1));
   nextPageButton.addEventListener('click', () => changePage(1));
   function updateRecordsFilters() {
@@ -964,7 +968,13 @@ document.addEventListener('DOMContentLoaded', () => {
     if (selectedTab.id === 'admin-tab-questionnaire') {
       window.requestAnimationFrame(() => screeningMap?.invalidateSize());
     }
+
     if (selectedTab.id === 'admin-tab-settings') refreshScreeningPlanOutlook();
+  }
+
+  function cashShortcutTab() {
+    if (window.location.hash !== '#cash-ledger') return null;
+    return adminTabs.find(tab => tab.id === 'admin-tab-payments' && !tab.hidden && !tab.disabled);
   }
 
   async function loadSession() {
@@ -1024,7 +1034,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function showDashboard(session, profile) {
     const canReconcile = canReconcilePayments(profile);
-    const accountChanged = activeUser?.id !== session.user.id;
+    const accountChanged = dashboard.hidden || activeUser?.id !== session.user.id;
     if (accountChanged || !canReconcile) {
       responseDetails.querySelector(':scope > .payment-reconciliation')?.remove();
     }
@@ -1054,9 +1064,11 @@ document.addEventListener('DOMContentLoaded', () => {
     responseBatch?.setEnabled(canEditResponses);
     const canManageContent = isApproved && hasConsent && window.StaffAccess.canAccess(profile, 'site_content.manage');
     const canManageStaff = isApproved && hasConsent && window.StaffAccess.canAccess(profile, 'staff.manage');
+    const canReceiveCash = isApproved && hasConsent && ['administrator', 'screener'].includes(profile.account_role);
     const access = new Map([
       ['admin-tab-questionnaire', canRead],
       ['admin-tab-content', canManageContent],
+      ['admin-tab-payments', canReceiveCash],
       ['admin-tab-settings', isApproved && hasConsent]
     ]);
     adminTabs.forEach(tab => { tab.hidden = !access.get(tab.id); });
@@ -1084,10 +1096,13 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    const selected = adminTabs.find(tab => !tab.hidden && tab.id === 'admin-tab-questionnaire')
+    const selected = (accountChanged ? cashShortcutTab() : null)
+      || (!accountChanged && adminTabs.find(tab => !tab.hidden && tab.getAttribute('aria-selected') === 'true'))
+      || adminTabs.find(tab => !tab.hidden && tab.id === 'admin-tab-questionnaire')
       || adminTabs.find(tab => !tab.hidden);
     if (selected) selectAdminTab(selected);
-    if (!canRead) showStatus(dashboardStatus, canManageStaff ? '你可以從「設定」管理工作人員帳號與權限。' : '帳號已核准，請聯絡管理員設定後台權限。');
+    if (!canRead) showStatus(dashboardStatus, canManageStaff ? '你可以從「設定」管理工作人員帳號與權限。'
+      : canReceiveCash ? '你可以從「收款與對帳」登記現金。' : '帳號已核准，請聯絡管理員設定後台權限。');
   }
 
   async function saveAccountProfile(event) {
