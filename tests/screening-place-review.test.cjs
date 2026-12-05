@@ -23,6 +23,52 @@ function deferred() {
   return { promise, resolve };
 }
 
+function placeReviewHarness(responses, update) {
+  const panel = element();
+  const dashboardStatus = element();
+  const pickerOptions = [];
+  const candidates = [
+    { label: 'Place A', coordinates: [120, 24] },
+    { label: 'Place B', coordinates: [121, 25] }
+  ];
+  const context = vm.createContext({
+    window: {
+      StaffAccess: { canAccess: () => true },
+      AdminPlacePicker: {
+        validCoordinates: () => true,
+        create(options) {
+          pickerOptions.push(options);
+          const picker = element();
+          picker.getValue = () => options.value;
+          picker.getCoordinates = () => [120, 24];
+          return picker;
+        }
+      }
+    },
+    document: {
+      getElementById: id => id === 'screening-place-review' ? panel : dashboardStatus,
+      createElement: element
+    },
+    activeStaffProfile: {},
+    dashboardStatus,
+    normalizePlace: value => String(value || '').trim().toLowerCase(),
+    screeningPlaces: [],
+    findPlaceCandidates: () => candidates.map(place => ({ place })),
+    SiteData: { responses: { update } },
+    showStatus(status, message, isError) {
+      status.textContent = message;
+      status.hidden = false;
+      status.isError = isError;
+    },
+    renderResponses() { context.renderPlaceReview(responses); }
+  });
+  const source = read('assets/js/admin.js');
+  const code = source.slice(source.indexOf('  function renderPlaceReview('),
+    source.indexOf('  function getPositiveResultCountForMap('));
+  vm.runInContext(`const savingPlaceReviewGroups = new Set();\n${code}\nthis.renderPlaceReview = renderPlaceReview;`, context);
+  return { context, panel, dashboardStatus, pickerOptions, render: () => context.renderPlaceReview(responses) };
+}
+
 test('coordinate hotspots have stable distinct keys and reflect current records', () => {
   const source = read('assets/js/admin.js');
   const code = source.slice(source.indexOf('  function parseCoordinates('), source.indexOf('  function initializeMapToggle()'));
@@ -233,4 +279,59 @@ test('alias matches prefer the longest alias and flag ties as ambiguous', () => 
   assert.equal(context.findScreeningPlace(response('車站')), null);
   assert.equal(context.findPlaceCandidates(response('車站')).length, 2);
   assert.equal(context.findScreeningPlace(response('不存在')), null);
+});
+
+test('place review locks a group across rerenders and gives each picker a row label', async () => {
+  const firstUpdate = deferred();
+  const updateCalls = [];
+  const responses = [
+    { id: 'one', response_data: { screening_place: 'unknown' } },
+    { id: 'two', response_data: { screening_place: 'unknown' } },
+    { id: 'three', response_data: { screening_place: 'other' } }
+  ];
+  const harness = placeReviewHarness(responses, (id, changes) => {
+    updateCalls.push({ id, changes });
+    return updateCalls.length === 1
+      ? firstUpdate.promise
+      : Promise.resolve({ data: { updated_at: 'now' }, error: null });
+  });
+
+  harness.render();
+  let rows = harness.panel.children.slice(2);
+  const firstHeading = rows[0].children[0];
+  const secondHeading = rows[1].children[0];
+  assert.notEqual(firstHeading.id, secondHeading.id);
+  assert.equal(harness.pickerOptions[0].fieldKey, firstHeading.id.replace('response-edit-label-', ''));
+  assert.equal(harness.pickerOptions[1].fieldKey, secondHeading.id.replace('response-edit-label-', ''));
+
+  const save = rows[0].children[1].children[0].listeners.click();
+  assert.equal(updateCalls.length, 1);
+  assert.ok(rows[0].children[1].children.every(button => button.disabled));
+  assert.equal(rows[0].children[3].disabled, true);
+
+  harness.render();
+  rows = harness.panel.children.slice(2);
+  assert.ok(rows[0].children[1].children.every(button => button.disabled));
+  assert.equal(rows[0].children[3].disabled, true);
+  assert.equal(rows[1].children[1].children[0].disabled, false);
+  await rows[0].children[1].children[1].listeners.click();
+  assert.equal(updateCalls.length, 1);
+
+  firstUpdate.resolve({ data: { updated_at: 'now' }, error: null });
+  await save;
+  assert.equal(updateCalls.length, 2);
+  assert.equal(rows[0].children[1].children[0].disabled, true);
+  assert.equal(harness.panel.children[2].children[1].children[0].disabled, false);
+});
+
+test('place review reports failures in dashboard status and releases the group lock', async () => {
+  const responses = [{ id: 'one', response_data: { screening_place: 'unknown' } }];
+  const harness = placeReviewHarness(responses, async () => { throw new Error('save failed'); });
+  harness.render();
+
+  await harness.panel.children[2].children[1].children[0].listeners.click();
+
+  assert.equal(harness.dashboardStatus.textContent, '1 筆儲存失敗，請稍後再試。');
+  assert.equal(harness.dashboardStatus.isError, true);
+  assert.equal(harness.panel.children[2].children[1].children[0].disabled, false);
 });

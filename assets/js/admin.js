@@ -18,6 +18,8 @@ const CONSULTATION_SITE_URL = 'https://hiva.cdc.gov.tw/';
 
 const STAFF_PRIVACY_NOTICE_VERSION = 'staff-privacy-2026-10-v1';
 
+const savingPlaceReviewGroups = new Set();
+
 document.addEventListener('DOMContentLoaded', () => {
   const loginPanel = document.getElementById('admin-login');
   const dashboard = document.getElementById('admin-dashboard');
@@ -2664,36 +2666,48 @@ document.addEventListener('DOMContentLoaded', () => {
     note.className = 'admin-muted';
     note.textContent = '這些紀錄的地點無法判定或對應到多個地點。選擇正確地點後會直接更新問卷回應資料，並納入熱區分析。';
     panel.append(title, note);
-    groups.forEach(({ text, items }) => {
+    let groupIndex = 0;
+    groups.forEach(({ text, items }, key) => {
       const row = document.createElement('div');
       row.className = 'screening-place-review-row';
       const heading = document.createElement('p');
+      const fieldKey = `screening-place-review-${groupIndex++}`;
+      heading.id = `response-edit-label-${fieldKey}`;
       heading.textContent = `「${text || '未填寫'}」共 ${items.length} 筆`;
       const status = document.createElement('p');
       status.className = 'admin-muted';
       status.setAttribute('role', 'status');
       status.hidden = true;
-      const apply = async (value, coordinates, trigger) => {
+      const applyButtons = [];
+      const apply = async (value, coordinates) => {
+        if (savingPlaceReviewGroups.has(key)) return;
         if (!value || !window.AdminPlacePicker.validCoordinates(coordinates)) {
           showStatus(status, '請先選擇地點建議或在地圖上選點，才能儲存。', true);
           return;
         }
         const coordinateText = coordinates.map(item => Number(Number(item).toFixed(6))).join(',');
-        const originalLabel = trigger.textContent;
-        setButtonBusy(trigger, true, '儲存中');
+        savingPlaceReviewGroups.add(key);
+        applyButtons.forEach(button => { button.disabled = true; });
         let failed = 0;
-        for (const item of items) {
-          const nextData = { ...item.response_data, screening_place: value, screening_place_coordinates: coordinateText };
-          const { data: updated, error } = await SiteData.responses.update(item.id, { response_data: nextData }, 'id, updated_at');
-          if (error || !updated) failed += 1;
-          else {
-            item.response_data = nextData;
-            item.updated_at = updated.updated_at;
+        try {
+          for (const item of items) {
+            const nextData = { ...item.response_data, screening_place: value, screening_place_coordinates: coordinateText };
+            try {
+              const { data: updated, error } = await SiteData.responses.update(item.id, { response_data: nextData }, 'id, updated_at');
+              if (error || !updated) failed += 1;
+              else {
+                item.response_data = nextData;
+                item.updated_at = updated.updated_at;
+              }
+            } catch {
+              failed += 1;
+            }
           }
+        } finally {
+          savingPlaceReviewGroups.delete(key);
+          renderResponses();
         }
-        setButtonBusy(trigger, false, originalLabel.trim());
-        renderResponses();
-        if (failed) showStatus(status, `${failed} 筆儲存失敗，請稍後再試。`, true);
+        if (failed) showStatus(dashboardStatus, `${failed} 筆儲存失敗，請稍後再試。`, true);
       };
       row.append(heading);
       const candidates = findPlaceCandidates(items[0]).map(item => item.place);
@@ -2705,17 +2719,21 @@ document.addEventListener('DOMContentLoaded', () => {
           button.type = 'button';
           button.className = 'admin-button secondary';
           button.textContent = place.label || place.name;
-          button.addEventListener('click', () => apply(place.label || place.name, place.coordinates, button));
+          button.disabled = savingPlaceReviewGroups.has(key);
+          button.addEventListener('click', () => apply(place.label || place.name, place.coordinates));
+          applyButtons.push(button);
           suggestions.append(button);
         });
         row.append(suggestions);
       }
-      const picker = window.AdminPlacePicker.create({ value: text, localPlaces: screeningPlaces });
+      const picker = window.AdminPlacePicker.create({ value: text, localPlaces: screeningPlaces, fieldKey });
       const save = document.createElement('button');
       save.type = 'button';
       save.className = 'admin-button';
       save.textContent = '套用';
-      save.addEventListener('click', () => apply(picker.getValue(), picker.getCoordinates(), save));
+      save.disabled = savingPlaceReviewGroups.has(key);
+      save.addEventListener('click', () => apply(picker.getValue(), picker.getCoordinates()));
+      applyButtons.push(save);
       row.append(picker, save, status);
       panel.append(row);
     });
