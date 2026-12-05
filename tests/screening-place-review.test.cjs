@@ -387,6 +387,33 @@ test('place review applies successful saves to responses loaded during the batch
   assert.equal(reloadedResponses[0].updated_at, 'latest');
 });
 
+test('place review preserves a newer response snapshot when a save reply is delayed', async () => {
+  const pendingUpdate = deferred();
+  const responses = [{ id: 'one', response_data: { screening_place: 'unknown' } }];
+  const harness = placeReviewHarness(responses, () => pendingUpdate.promise);
+  harness.render();
+
+  const save = harness.panel.children[2].children[1].children[0].listeners.click();
+  const reloadedResponses = [{
+    id: 'one',
+    updated_at: '2026-12-05T16:00:02.000Z',
+    response_data: {
+      screening_place: 'Place A',
+      screening_place_coordinates: '120,24',
+      referral_note: 'new note'
+    }
+  }];
+  harness.setResponses(reloadedResponses);
+  pendingUpdate.resolve({
+    data: { updated_at: '2026-12-05T16:00:01.000Z' }, error: null
+  });
+  await save;
+
+  assert.equal(reloadedResponses[0].response_data.referral_note, 'new note');
+  assert.equal(reloadedResponses[0].response_data.screening_place, 'Place A');
+  assert.equal(reloadedResponses[0].updated_at, '2026-12-05T16:00:02.000Z');
+});
+
 test('place review retries conflicting writes using the latest response data', async () => {
   const latest = {
     id: 'one',

@@ -2717,10 +2717,18 @@ document.addEventListener('DOMContentLoaded', () => {
               if (!saved) failed += 1;
               else {
                 const { nextData, updated } = saved;
-                item.response_data = nextData;
-                item.updated_at = updated.updated_at;
                 const currentItem = responses.find(response => response.id === item.id);
-                if (currentItem) {
+                const currentUpdatedAt = Date.parse(currentItem?.updated_at);
+                const savedUpdatedAt = Date.parse(updated.updated_at);
+                const hasNewerSnapshot = currentItem
+                  && Number.isFinite(currentUpdatedAt)
+                  && Number.isFinite(savedUpdatedAt)
+                  && currentUpdatedAt >= savedUpdatedAt;
+                if (!hasNewerSnapshot) {
+                  item.response_data = nextData;
+                  item.updated_at = updated.updated_at;
+                }
+                if (currentItem && !hasNewerSnapshot) {
                   currentItem.response_data = nextData;
                   currentItem.updated_at = updated.updated_at;
                 }
