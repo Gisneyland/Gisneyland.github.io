@@ -45,6 +45,19 @@ test('responses.listPendingPage pages oldest-first over uncoded rows', () => {
   assert.deepEqual(calls[0].steps.find(([name]) => name === 'is'), ['is', 'anonymous_consult_code', null]);
 });
 
+test('response edits can read current data and conditionally update its version', () => {
+  const { SiteData, calls } = load();
+  SiteData.responses.get('r1');
+  SiteData.responses.updateIfCurrent('r1', '2026-12-01T00:00:00Z', { response_data: {} }, 'id, updated_at');
+  SiteData.responses.updateIfCurrent('r2', null, { response_data: {} }, 'id, updated_at');
+  assert.deepEqual(calls[0].steps, [['select', SiteData.responses.columns.list], ['eq', 'id', 'r1'], ['maybeSingle']]);
+  assert.deepEqual(calls[1].steps, [
+    ['update', { response_data: {} }], ['eq', 'id', 'r1'], ['eq', 'updated_at', '2026-12-01T00:00:00Z'],
+    ['select', 'id, updated_at'], ['maybeSingle']
+  ]);
+  assert.deepEqual(calls[2].steps.slice(1, 4), [['eq', 'id', 'r2'], ['is', 'updated_at', null], ['select', 'id, updated_at']]);
+});
+
 test('batch insert uses database defaults and deletion returns current photo data', () => {
   const { SiteData, calls } = load();
   const rows = [{ created_at: '2026-11-04T00:00:00Z' }, {}];

@@ -23,7 +23,7 @@ function deferred() {
   return { promise, resolve };
 }
 
-function placeReviewHarness(responses, update) {
+function placeReviewHarness(responses, update, get) {
   const panel = element();
   const dashboardStatus = element();
   const pickerOptions = [];
@@ -56,7 +56,12 @@ function placeReviewHarness(responses, update) {
     normalizePlace: value => String(value || '').trim().toLowerCase(),
     screeningPlaces: [],
     findPlaceCandidates: () => candidates.map(place => ({ place })),
-    SiteData: { responses: { update } },
+    SiteData: { responses: {
+      updateIfCurrent: (id, updatedAt, patch, returning) => update(id, patch, updatedAt, returning),
+      get: id => get ? get(id) : Promise.resolve({
+        data: currentResponses.find(response => response.id === id), error: null
+      })
+    } },
     showStatus(status, message, isError) {
       status.textContent = message;
       status.hidden = false;
@@ -380,4 +385,28 @@ test('place review applies successful saves to responses loaded during the batch
   assert.equal(reloadedResponses[0].response_data.screening_place, 'Place A');
   assert.equal(reloadedResponses[0].response_data.screening_place_coordinates, '120,24');
   assert.equal(reloadedResponses[0].updated_at, 'latest');
+});
+
+test('place review retries conflicting writes using the latest response data', async () => {
+  const latest = {
+    id: 'one',
+    updated_at: 'newer',
+    response_data: { screening_place: 'unknown', hiv_positive_appointment: '2026-12-04', referral_note: 'new note' }
+  };
+  const updates = [];
+  const harness = placeReviewHarness([
+    { id: 'one', updated_at: 'older', response_data: { screening_place: 'unknown', referral_note: 'old note' } }
+  ], async (id, patch, expectedUpdatedAt) => {
+    updates.push({ patch, expectedUpdatedAt });
+    if (expectedUpdatedAt === 'older') return { data: null, error: null };
+    return { data: { updated_at: 'saved' }, error: null };
+  }, async () => ({ data: latest, error: null }));
+  harness.render();
+
+  await harness.panel.children[2].children[1].children[0].listeners.click();
+
+  assert.deepEqual(updates.map(update => update.expectedUpdatedAt), ['older', 'newer']);
+  assert.equal(updates[1].patch.response_data.referral_note, 'new note');
+  assert.equal(updates[1].patch.response_data.hiv_positive_appointment, '2026-12-04');
+  assert.equal(updates[1].patch.response_data.screening_place, 'Place A');
 });

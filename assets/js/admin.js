@@ -2692,11 +2692,31 @@ document.addEventListener('DOMContentLoaded', () => {
         let failed = 0;
         try {
           for (const item of items) {
-            const nextData = { ...item.response_data, screening_place: value, screening_place_coordinates: coordinateText };
             try {
-              const { data: updated, error } = await SiteData.responses.update(item.id, { response_data: nextData }, 'id, updated_at');
-              if (error || !updated) failed += 1;
+              let currentItem = item;
+              let saved = null;
+              for (let attempt = 0; attempt < 3; attempt += 1) {
+                const nextData = {
+                  ...(currentItem.response_data || {}),
+                  screening_place: value,
+                  screening_place_coordinates: coordinateText
+                };
+                const { data: updated, error } = await SiteData.responses.updateIfCurrent(
+                  item.id, currentItem.updated_at, { response_data: nextData }, 'id, updated_at'
+                );
+                if (error) throw error;
+                if (updated) {
+                  saved = { nextData, updated };
+                  break;
+                }
+                if (attempt === 2) break;
+                const { data: latest, error: readError } = await SiteData.responses.get(item.id);
+                if (readError || !latest) throw readError || new Error('Response no longer exists');
+                currentItem = latest;
+              }
+              if (!saved) failed += 1;
               else {
+                const { nextData, updated } = saved;
                 item.response_data = nextData;
                 item.updated_at = updated.updated_at;
                 const currentItem = responses.find(response => response.id === item.id);
