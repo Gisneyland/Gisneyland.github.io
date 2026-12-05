@@ -107,7 +107,7 @@ Deno.serve(async request => {
       for (const key of [
         'screener', 'screening_at', 'screening_place', 'screening_place_coordinates', 'screening_interpretation', 'hiv_window_period',
         'hiv_positive_contact_phone', 'hiv_positive_appointment',
-        'hiv_positive_address', 'hiv_positive_notes', 'anonymous_consult_code'
+        'hiv_positive_address', 'hiv_positive_notes', 'anonymous_consult_code', 'screening_donations'
       ]) delete responseData[key];
       if (photoFiles.size > 0) return jsonResponse({ error: 'Invalid photo' }, 400);
     }
@@ -137,6 +137,51 @@ Deno.serve(async request => {
         ))
     ) {
       return jsonResponse({ error: 'Invalid contact methods' }, 400);
+    }
+
+    const donations = responseData.screening_donations;
+    if (donations !== undefined) {
+      const invalidDonation = () => jsonResponse({ error: 'Invalid screening donation' }, 400);
+      if (!donations || typeof donations !== 'object' || Array.isArray(donations)) return invalidDonation();
+      const kinds = Object.keys(donations);
+      const results = responseData.screening_interpretation;
+      if (!kinds.length || !Array.isArray(results) || kinds.some(kind =>
+        !Object.hasOwn(photoRequiredResult, kind) ||
+        results.filter(value => value === `${kind}_negative` || value === `${kind}_positive`).length !== 1 ||
+        (kind === 'hiv' && responseData.hiv_window_period !== '1_month')
+      )) return invalidDonation();
+
+      const authorization = request.headers.get('authorization');
+      if (!authorization?.startsWith('Bearer ')) return jsonResponse({ error: 'Staff login required' }, 403);
+      const staffClient = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
+        global: { headers: { Authorization: authorization } }
+      });
+      for (const kind of kinds) {
+        const entry = donations[kind];
+        if (
+          !entry || typeof entry !== 'object' ||
+          !Number.isInteger(entry.amount) || entry.amount < 1 || entry.amount > 9_999_999 ||
+          typeof entry.method_id !== 'string' || !/^[a-z0-9_-]{1,80}$/.test(entry.method_id) ||
+          (entry.follow_up_answer !== undefined &&
+            (typeof entry.follow_up_answer !== 'string' || entry.follow_up_answer.length > 120))
+        ) return invalidDonation();
+        // Use the requester's RLS permissions and take display labels from the configured method.
+        const { data: method, error } = await staffClient
+          .from('payment_methods')
+          .select('id, label, follow_up_label, follow_up_type')
+          .eq('id', entry.method_id).eq('enabled', true).maybeSingle();
+        if (error || !method) return jsonResponse({ error: 'Payment method unavailable' }, 403);
+        const answer = entry.follow_up_answer?.trim();
+        if (answer && (!method.follow_up_type ||
+          (method.follow_up_type === 'last_five' && !/^[0-9]{5}$/.test(answer)))) return invalidDonation();
+        donations[kind] = {
+          amount: entry.amount,
+          method_id: method.id,
+          method_label: method.label,
+          ...(method.follow_up_label ? { follow_up_label: method.follow_up_label, follow_up_type: method.follow_up_type } : {}),
+          ...(answer ? { follow_up_answer: answer } : {})
+        };
+      }
     }
 
     if (photoFiles.size > 0) {

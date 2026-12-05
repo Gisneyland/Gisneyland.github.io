@@ -9,6 +9,7 @@ let googleMachineTranslationActive = false;
 const screeningPhotos = new Map();
 const screeningPhotoJobs = new Map();
 const screeningPhotoErrors = new Set();
+let screeningKitPicker;
 const noSexAnswer = '一年內沒有發生性行為';
 const noSexDependentNames = new Set([
   'frequency_condom', 'frequency_closed_relationship', 'closed_relationship_aids',
@@ -92,7 +93,7 @@ document.addEventListener('DOMContentLoaded', function() {
       const submitButton = questionnaireForm.querySelector('button[type="submit"]');
       await screenerNumberReady;
       if (!validateScreenerNumber(questionnaireForm)) return;
-      if (!validateScreeningInterpretation(questionnaireForm)) return;
+      if (!screeningKitPicker.validate()) return;
       if (screeningPhotoJobs.size || screeningPhotoErrors.size) {
         showFormStatus(status, screeningPhotoJobs.size
           ? '照片仍在壓縮中，請稍候再送出。'
@@ -123,6 +124,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
       try {
         const responseData = collectFormData(questionnaireForm);
+        screeningKitPicker.collect(responseData);
         const referralContacts = document.getElementById('hiv-positive-referral')?.disabled
           ? []
           : referralContactState.collect();
@@ -235,7 +237,7 @@ function collectFormData(form) {
   const data = {};
 
   Array.from(form.elements).forEach(element => {
-    if (!element.name || element.matches(':disabled')) {
+    if (!element.name || element.matches(':disabled') || element.closest('#screening-kit-picker')) {
       return;
     }
 
@@ -568,32 +570,25 @@ function initializeReferralContacts(listId = 'hiv-contact-list', addId = 'hiv-co
 }
 
 function initializeScreeningInterpretation(resetReferralAddressPicker, resetReferralContacts) {
-  const inputs = Array.from(document.querySelectorAll('input[name="screening_interpretation[]"]'));
-  const message = document.getElementById('screening-interpretation-message');
-  const hivInputs = inputs.filter(input => input.value.startsWith('hiv_'));
-  const hivPositiveInput = inputs.find(input => input.value === 'hiv_positive');
-  const windowPeriodField = document.getElementById('hiv-window-period-field');
-  const windowPeriodSelect = document.querySelector('select[name="hiv_window_period"]');
+  const picker = document.getElementById('screening-kit-picker');
+  if (!picker) return;
+  screeningKitPicker = window.ScreeningKits.mount(picker, { client: window.questionnaireSupabase });
+  picker.querySelectorAll('[data-photo-kind]').forEach(field => {
+    screeningKitPicker.getPanel(field.dataset.photoKind).append(field);
+  });
   const referralField = document.getElementById('hiv-positive-referral');
   const referralInputs = referralField
     ? Array.from(referralField.querySelectorAll('input, textarea, select'))
       .filter(input => !input.closest('.hiv-contact-methods'))
     : [];
-  const updateHivWindowPeriod = () => {
-    const showWindowPeriod = hivInputs.some(input => input.checked);
-    if (windowPeriodField) windowPeriodField.hidden = !showWindowPeriod;
-    if (windowPeriodSelect) {
-      windowPeriodSelect.required = showWindowPeriod;
-      if (!showWindowPeriod) windowPeriodSelect.value = '3_months';
-    }
-  };
   const updatePositiveReferral = () => {
-    const showReferral = hivPositiveInput?.checked === true;
+    const showReferral = screeningKitPicker.getResult('hiv') === 'positive';
+    const wasVisible = referralField && !referralField.hidden;
     if (referralField) {
       referralField.hidden = !showReferral;
       referralField.disabled = !showReferral;
     }
-    if (!showReferral) {
+    if (!showReferral && wasVisible) {
       referralInputs.forEach(input => {
         input.value = '';
       });
@@ -602,35 +597,13 @@ function initializeScreeningInterpretation(resetReferralAddressPicker, resetRefe
     }
   };
 
-  inputs.forEach(input => {
-    const updateSelection = () => input.closest('label')?.classList.toggle('is-selected', input.checked);
-    input.addEventListener('change', () => {
-      if (input.checked) {
-        input.closest('[data-interpretation-pair]')?.querySelectorAll('input[type="checkbox"]').forEach(other => {
-          if (other !== input) {
-            other.checked = false;
-            other.closest('label')?.classList.remove('is-selected');
-          }
-        });
-      }
-      updateSelection();
-      updateHivWindowPeriod();
-      updatePositiveReferral();
-      if (inputs.some(option => option.checked) && message) {
-        message.hidden = true;
-        message.textContent = '';
-      }
-    });
-    updateSelection();
-  });
-  updateHivWindowPeriod();
+  picker.addEventListener('change', updatePositiveReferral);
   updatePositiveReferral();
 
   const form = document.getElementById('questionnaire-form');
   form?.addEventListener('reset', () => {
     window.setTimeout(() => {
-      inputs.forEach(input => input.closest('label')?.classList.toggle('is-selected', input.checked));
-      updateHivWindowPeriod();
+      screeningKitPicker.reset();
       updatePositiveReferral();
     }, 0);
   });
@@ -660,8 +633,7 @@ function initializeScreeningPhotos() {
   };
   const syncVisibility = () => {
     fields.forEach(field => {
-      const trigger = form.querySelector(`input[name="screening_interpretation[]"][value="${field.dataset.photoRequires}"]`);
-      const isVisible = trigger?.checked === true;
+      const isVisible = screeningKitPicker.getResult(field.dataset.photoKind) === 'positive';
       field.hidden = !isVisible;
       if (!isVisible) clearPhoto(field);
     });
@@ -703,11 +675,7 @@ function initializeScreeningPhotos() {
     });
   });
 
-  form.addEventListener('change', event => {
-    if (event.target.matches('input[name="screening_interpretation[]"]')) {
-      syncVisibility();
-    }
-  });
+  document.getElementById('screening-kit-picker').addEventListener('change', syncVisibility);
   form.addEventListener('reset', () => {
     fields.forEach(clearPhoto);
     window.setTimeout(() => {
@@ -715,18 +683,6 @@ function initializeScreeningPhotos() {
     }, 0);
   });
   syncVisibility();
-}
-
-function validateScreeningInterpretation(form) {
-  const inputs = Array.from(form.querySelectorAll('input[name="screening_interpretation[]"]'));
-  const message = document.getElementById('screening-interpretation-message');
-  const hasSelection = inputs.some(input => input.checked);
-  if (message) {
-    message.hidden = hasSelection;
-    message.textContent = hasSelection ? '' : '請至少選擇一項篩檢判讀。';
-  }
-  if (!hasSelection) inputs[0]?.focus();
-  return hasSelection;
 }
 
 async function initializeStaffSessionIndicator() {
@@ -2441,7 +2397,7 @@ function applyGoogleTranslation(language, attempts = 20, menuOpened = false) {
 /* 受檢者先送出為草稿，篩檢員之後在後台補完篩檢結果。 */
 const draftScreenerFields = [
   'screener', 'screening_at', 'screening_place', 'screening_place_coordinates', 'screening_interpretation', 'hiv_window_period',
-  'hiv_positive_appointment', 'hiv_positive_address', 'hiv_positive_notes', 'hiv_positive_contact_phone'
+  'screening_donations', 'hiv_positive_appointment', 'hiv_positive_address', 'hiv_positive_notes', 'hiv_positive_contact_phone'
 ];
 
 function initializeDraftSubmission(form) {

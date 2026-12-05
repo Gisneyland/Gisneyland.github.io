@@ -84,6 +84,10 @@ document.addEventListener('DOMContentLoaded', () => {
   const nextPageButton = document.getElementById('next-page');
   const pageStatus = document.getElementById('page-status');
   const searchInput = document.getElementById('search-responses');
+  const recordsDateStart = document.getElementById('records-date-start');
+  const recordsDateEnd = document.getElementById('records-date-end');
+  const recordsDateError = document.getElementById('records-date-error');
+  const recordsColumnFilters = [...document.querySelectorAll('[data-records-column-filter]')];
   const nationalitySearch = document.getElementById('nationality-filter-search');
   const nationalityOptions = document.getElementById('nationality-filter-options');
   const selectedNationalityContainer = document.getElementById('nationality-filter-selected');
@@ -823,7 +827,21 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   previousPageButton.addEventListener('click', () => changePage(-1));
   nextPageButton.addEventListener('click', () => changePage(1));
-  searchInput.addEventListener('input', () => { currentPage = 1; renderResponses(); });
+  function updateRecordsFilters() {
+    currentPage = 1;
+    renderResponses();
+  }
+  searchInput.addEventListener('input', updateRecordsFilters);
+  recordsColumnFilters.forEach(input => input.addEventListener('input', updateRecordsFilters));
+  [recordsDateStart, recordsDateEnd].forEach(input => input.addEventListener('change', updateRecordsFilters));
+  document.getElementById('reset-records-date').addEventListener('click', () => {
+    resetRecordsDateRange();
+    updateRecordsFilters();
+  });
+  document.querySelector('.records-date-link').addEventListener('click', event => {
+    event.preventDefault();
+    recordsDateStart.focus();
+  });
   nationalitySearch.addEventListener('input', filterNationalityOptions);
   nationalityOptions.addEventListener('change', event => {
     const checkbox = event.target;
@@ -875,12 +893,11 @@ document.addEventListener('DOMContentLoaded', () => {
   initializeExternalLinkSettings();
   mapModeControls.forEach(control => control.addEventListener('change', () => { currentPage = 1; renderResponses(); }));
   [screeningRangeStart, screeningRangeEnd].forEach(input => {
-    input.addEventListener('change', () => { currentPage = 1; renderResponses(); });
+    input.addEventListener('change', updateRecordsFilters);
   });
   resetScreeningRangeButton.addEventListener('click', () => {
     resetScreeningDateRange();
-    currentPage = 1;
-    renderResponses();
+    updateRecordsFilters();
   });
   taskFilter?.addEventListener('change', () => { currentPage = 1; renderResponses(); });
   document.getElementById('place-filter-clear')?.addEventListener('click', () => selectMapPlace(null));
@@ -1742,8 +1759,14 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function renderResponses() {
-    const filtered = getFilteredResponses();
-    renderScreeningAnalytics(filtered, getFilteredResponses({ ignorePlace: true }));
+    const recordsRange = getRecordsDateRange();
+    recordsDateError.hidden = !recordsRange.invalid;
+    [recordsDateStart, recordsDateEnd].forEach(input => {
+      if (recordsRange.invalid) input.setAttribute('aria-invalid', 'true');
+      else input.removeAttribute('aria-invalid');
+    });
+    const filtered = getFilteredResponses({ recordsRange });
+    renderScreeningAnalytics(filtered, getFilteredResponses({ forMap: true }));
     renderTaskFilterOptions();
     renderPlaceFilterChip();
     renderActiveFilters();
@@ -1757,7 +1780,7 @@ document.addEventListener('DOMContentLoaded', () => {
     nextPageButton.disabled = currentPage >= totalPages;
 
     responseBody.replaceChildren();
-    emptyState.hidden = filtered.length !== 0;
+    emptyState.hidden = recordsRange.invalid || filtered.length !== 0;
     visibleResponses.forEach(response => {
       const data = response.response_data || {};
       const nationalities = getResponseNationalities(response).map(formatNationalityLabel);
@@ -2458,21 +2481,45 @@ document.addEventListener('DOMContentLoaded', () => {
     return response.status === 'draft';
   }
 
-  function getFilteredResponses({ ignorePlace = false } = {}) {
-    const rangeStart = parseTaipeiDateTime(screeningRangeStart.value, false);
-    const rangeEnd = parseTaipeiDateTime(screeningRangeEnd.value, true);
+  function getRecordsDateRange() {
+    const start = recordsDateStart.value ? Date.parse(`${recordsDateStart.value}T00:00:00+08:00`) : -Infinity;
+    const end = recordsDateEnd.value ? Date.parse(`${recordsDateEnd.value}T23:59:59.999+08:00`) : Infinity;
+    return { start, end, invalid: Number.isNaN(start) || Number.isNaN(end) || end < start };
+  }
+
+  function resetRecordsDateRange() {
+    recordsDateStart.value = '';
+    recordsDateEnd.value = '';
+  }
+
+  function getFilteredResponses({ forMap = false, recordsRange = forMap ? null : getRecordsDateRange() } = {}) {
     const mapMode = document.querySelector('input[name="screening-map-mode"]:checked')?.value || 'all';
-    const rangeValid = rangeStart !== null && rangeEnd !== null && rangeEnd >= rangeStart;
     const keyword = searchInput.value.trim().toLowerCase();
+    const columnFilters = forMap ? [] : recordsColumnFilters
+      .map(input => [input.dataset.recordsColumnFilter, input.value.trim().toLowerCase()])
+      .filter(([, value]) => value);
+    if (recordsRange?.invalid) return [];
+    const hasRecordsRange = recordsRange && (recordsRange.start !== -Infinity || recordsRange.end !== Infinity);
+    const mapStart = forMap ? null : parseTaipeiDateTime(screeningRangeStart.value, false);
+    const mapEnd = forMap ? null : parseTaipeiDateTime(screeningRangeEnd.value, true);
+    const hasSharedRange = mapStart !== null && mapEnd !== null && mapEnd >= mapStart;
     return responses.filter(response => {
       const data = response.response_data || {};
       const nationalities = getResponseNationalities(response);
       const nationalityNames = nationalities.map(formatNationalityLabel);
-      const searchable = [getConsultationCode(response), data.screener, data.screening_place, ...nationalities, ...nationalityNames]
+      const consultationCode = getConsultationCode(response);
+      const searchable = [consultationCode, data.screener, data.screening_place, ...nationalities, ...nationalityNames]
         .filter(Boolean)
         .join(' ')
         .toLowerCase();
-      const hasConsultCode = Boolean(getConsultationCode(response));
+      const hasConsultCode = Boolean(consultationCode);
+      const columnText = {
+        code: consultationCode || '待處理',
+        screener: data.screener || '未填寫',
+        place: data.screening_place || '未填寫',
+        nationality: [...nationalities, ...nationalityNames].join(' ') || '未填寫'
+      };
+      const matchesColumns = columnFilters.every(([column, value]) => String(columnText[column]).toLowerCase().includes(value));
       const matchesNationality = selectedNationalities.size === 0
         || nationalities.some(country => selectedNationalities.has(country));
       const uploadState = CdcUploadModel.getUploadState(response);
@@ -2482,18 +2529,21 @@ document.addEventListener('DOMContentLoaded', () => {
         || (uploadFilter.value === 'needs-upload' && uploadState.key === 'needs-upload')
         || (/^needs-upload-/.test(uploadFilter.value) && uploadState.key === 'needs-upload'
           && uploadState.pending.some(entry => entry.unit === uploadFilter.value.slice('needs-upload-'.length)));
-      const submittedAt = new Date(response.created_at).getTime();
-      const matchesRange = !rangeValid || (Number.isFinite(submittedAt) && submittedAt >= rangeStart && submittedAt <= rangeEnd);
-      const matchesPlace = ignorePlace || !selectedMapPlace || placeKey(findScreeningPlace(response)) === selectedMapPlace;
+      const submittedAt = hasRecordsRange || hasSharedRange ? Date.parse(response.created_at) : NaN;
+      const matchesRange = !hasRecordsRange || (submittedAt >= recordsRange.start && submittedAt <= recordsRange.end);
+      const matchesSharedRange = !hasSharedRange || (submittedAt >= mapStart && submittedAt <= mapEnd);
+      const matchesPlace = forMap || !selectedMapPlace || placeKey(findScreeningPlace(response)) === selectedMapPlace;
       const matchesTask = matchesTaskFilter(response);
       const matchesMode = matchesScreeningMode(response, mapMode);
       const matchesStatus = !statusFilter || statusFilter.value === 'all'
         || (statusFilter.value === 'draft') === isDraftResponse(response);
       return (!keyword || searchable.includes(keyword))
+        && matchesColumns
         && matchesNationality
         && matchesStatus
         && matchesUpload
         && matchesRange
+        && matchesSharedRange
         && matchesPlace
         && matchesTask
         && matchesMode
@@ -2862,9 +2912,22 @@ document.addEventListener('DOMContentLoaded', () => {
       const start = formatTaipeiDateTime(screeningDateBounds.start);
       const end = formatTaipeiDateTime(screeningDateBounds.end);
       if (screeningRangeStart.value !== start || screeningRangeEnd.value !== end) {
-        filters.push({ label: `時間：${screeningRangeStart.value.replace('T', ' ')} ～ ${screeningRangeEnd.value.replace('T', ' ')}`, clear: resetScreeningDateRange });
+        filters.push({
+          label: `共用時間：${screeningRangeStart.value.replace('T', ' ')} ～ ${screeningRangeEnd.value.replace('T', ' ')}`,
+          clear: resetScreeningDateRange
+        });
       }
     }
+    if (recordsDateStart.value || recordsDateEnd.value) {
+      filters.push({
+        label: `送出日期：${recordsDateStart.value || '不限'} ～ ${recordsDateEnd.value || '不限'}`,
+        clear: resetRecordsDateRange
+      });
+    }
+    recordsColumnFilters.forEach(input => {
+      const value = input.value.trim();
+      if (value) filters.push({ label: `${input.labels[0].textContent}：${value}`, clear: () => { input.value = ''; } });
+    });
     const mode = mapModeControls.find(control => control.checked)?.value;
     if (mode && mode !== 'all') {
       filters.push({ label: `篩檢類型：${mode === 'hiv' ? 'HIV' : '梅毒'}`, clear: () => { mapModeControls.find(control => control.value === 'all').checked = true; } });
@@ -3505,32 +3568,6 @@ document.addEventListener('DOMContentLoaded', () => {
   function createResponseFieldControl(key, value, coordinatesValue) {
     const id = `response-edit-${key}`;
     const optionLabels = { ...(RESPONSE_VALUE_LABELS[key] || {}), ...(RESPONSE_EXTRA_OPTIONS[key] || {}) };
-    if (key === 'screening_interpretation') {
-      const wrapper = document.createElement('div');
-      wrapper.className = 'response-edit-checks';
-      const selected = new Set(Array.isArray(value) ? value : value ? [value] : []);
-      Object.entries(RESPONSE_VALUE_LABELS.screening_interpretation).forEach(([optionValue, label]) => {
-        const item = document.createElement('label');
-        const input = document.createElement('input');
-        input.type = 'checkbox';
-        input.value = optionValue;
-        input.checked = selected.has(optionValue);
-        item.append(input, ` ${label}`);
-        wrapper.append(item);
-      });
-      // A test can't be both positive and negative; checking one clears its counterpart.
-      wrapper.addEventListener('change', event => {
-        const changed = event.target;
-        if (!changed.checked) return;
-        const [test, outcome] = changed.value.split('_');
-        const other = `${test}_${outcome === 'positive' ? 'negative' : 'positive'}`;
-        const counterpart = wrapper.querySelector(`input[value="${other}"]`);
-        if (counterpart) counterpart.checked = false;
-      });
-      wrapper.dataset.editKind = 'checks';
-      wrapper.dataset.editKey = key;
-      return wrapper;
-    }
     if (key === 'screening_place') {
       const picker = window.AdminPlacePicker.create({
         value: value === undefined || value === null ? '' : String(value),
@@ -3583,15 +3620,77 @@ document.addEventListener('DOMContentLoaded', () => {
   function readResponseFieldControl(control) {
     const kind = control.dataset.editKind;
     if (kind === 'place') return control.getValue() || undefined;
-    if (kind === 'checks') {
-      return [...control.querySelectorAll('input:checked')].map(input => input.value);
-    }
     const value = control.value.trim();
     if (value === '') return undefined;
     if (kind === 'boolean') return value === 'true';
     if (kind === 'number') return Number(value);
     if (kind === 'list') return value.split(/[,，、]/).map(item => item.trim()).filter(Boolean);
     return value;
+  }
+
+  function readResponseEditorField(control) {
+    const value = readResponseFieldControl(control);
+    const coordinates = control.dataset.editKey === 'screening_place' && value !== undefined
+      ? control.getCoordinates() : null;
+    return [value, coordinates];
+  }
+
+  function appendEditorPhotoPickers(root, kits) {
+    const fields = Object.entries(SCREENING_PHOTO_LABELS).map(([kind, label]) => {
+      const field = document.createElement('div');
+      field.className = 'photo-uploader-field';
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = 'image/*';
+      input.id = `response-edit-photo-${kind}`;
+      const caption = document.createElement('label');
+      caption.htmlFor = input.id;
+      caption.textContent = label;
+      const status = document.createElement('p');
+      status.className = 'admin-status';
+      status.setAttribute('role', 'status');
+      status.hidden = true;
+      const pick = { kind, field, input, status, request: null, pending: false, blob: null };
+      field.append(caption, input, status);
+      kits.getPanel(kind).append(field);
+      input.addEventListener('change', async () => {
+        const request = {};
+        pick.request = request;
+        pick.blob = null;
+        const file = input.files?.[0];
+        pick.pending = Boolean(file && kits.getResult(kind) === 'positive');
+        status.hidden = true;
+        if (!pick.pending) return;
+        showStatus(status, '正在壓縮照片…');
+        try {
+          const blob = await window.ScreeningPhoto.compress(file);
+          if (pick.request !== request) return;
+          pick.blob = blob;
+          showStatus(status, `已壓縮為 ${Math.ceil(blob.size / 1000)} KB，儲存變更時會上傳。`);
+        } catch (error) {
+          if (pick.request !== request) return;
+          input.value = '';
+          showStatus(status, error.message || '無法處理這張照片，請改選另一張。', true);
+        } finally {
+          if (pick.request === request) pick.pending = false;
+        }
+      });
+      return pick;
+    });
+    const syncVisibility = () => fields.forEach(pick => {
+      const visible = kits.getResult(pick.kind) === 'positive';
+      pick.field.hidden = !visible;
+      pick.input.disabled = !visible;
+      if (visible) return;
+      pick.input.value = '';
+      pick.status.hidden = true;
+      pick.request = null;
+      pick.pending = false;
+      pick.blob = null;
+    });
+    root.addEventListener('change', syncVisibility);
+    syncVisibility();
+    return () => fields.filter(pick => !pick.field.hidden && kits.getResult(pick.kind) === 'positive');
   }
 
   async function lookupOwnScreenerNumber() {
@@ -3614,11 +3713,15 @@ document.addEventListener('DOMContentLoaded', () => {
     form.className = 'response-edit-form';
     const note = document.createElement('p');
     note.className = 'response-edit-note';
-    note.append('修正填答與篩檢結果 ', window.AdminInfoTip.create('可修正受檢者的問卷填答與篩檢結果；空白欄位會移除該筆答案。陽性轉介聯絡方式需由受檢者端送出，此處不會變更；試劑照片請到「照片」分頁上傳。', '編輯說明'));
+    note.append('修正填答與篩檢結果 ', window.AdminInfoTip.create('可修正受檢者的問卷填答與篩檢結果；清空欄位會移除該筆答案。可為陽性結果選擇試劑照片，儲存變更時上傳，並於「照片」分頁查看。陽性轉介聯絡方式需由受檢者端送出，此處不會變更。', '編輯說明'));
     form.append(note);
     form.addEventListener('input', () => markDialogDirty('editor'));
     form.addEventListener('change', () => markDialogDirty('editor'));
 
+    let kits;
+    let getPhotoPicks;
+    const fieldsets = [];
+    const initialFields = new Map();
     const fieldsByGroup = new Map();
     responseEditFields(data).forEach(({ group, key }) => {
       if (!fieldsByGroup.has(group)) fieldsByGroup.set(group, []);
@@ -3626,6 +3729,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     fieldsByGroup.forEach((keys, title) => {
       const fieldset = document.createElement('fieldset');
+      fieldsets.push(fieldset);
       fieldset.className = 'response-edit-group';
       const legend = document.createElement('legend');
       legend.textContent = title;
@@ -3633,14 +3737,27 @@ document.addEventListener('DOMContentLoaded', () => {
       keys.forEach(key => {
         const field = document.createElement('div');
         field.className = 'response-edit-field';
+        if (key === 'screening_interpretation') {
+          const label = document.createElement('span');
+          label.id = 'response-edit-label-screening_interpretation';
+          label.textContent = RESPONSE_FIELD_LABELS[key];
+          const root = document.createElement('div');
+          root.setAttribute('role', 'group');
+          root.setAttribute('aria-labelledby', label.id);
+          field.append(label, root);
+          fieldset.append(field);
+          kits = window.ScreeningKits.mount(root, { data, client: window.questionnaireSupabase });
+          getPhotoPicks = appendEditorPhotoPickers(root, kits);
+          return;
+        }
         const control = createResponseFieldControl(key, data[key], data.screening_place_coordinates);
         const label = document.createElement('label');
         label.textContent = RESPONSE_FIELD_LABELS[key] || humanizeFieldName(key);
         if (control.id) label.htmlFor = control.id;
         else label.id = `response-edit-label-${key}`;
-        if (control.dataset.editKind === 'checks') control.setAttribute('aria-labelledby', label.id);
         field.append(label, control);
         fieldset.append(field);
+        initialFields.set(control, JSON.stringify(readResponseEditorField(control)));
       });
       form.append(fieldset);
     });
@@ -3654,7 +3771,7 @@ document.addEventListener('DOMContentLoaded', () => {
     complete.checked = draft;
     complete.hidden = !draft;
     completeLabel.hidden = !draft;
-    completeLabel.append(complete, ' 儲存後標示為已完成（需有篩檢員編號）');
+    completeLabel.append(complete, ' 儲存後標示為已完成（需有篩檢員編號及至少一項篩檢結果）');
     const save = document.createElement('button');
     save.type = 'submit';
     save.className = 'admin-button';
@@ -3675,31 +3792,50 @@ document.addEventListener('DOMContentLoaded', () => {
 
     form.addEventListener('submit', async event => {
       event.preventDefault();
+      if (save.disabled) return;
       const nextData = { ...response.response_data };
-      form.querySelectorAll('[data-edit-key]').forEach(control => {
+      initialFields.forEach((initialValue, control) => {
         const key = control.dataset.editKey;
-        const value = readResponseFieldControl(control);
+        const [value, coordinates] = readResponseEditorField(control);
+        if (JSON.stringify([value, coordinates]) === initialValue) return;
         if (value === undefined || (Array.isArray(value) && !value.length)) delete nextData[key];
         else nextData[key] = value;
-        if (control.dataset.editKind === 'place' && key === 'screening_place') {
-          const coordinates = value === undefined ? null : control.getCoordinates();
+        if (key === 'screening_place') {
           if (coordinates) nextData.screening_place_coordinates = coordinates.map(item => Number(item.toFixed(6))).join(',');
           else delete nextData.screening_place_coordinates;
         }
       });
       const markComplete = draft && complete.checked;
+      status.hidden = true;
+      if (!kits.validate({ required: markComplete })) return;
       if (markComplete && !hasResponseValue(nextData.screener)) {
         showStatus(status, '標示為已完成前，請先填寫篩檢員編號。', true);
         return;
       }
+      const picks = getPhotoPicks();
+      if (picks.some(pick => pick.pending)) {
+        showStatus(status, '照片正在壓縮，請稍候再儲存。', true);
+        return;
+      }
+      const photoPicks = new Map(picks.filter(pick => pick.blob).map(pick => [pick.kind, pick.blob]));
+      kits.collect(nextData);
       setButtonBusy(save, true, '儲存中');
+      fieldsets.forEach(fieldset => { fieldset.disabled = true; });
+      complete.disabled = true;
       const update = { response_data: nextData };
       if (markComplete) update.status = 'submitted';
-      const { data: updated, error } = await SiteData.responses.update(response.id, update, 'id, status, updated_at');
-      setButtonBusy(save, false, '儲存變更');
-      if (error || !updated) {
-        if (status.isConnected) showStatus(status, '儲存失敗。請確認資料庫已套用最新 migration 且帳號具編輯權限。', true);
+      let updated;
+      try {
+        const result = await updateResponseWithScreeningPhotos(response.id, update, 'id, status, updated_at', photoPicks);
+        if (result.error || !result.data) throw new Error('儲存失敗。請確認資料庫已套用最新 migration 且帳號具編輯權限。');
+        updated = result.data;
+      } catch (error) {
+        if (status.isConnected) showStatus(status, error.message || '儲存失敗。', true);
         return;
+      } finally {
+        setButtonBusy(save, false, '儲存變更');
+        fieldsets.forEach(fieldset => { fieldset.disabled = false; });
+        complete.disabled = false;
       }
       response.response_data = nextData;
       response.status = updated.status || response.status;
@@ -3772,10 +3908,11 @@ document.addEventListener('DOMContentLoaded', () => {
         upload.disabled = true;
         showStatus(status, '上傳中…');
         try {
-          const photos = await uploadScreeningPhotos(response, response.response_data?.screening_photos, new Map([[kind, picked]]));
-          const nextData = { ...response.response_data, screening_photos: photos };
-          const { data: updated, error } = await SiteData.responses.update(response.id, { response_data: nextData }, 'id, updated_at');
-          if (error || !updated) throw new Error('照片已上傳，但無法寫入紀錄。請確認帳號具編輯權限後重試。');
+          const nextData = { ...response.response_data };
+          const { data: updated, error } = await updateResponseWithScreeningPhotos(
+            response.id, { response_data: nextData }, 'id, updated_at', new Map([[kind, picked]])
+          );
+          if (error || !updated) throw new Error('無法儲存照片紀錄。請確認帳號具編輯權限後重試。');
           response.response_data = nextData;
           response.updated_at = updated.updated_at;
           renderResponses();
@@ -3794,22 +3931,46 @@ document.addEventListener('DOMContentLoaded', () => {
     return section;
   }
 
-  async function uploadScreeningPhotos(response, current, photoPicks) {
-    const photos = { ...(current && typeof current === 'object' ? current : {}) };
+  async function updateResponseWithScreeningPhotos(id, update, columns, photoPicks) {
+    if (!photoPicks.size) return SiteData.responses.update(id, update, columns);
+
     const bucket = window.questionnaireSupabase.storage.from(SCREENING_PHOTO_BUCKET);
-    for (const [kind, blob] of photoPicks) {
-      // Record ids are numeric, so use a UUID folder like the questionnaire server does.
-      const folder = crypto.randomUUID();
-      const path = `${folder}/${kind}.jpg`;
-      const { error } = await bucket.upload(path, blob, { contentType: 'image/jpeg', cacheControl: '0', upsert: false });
-      if (error) throw new Error(`${SCREENING_PHOTO_LABELS[kind]}上傳失敗（${error.message || '權限不足'}）。請確認已執行 202611040006 migration 且帳號具編輯權限。`);
-      const previous = photos[kind];
-      if (typeof previous === 'string' && previous !== path && !previous.includes('..')) {
-        await bucket.remove([previous]).catch(() => {});
+    const current = update.response_data.screening_photos;
+    const photos = { ...(current && typeof current === 'object' ? current : {}) };
+    const uploaded = [];
+    const replaced = [];
+    const remove = async paths => {
+      if (!paths.length) return;
+      try { await bucket.remove(paths); } catch { /* Best-effort cleanup. */ }
+    };
+    let result;
+    try {
+      for (const [kind, blob] of photoPicks) {
+        // Record ids are numeric, so use a UUID folder like the questionnaire server does.
+        const path = `${crypto.randomUUID()}/${kind}.jpg`;
+        const { error } = await bucket.upload(path, blob, { contentType: 'image/jpeg', cacheControl: '0', upsert: false });
+        if (error) throw new Error(`${SCREENING_PHOTO_LABELS[kind]}上傳失敗（${error.message || '權限不足'}）。請確認已執行 202611040006 migration 且帳號具編輯權限。`);
+        uploaded.push(path);
+        const previous = photos[kind];
+        if (typeof previous === 'string' && SCREENING_PHOTO_PATH.test(previous) && previous.includes(`/${kind}.`)) {
+          replaced.push(previous);
+        }
+        photos[kind] = path;
       }
-      photos[kind] = path;
+      result = await SiteData.responses.update(id, { ...update, response_data: { ...update.response_data, screening_photos: photos } }, columns);
+    } catch (error) {
+      await remove(uploaded);
+      throw error;
     }
-    return photos;
+    if (result.error || !result.data) {
+      await remove(uploaded);
+    } else {
+      update.response_data.screening_photos = photos;
+      // Keep the recorded photos intact until the new paths are saved.
+      const remaining = new Set(Object.values(photos));
+      await remove(replaced.filter(path => !remaining.has(path)));
+    }
+    return result;
   }
 
   function appendConsultationWorkflow(response) {

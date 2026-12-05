@@ -87,6 +87,12 @@ values ('YOUR_AUTH_USER_UUID', 'YOUR_ASSIGNED_SCREENER_NUMBER');
 
 問卷資料不提供匿名讀取、修改或刪除；已核准的工作人員仍只能更新自己帳號的篩檢員編號。新聞與活動公開端只讀取已上架項目。健康資料屬敏感資訊，請只把必要的工作人員加入白名單，並定期檢查 Supabase Auth 使用者與 `admin_profiles`。
 
+### 問卷付款方式
+
+既有專案請在工作人員帳號 migrations 之後套用 [付款方式 migration](supabase/migrations/202611080002_payment_methods.sql)。管理員可在「設定 → 付款方式」新增、編輯或停用方式；預設提供現金、LINE Pay、台灣 Pay、銀行轉帳。已核准且同意個資告知的工作人員，只能讀取已啟用的方式及其收款說明。收款說明不可填寫登入密碼、驗證碼或 API 金鑰。修改或停用方式不會變更既有紀錄。
+
+套用 migration 後請重新部署 `submit-questionnaire`，再發布網站。前台及後台皆可為一個月空窗期的 HIV 或梅毒試劑分別記錄捐款；金額預設為 NT$200，不收款時選「無捐款／不記錄」。
+
 ## 活動行事曆與 ICS
 
 後台可訂閱個人工作行事曆。需先套用 [202610220001_staff_calendar_subscriptions.sql](supabase/migrations/202610220001_staff_calendar_subscriptions.sql)，再部署 `staff-calendar-feed`：`supabase functions deploy staff-calendar-feed --no-verify-jwt`。訂閱網址是存取密鑰，請勿分享或提交到 Git；行事曆軟體會依自身排程更新，並非即時推送。
@@ -172,7 +178,9 @@ psql "$DISPOSABLE_DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/site-editor-componen
 
 ## 待辦連結與地圖／紀錄共用篩選
 
-設定頁「外國問卷與衛生局／疾管署網站」可不限數量新增連結：外國問卷依受檢者國籍（可複選）自動列入該筆紀錄的待辦，同一國籍可有多份；衛生局／疾管署網站可填縣市關鍵字，篩檢地點包含關鍵字才列入（留空為全部）。紀錄列表會以標籤顯示各項待辦完成與否，詳細資料中可勾選完成或開啟連結，並可用「外部待辦」篩選未完成項目。篩檢時間範圍現為地圖與紀錄共用，點選地圖據點會同步只顯示該地點的紀錄。使用前請執行 [202611040005_external_links.sql](supabase/migrations/202611040005_external_links.sql)。
+設定頁「外國問卷與衛生局／疾管署網站」可不限數量新增連結：外國問卷依受檢者國籍（可複選）自動列入該筆紀錄的待辦，同一國籍可有多份；衛生局／疾管署網站可填縣市關鍵字，篩檢地點包含關鍵字才列入（留空為全部）。紀錄列表會以標籤顯示各項待辦完成與否，詳細資料中可勾選完成或開啟連結，並可用「外部待辦」篩選未完成項目。使用前請執行 [202611040005_external_links.sql](supabase/migrations/202611040005_external_links.sql)。
+
+地圖的時間範圍同時篩選篩檢紀錄。紀錄可另依送出日期縮小範圍（台北時間，包含開始及結束當日；未填的日期端點不限），不影響地圖。可直接在表頭依諮詢代碼、串接狀態、篩檢員、地點或國籍篩選，並與日期、全表搜尋及其他篩選條件合併。點選地圖據點仍可同步篩選該地點的紀錄。
 
 ## 後台補傳陽性試劑照片
 

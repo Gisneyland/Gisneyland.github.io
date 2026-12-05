@@ -89,7 +89,7 @@ html[data-theme="dark"] .admin-body :is(
 
 html[data-theme="dark"] .admin-body :is(.content-delete-button, .staff-consent-missing) { color: #ffb8bf; }
 html[data-theme="dark"] .admin-body .staff-consent-ok { color: #b7e9c8; }
-html[data-theme="dark"] .admin-body .map-range-controls input[aria-invalid="true"] { border-color: #ffb8bf; }
+html[data-theme="dark"] .admin-body :is(.map-range-controls, .records-date-controls) input[aria-invalid="true"] { border-color: #ffb8bf; }
 html[data-theme="dark"] .admin-body .calendar-past-overlay { background: rgba(12, 20, 30, 0.35); }
 html[data-theme="dark"] .admin-body .site-content-calendar.fc .fc-timegrid-event.is-past {
   background: var(--surface-muted);
@@ -268,7 +268,10 @@ html[data-theme="dark"] .admin-body .content-switch-track::after { background: v
   font-size: 0.82rem;
 }
 
-.map-range-controls input {
+.map-range-controls input,
+.records-date-controls input,
+.records-column-filter :is(input, select) {
+  box-sizing: border-box;
   width: 100%;
   min-width: 0;
   min-height: 2.7rem;
@@ -281,7 +284,8 @@ html[data-theme="dark"] .admin-body .content-switch-track::after { background: v
   font-size: 0.85rem;
 }
 
-.map-range-controls input[aria-invalid="true"] {
+.map-range-controls input[aria-invalid="true"],
+.records-date-controls input[aria-invalid="true"] {
   border-color: #b63b46;
 }
 
@@ -1348,7 +1352,7 @@ html[data-theme="dark"] .admin-body .content-switch-track::after { background: v
 
 .admin-filters {
   display: grid;
-  grid-template-columns: minmax(12rem, 1fr) repeat(2, minmax(9rem, 0.35fr));
+  grid-template-columns: minmax(12rem, 1fr) minmax(9rem, 0.35fr);
   gap: 0.75rem;
   align-items: center;
   padding: 0.9rem 1rem;
@@ -1471,6 +1475,25 @@ html[data-theme="dark"] .admin-body .content-switch-track::after { background: v
   color: var(--text-muted);
   background: var(--surface-muted);
   font-size: 0.85rem;
+}
+
+.records-column-filter label {
+  display: block;
+  margin-bottom: 0.35rem;
+}
+
+.records-column-filter :is(input, select) {
+  min-width: 7rem;
+}
+
+.records-date-link {
+  color: var(--accent-strong);
+  white-space: nowrap;
+}
+
+.records-date-link .material-icons {
+  font-size: 1em;
+  vertical-align: middle;
 }
 
 .admin-table tbody tr {
@@ -3401,15 +3424,46 @@ button.calendar-stream-event { cursor: pointer; }
   gap: 0.4rem;
 }
 
-.filter-range {
+.records-date-filter {
   grid-column: 1 / -1;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
-.filter-range-title {
+.records-date-filter legend {
+  margin-bottom: 0.35rem;
+  padding: 0;
   font-weight: 700;
 }
 
+.records-date-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  align-items: end;
+  gap: 0.65rem;
+}
+
+.records-date-controls button {
+  justify-self: start;
+}
+
+.records-date-error {
+  margin: 0.35rem 0 0;
+  color: var(--text);
+  font-size: 0.85rem;
+}
+
+@media (max-width: 480px) {
+  .records-date-controls,
+  .map-range-controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .place-filter-chip {
+  grid-column: 1 / -1;
   display: flex;
   flex-wrap: wrap;
   align-items: center;

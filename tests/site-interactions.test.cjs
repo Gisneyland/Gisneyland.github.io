@@ -107,7 +107,10 @@ test('site initialization and permission-gated admin interactions', {
       const result = {};
       for (const method of ['select', 'eq', 'order', 'range', 'limit', 'is', 'not']) result[method] = () => result;
       result.maybeSingle = async () => ({ data: table.startsWith('site_editor_') ? null : profile, error: null });
-      result.then = resolve => resolve({ data: table === 'admin_profiles' ? [profile] : [], error: null });
+      result.then = resolve => resolve({ data: table === 'admin_profiles' ? [profile] : table === 'payment_methods' ? [
+        { id: 'cash', label: '現金', enabled: true },
+        { id: 'bank_transfer', label: '銀行轉帳', enabled: true, follow_up_type: 'last_five', follow_up_label: '轉帳帳號末五碼' }
+      ] : [], error: null });
       return result;
     }
     window.supabase = { createClient: () => ({
@@ -445,15 +448,47 @@ test('site initialization and permission-gated admin interactions', {
     await click('input[name="frequency_sex"][value="yes"]');
     assert.equal(await evaluate(`!document.querySelector('[name="frequency_condom"]').closest('.question-group').hidden`), true);
 
-    await click('input[name="screening_interpretation[]"][value="hiv_positive"]');
+    await click('#screening-kit-picker summary');
+    await click('#screening-kit-picker input[value="hiv_3_months"]');
+    await click('#screening-kit-picker input[value="hiv_positive"]');
     assert.equal(await hidden('hiv-positive-referral'), false);
     assert.equal(await evaluate('document.querySelector(".screening-photo-field[data-photo-kind=hiv]").hidden'), false);
     const contacts = await evaluate('document.getElementById("hiv-contact-list").children.length');
     await click('#hiv-contact-add');
     assert.equal(await evaluate('document.getElementById("hiv-contact-list").children.length'), contacts + 1);
-    await click('input[name="screening_interpretation[]"][value="hiv_negative"]');
+    await click('#screening-kit-picker input[value="hiv_negative"]');
     assert.equal(await hidden('hiv-positive-referral'), true);
     assert.equal(await evaluate('document.querySelector("input[value=hiv_positive]").checked'), false);
+    await click('#screening-kit-picker input[value="hiv_1_month"]');
+    await click('#screening-kit-picker input[value="syphilis_1_month"]');
+    assert.equal(await evaluate('document.querySelector("input[value=hiv_3_months]").checked'), false);
+    assert.equal(await evaluate('screeningKitPicker.getResult("hiv")'), '');
+    await click('#screening-kit-picker input[value="hiv_negative"]');
+    await click('#screening-kit-picker input[value="syphilis_positive"]');
+    assert.equal(await evaluate('document.querySelector(".screening-photo-field[data-photo-kind=syphilis]").hidden'), false);
+    await waitFor('document.querySelector("#screening-kit-picker option[value=bank_transfer]") !== null');
+    const recorded = await evaluate(`(() => {
+      const panel = screeningKitPicker.getPanel('syphilis');
+      const method = panel.querySelector('select');
+      method.value = 'bank_transfer';
+      method.dispatchEvent(new Event('change', { bubbles: true }));
+      const followUp = panel.querySelector('input[pattern]');
+      followUp.value = '123';
+      if (followUp.checkValidity()) throw new Error('Expected five digit validation');
+      followUp.value = '01234';
+      const record = {};
+      screeningKitPicker.collect(record);
+      return record;
+    })()`);
+    assert.deepEqual(recorded, {
+      screening_interpretation: ['hiv_negative', 'syphilis_positive'], hiv_window_period: '1_month',
+      screening_donations: { syphilis: {
+        amount: 200, method_id: 'bank_transfer', method_label: '銀行轉帳',
+        follow_up_label: '轉帳帳號末五碼', follow_up_type: 'last_five', follow_up_answer: '01234'
+      } }
+    });
+    await click('#screening-kit-picker input[value="syphilis_1_month"]');
+    assert.equal(await evaluate('(() => { const record = {}; screeningKitPicker.collect(record); return "screening_donations" in record; })()'), false);
     assert.deepEqual(errors, []);
   });
 
@@ -475,7 +510,7 @@ test('site initialization and permission-gated admin interactions', {
       }
       context.putImageData(image, 0, 0);
       const original = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
-      const compressed = await compressScreeningPhoto(original);
+      const compressed = await window.ScreeningPhoto.compress(original);
       const decoded = await createImageBitmap(compressed);
       const result = {
         originalBytes: original.size, bytes: compressed.size, type: compressed.type,

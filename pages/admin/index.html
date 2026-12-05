@@ -139,7 +139,7 @@ permalink: /admin/
             </div>
             <button id="screening-map-toggle" class="admin-button secondary" type="button" aria-expanded="true">收合地圖</button>
           </div>
-          <p class="admin-muted map-filter-note" data-info-note data-info-target="#screening-map-title">時間範圍與篩檢類型（總篩檢／HIV／梅毒）皆與下方篩檢紀錄共用；點選地圖上的據點可只看該地點的紀錄。</p>
+          <p class="admin-muted map-filter-note" data-info-note data-info-target="#screening-map-title">時間範圍與篩檢類型（總篩檢／HIV／梅毒）與下方紀錄共用。紀錄可另外依日期縮小範圍；點選地圖上的據點可只看該地點的紀錄。</p>
           <div class="screening-map-controls">
             <fieldset class="map-mode-control">
               <legend class="sr-only">地圖篩檢類型</legend>
@@ -147,6 +147,20 @@ permalink: /admin/
               <label><input type="radio" name="screening-map-mode" value="hiv"><span>HIV</span></label>
               <label><input type="radio" name="screening-map-mode" value="syphilis"><span>梅毒</span></label>
             </fieldset>
+            <div class="map-range-controls">
+              <div class="filter-field">
+                <label for="screening-range-start">共用開始時間</label>
+                <input id="screening-range-start" type="datetime-local" step="60">
+              </div>
+              <span class="map-range-separator" aria-hidden="true">至</span>
+              <div class="filter-field">
+                <label for="screening-range-end">共用結束時間</label>
+                <input id="screening-range-end" type="datetime-local" step="60">
+              </div>
+              <button id="reset-screening-range" class="admin-button secondary icon-only" type="button" aria-label="重設共用時間範圍" title="重設共用時間範圍">
+                <span class="material-icons notranslate" translate="no" aria-hidden="true">restart_alt</span>
+              </button>
+            </div>
           </div>
           <p id="screening-map-summary" class="map-summary" role="status"></p>
           <div id="screening-place-review" class="screening-place-review" hidden></div>
@@ -199,23 +213,21 @@ permalink: /admin/
         </div>
       </div>
       <div class="admin-filters">
-        <div class="filter-field filter-range">
-          <span class="filter-range-title">時間範圍（地圖與紀錄共用）</span>
-          <div class="map-range-controls">
-              <div class="filter-field">
-                <label for="screening-range-start">開始時間</label>
-                <input id="screening-range-start" type="datetime-local" step="60">
-              </div>
-              <span class="map-range-separator" aria-hidden="true">至</span>
-              <div class="filter-field">
-                <label for="screening-range-end">結束時間</label>
-                <input id="screening-range-end" type="datetime-local" step="60">
-              </div>
-              <button id="reset-screening-range" class="admin-button secondary icon-only map-range-reset" type="button" aria-label="重設時間範圍" title="重設時間範圍">
-                <span class="material-icons notranslate" translate="no" aria-hidden="true">restart_alt</span>
-              </button>
+        <fieldset class="records-date-filter">
+          <legend>僅篩選紀錄日期（台北時間）</legend>
+          <div class="records-date-controls">
+            <div class="filter-field">
+              <label for="records-date-start">開始日期</label>
+              <input id="records-date-start" type="date" aria-describedby="records-date-error">
             </div>
-        </div>
+            <div class="filter-field">
+              <label for="records-date-end">結束日期</label>
+              <input id="records-date-end" type="date" aria-describedby="records-date-error">
+            </div>
+            <button id="reset-records-date" class="admin-button secondary" type="button">清除日期</button>
+          </div>
+          <p id="records-date-error" class="records-date-error" role="status" hidden>結束日期不可早於開始日期。</p>
+        </fieldset>
         <div id="place-filter-chip" class="filter-field place-filter-chip" hidden>
           <span>地點：<strong id="place-filter-name"></strong></span>
           <button id="place-filter-clear" class="admin-button secondary" type="button">清除地點</button>
@@ -230,17 +242,6 @@ permalink: /admin/
             <option value="all">全部</option>
             <option value="draft">草稿（待篩檢員完成）</option>
             <option value="submitted">已完成</option>
-          </select>
-        </div>
-        <div class="filter-field">
-          <label for="upload-filter">串接上傳</label>
-          <select id="upload-filter">
-            <option value="all">全部</option>
-            <option value="needs-code">待填諮詢代碼</option>
-            <option value="needs-upload">待上傳串接</option>
-            <option value="needs-upload-cdc">待上傳：疾管署</option>
-            <option value="needs-upload-local">待上傳：地方衛生局</option>
-            <option value="uploaded">已上傳串接</option>
           </select>
         </div>
         <details id="filter-more" class="filter-more">
@@ -284,12 +285,34 @@ permalink: /admin/
           <thead>
             <tr>
               <th scope="col" class="admin-select-cell"><input id="select-all-responses" type="checkbox" aria-label="選取目前篩選結果的所有資料"></th>
-              <th scope="col">送出時間</th>
-              <th scope="col">諮詢代碼</th>
-              <th scope="col">下一步／串接狀態</th>
-              <th scope="col">篩檢員</th>
-              <th scope="col">地點</th>
-              <th scope="col">國籍</th>
+              <th scope="col"><a class="records-date-link" href="#records-date-start" aria-label="依送出日期篩選">送出時間 <span class="material-icons notranslate" translate="no" aria-hidden="true">filter_alt</span></a></th>
+              <th scope="col" class="records-column-filter">
+                <label for="records-filter-code">諮詢代碼</label>
+                <input id="records-filter-code" type="search" size="8" data-records-column-filter="code" placeholder="篩選">
+              </th>
+              <th scope="col" class="records-column-filter">
+                <label for="upload-filter">下一步／串接狀態</label>
+                <select id="upload-filter">
+                  <option value="all">全部</option>
+                  <option value="needs-code">待填諮詢代碼</option>
+                  <option value="needs-upload">待上傳串接</option>
+                  <option value="needs-upload-cdc">待上傳：疾管署</option>
+                  <option value="needs-upload-local">待上傳：地方衛生局</option>
+                  <option value="uploaded">已上傳串接</option>
+                </select>
+              </th>
+              <th scope="col" class="records-column-filter">
+                <label for="records-filter-screener">篩檢員</label>
+                <input id="records-filter-screener" type="search" size="8" data-records-column-filter="screener" placeholder="篩選">
+              </th>
+              <th scope="col" class="records-column-filter">
+                <label for="records-filter-place">地點</label>
+                <input id="records-filter-place" type="search" size="8" data-records-column-filter="place" placeholder="篩選">
+              </th>
+              <th scope="col" class="records-column-filter">
+                <label for="records-filter-nationality">國籍</label>
+                <input id="records-filter-nationality" type="search" size="8" data-records-column-filter="nationality" placeholder="篩選">
+              </th>
             </tr>
           </thead>
           <tbody id="responses-body"></tbody>
@@ -519,6 +542,47 @@ permalink: /admin/
           <p id="screener-number-status" class="admin-status" role="status" hidden></p>
         </section>
       </section>
+      <details id="payment-method-settings" class="admin-panel admin-disclosure" aria-labelledby="payment-method-settings-title" hidden>
+        <summary class="admin-disclosure-summary">
+          <div><p class="eyebrow">付款設定</p><h2 id="payment-method-settings-title">付款方式</h2></div>
+          <span class="material-icons notranslate disclosure-chevron" translate="no" aria-hidden="true">expand_more</span>
+        </summary>
+        <div class="admin-disclosure-body">
+          <p class="admin-muted">啟用的方式會出現在工作人員使用的問卷中。修改或停用不會變更既有紀錄。</p>
+          <form id="payment-method-settings-form">
+            <fieldset id="payment-method-settings-fields" class="screening-institution-form" disabled>
+              <legend>新增或編輯付款方式</legend>
+              <label>選擇付款方式
+                <select name="method"><option value="">新增付款方式</option></select>
+              </label>
+              <label>顯示名稱
+                <input name="label" type="text" maxlength="80" autocomplete="off" required>
+              </label>
+              <label>補充欄位類型
+                <select name="follow_up_type">
+                  <option value="">不顯示補充欄位</option>
+                  <option value="text">文字</option>
+                  <option value="last_five">末五碼（五位數字）</option>
+                </select>
+              </label>
+              <label id="payment-method-follow-up-label" hidden>補充欄位名稱
+                <input name="follow_up_label" type="text" maxlength="80" autocomplete="off">
+              </label>
+              <label>收款資訊或說明（選填）
+                <input name="account_display" type="text" maxlength="300" autocomplete="off" aria-describedby="payment-method-display-help">
+              </label>
+              <p id="payment-method-display-help" class="admin-muted">只填寫可向工作人員顯示的收款資訊，例如收款名稱或銀行代碼；請勿填寫密碼、PIN、驗證碼、API 金鑰等機密資料。</p>
+              <label>顯示順序（數字越小越前面）
+                <input name="sort_order" type="number" min="0" max="9999" step="1" value="100" required>
+              </label>
+              <label><input name="enabled" type="checkbox" checked> 在問卷中啟用</label>
+              <div class="cdc-export-actions"><button class="admin-button" type="submit">儲存付款方式</button></div>
+            </fieldset>
+          </form>
+          <button id="payment-method-settings-reload" class="admin-button secondary" type="button">重新載入</button>
+          <p id="payment-method-settings-status" class="admin-status" role="status" hidden></p>
+        </div>
+      </details>
       <details id="external-links-card" class="admin-panel admin-disclosure" aria-labelledby="external-links-title" hidden>
         <summary class="admin-disclosure-summary"><div><p class="eyebrow">待辦連結</p><h2 id="external-links-title">外國問卷與衛生局／疾管署網站</h2></div><span class="material-icons notranslate disclosure-chevron" translate="no" aria-hidden="true">expand_more</span></summary>
         <div class="admin-disclosure-body">
