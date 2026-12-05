@@ -3490,6 +3490,61 @@ button.calendar-stream-event { cursor: pointer; }
   font-size: 0.85rem;
 }
 
+.records-quick-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.records-quick-filters button[aria-pressed="true"] {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: -2px;
+}
+
+.records-quick-filters button[aria-pressed="true"] span {
+  text-decoration: underline;
+}
+
+.records-quick-filter-help {
+  margin: 0.4rem 0;
+}
+
+.records-details {
+  display: block;
+  margin-top: 0.35rem;
+  padding: 0.35rem 0.5rem;
+}
+
+@media (max-width: 700px) {
+  .records-table {
+    min-width: 0;
+    table-layout: fixed;
+  }
+
+  .records-table .records-wide-column {
+    display: none;
+  }
+
+  .records-table :is(th, td) {
+    padding: 0.4rem;
+    overflow-wrap: anywhere;
+  }
+
+  .records-table th.admin-select-cell {
+    width: 2.25rem;
+  }
+
+  .records-table :is(.records-date-link, .response-status-badge) {
+    white-space: normal;
+  }
+
+  .records-table .records-column-filter :is(input, select) {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+  }
+}
+
 @media (max-width: 480px) {
   .records-date-controls,
   .map-range-controls {

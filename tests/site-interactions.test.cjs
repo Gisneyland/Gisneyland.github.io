@@ -111,7 +111,10 @@ test('site initialization and permission-gated admin interactions', {
         { id: 'cash', label: '現金', enabled: true },
         { id: 'line_pay', label: 'LINE Pay', enabled: true, payment_url: 'https://pay.example.test/checkout?merchant=demo' },
         { id: 'bank_transfer', label: '銀行轉帳', enabled: true, follow_up_type: 'last_five', follow_up_label: '轉帳帳號末五碼' }
-      ] : [], error: null });
+      ] : table === 'questionnaire_responses' && mode === 'records' ? [{
+        id: 1, status: 'draft', created_at: '2026-12-02T04:00:00Z',
+        response_data: { screening_place: '測試地點', screener: '測試人員', nationality: 'TW' }
+      }] : [], error: null });
       return result;
     }
     window.supabase = { createClient: () => ({
@@ -697,6 +700,35 @@ test('site initialization and permission-gated admin interactions', {
     await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: 1, y: 1, button: 'left', clickCount: 1 });
     assert.deepEqual(await dialogState(), closedState);
     assert.deepEqual(errors, []);
+  });
+
+  await t.test('mobile records show task counts, preserve dates and open details without horizontal scrolling', async () => {
+    await open('/admin/', 'records');
+    await waitFor('document.querySelector("#responses-body .records-details")');
+    await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 700, deviceScaleFactor: 1, mobile: true });
+    try {
+      const result = await evaluate(`(() => {
+        const start = document.getElementById('records-date-start');
+        start.value = '2026-12-02';
+        start.dispatchEvent(new Event('change', { bubbles: true }));
+        const draft = document.querySelector('[data-records-quick-filter="draft"]');
+        draft.click();
+        const table = document.querySelector('.records-table');
+        const wrap = table.parentElement;
+        const details = table.querySelector('.records-details');
+        const visible = details.getBoundingClientRect().right <= wrap.getBoundingClientRect().right;
+        details.click();
+        return { count: draft.querySelector('span').textContent, pressed: draft.getAttribute('aria-pressed'),
+          start: start.value, fits: wrap.scrollWidth <= wrap.clientWidth, visible,
+          wideColumn: getComputedStyle(table.querySelector('.records-wide-column')).display,
+          dialog: document.querySelector('#response-dialog').open };
+      })()`);
+      assert.deepEqual(result, { count: '1', pressed: 'true', start: '2026-12-02',
+        fits: true, visible: true, wideColumn: 'none', dialog: true });
+      assert.deepEqual(errors, []);
+    } finally {
+      await send('Emulation.clearDeviceMetricsOverride');
+    }
   });
 
   await t.test('cash shortcut lands in payments without exposing management to screeners', async () => {

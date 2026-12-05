@@ -27,6 +27,10 @@
   const can = (profile, permission) => root.StaffAccess.canAccess(profile, permission);
   const client = () => root.questionnaireSupabase;
   const lotLabel = lot => `${kits[lot.kit]}｜${lot.lot}｜可用 ${lot.available}`;
+  const movementPageSize = 50;
+  const lotPageSize = 500;
+  const taipeiMidnight = (date, dayOffset = 0) =>
+    new Date(Date.parse(`${date}T00:00:00+08:00`) + dayOffset * 86_400_000).toISOString();
   const message = error => ({
     '23505': '紀錄已存在，請重新整理後核對，不要重複登記。',
     '22023': '無法登記：請核對批號、問卷試劑、數量及可用庫存。',
@@ -71,6 +75,126 @@
     });
   }
 
+  function movementHistory(isCurrent, getLot) {
+    const lot = select();
+    lot.append(option('', '所有批次'));
+    const start = input('date', { max: '9999-12-31' });
+    const end = input('date', { max: '9999-12-31' });
+    const clear = button('清除日期');
+    const filters = node('div');
+    filters.className = 'screening-institution-form';
+    filters.append(field('依批次核對異動', lot), field('開始日期（台北）', start), field('結束日期（台北）', end), clear);
+
+    const output = status();
+    const history = node('ul');
+    const previous = button('上一頁');
+    const next = button('下一頁');
+    const controls = node('div');
+    controls.append(previous, next);
+
+    let run = 0;
+    let pages = [];
+    let index = 0;
+    let loading = false;
+    const syncButtons = () => {
+      previous.disabled = loading || index === 0;
+      next.disabled = loading || !pages[index]?.hasMore;
+    };
+    function renderRows() {
+      history.replaceChildren(...(pages[index]?.rows || []).map(row => {
+        const stockLot = getLot(row.lot_id);
+        return node('li', [
+          new Date(row.created_at).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei' }),
+          stockLot ? lotLabel(stockLot) : row.lot_id,
+          actions[row.action] || row.action, row.delta
+        ].join('｜'));
+      }));
+    }
+    function showPage(page) {
+      index = page;
+      renderRows();
+      output.textContent = pages[page].rows.length ? `第 ${page + 1} 頁` : '沒有符合條件的庫存異動。';
+    }
+    async function readPage(page, cursor, ticket) {
+      loading = true;
+      syncButtons();
+      output.textContent = '正在讀取庫存異動…';
+      try {
+        let query = client().from('screening_stock_movements').select('id,lot_id,delta,action,created_at');
+        if (lot.value) query = query.eq('lot_id', lot.value);
+        if (start.value) query = query.gte('created_at', taipeiMidnight(start.value));
+        if (end.value) query = query.lt('created_at', taipeiMidnight(end.value, 1));
+        if (cursor) {
+          // Keep the database timestamp verbatim (including microseconds); UUIDs only break ties.
+          query = query.or(`created_at.lt.${cursor.created_at},and(created_at.eq.${cursor.created_at},id.lt.${cursor.id})`);
+        }
+        const { data, error } = await query.order('created_at', { ascending: false })
+          .order('id', { ascending: false }).limit(movementPageSize + 1);
+        if (!isCurrent() || ticket !== run) return;
+        if (error) throw error;
+        if (cursor && !data.length) {
+          pages[index].hasMore = false;
+          showPage(index);
+          return;
+        }
+        pages[page] = { rows: data.slice(0, movementPageSize), hasMore: data.length > movementPageSize };
+        showPage(page);
+      } catch {
+        if (isCurrent() && ticket === run) output.textContent = '無法載入庫存異動，請稍後重試。';
+      } finally {
+        if (isCurrent() && ticket === run) {
+          loading = false;
+          syncButtons();
+        }
+      }
+    }
+
+    function reset() {
+      if (!isCurrent()) return;
+      const ticket = ++run;
+      pages = [];
+      index = 0;
+      loading = false;
+      renderRows();
+      syncButtons();
+      if (!start.validity.valid || !end.validity.valid || (start.value && end.value && start.value > end.value)) {
+        output.textContent = '請輸入有效的日期範圍，開始日期不可晚於結束日期。';
+        return;
+      }
+      readPage(0, null, ticket);
+    }
+
+    for (const filter of [lot, start, end]) filter.addEventListener('change', reset);
+    clear.addEventListener('click', () => { start.value = end.value = ''; reset(); });
+    previous.addEventListener('click', () => {
+      if (!isCurrent() || previous.disabled) return;
+      showPage(index - 1);
+      syncButtons();
+    });
+    next.addEventListener('click', () => {
+      if (!isCurrent() || next.disabled) return;
+      if (pages[index + 1]) {
+        showPage(index + 1);
+        syncButtons();
+      } else {
+        readPage(index + 1, pages[index].rows.at(-1), ++run);
+      }
+    });
+    syncButtons();
+
+    return {
+      elements: [node('h3', '庫存異動'), filters, output, history, controls],
+      reset,
+      updateLots(options) {
+        const selected = lot.value;
+        lot.replaceChildren(option('', '所有批次'), ...options);
+        lot.value = selected && getLot(selected) ? selected : '';
+        if (lot.value !== selected) reset();
+        else renderRows();
+      }
+    };
+  }
+
   function renderInventory(panel, isCurrent) {
     const header = Object.assign(node('h2', '試劑庫存與採購單據'), { id: 'kit-inventory-title' });
     const notice = node('p', '只登記既有採購單號及供應商發票號碼。請勿填入問卷或受檢者資料。');
@@ -98,46 +222,51 @@
       field('數量（報廢填正數；更正填增減差額）', adjustment), moveButton);
     const reload = button('更新庫存');
     const listing = status();
+    const totals = node('ul');
     const list = node('ul');
-    const history = node('ul');
-    const historyLot = select();
-    panel.replaceChildren(header, notice, receive, receiving, node('h3', '報廢與更正'), move, moving,
-      reload, listing, node('h3', '庫存批次'), list, node('h3', '最近 50 筆庫存異動'),
-      field('依批次核對異動', historyLot), history);
+    let byId = new Map();
+    const history = movementHistory(isCurrent, id => byId.get(id));
+    panel.replaceChildren(header, node('h3', '各試劑可用總量'), totals, reload, listing,
+      notice, receive, receiving, node('h3', '報廢與更正'), move, moving,
+      node('h3', '庫存批次'), list, ...history.elements);
     let run = 0;
-    async function load() {
+    async function loadLots() {
       const ticket = ++run;
       listing.textContent = '正在讀取庫存…';
       try {
-        const filter = historyLot.value;
-        let movements = client().from('screening_stock_movements').select('lot_id,delta,action,created_at');
-        if (filter) movements = movements.eq('lot_id', filter);
-        const [lots, moves] = await Promise.all([
-          client().from('screening_stock_lots').select('id,kit,lot,available,purchase_order,supplier_invoice').order('kit').order('lot'),
-          movements.order('id', { ascending: false }).limit(50)
-        ]);
-        if (!isCurrent() || ticket !== run) return;
-        if (lots.error || moves.error) throw new Error();
-        const byId = new Map(lots.data.map(row => [row.id, row]));
+        const lots = [];
+        let cursor;
+        do {
+          let query = client().from('screening_stock_lots').select('id,kit,lot,available,purchase_order,supplier_invoice');
+          if (cursor) query = query.gt('id', cursor);
+          const { data, error } = await query.order('id').limit(lotPageSize);
+          if (!isCurrent() || ticket !== run) return;
+          if (error) throw error;
+          lots.push(...data);
+          cursor = data.length === lotPageSize ? data.at(-1).id : null;
+        } while (cursor);
+        lots.sort((a, b) => a.kit.localeCompare(b.kit) || a.lot.localeCompare(b.lot));
+        byId = new Map(lots.map(row => [row.id, row]));
+        const available = Object.fromEntries(Object.keys(kits).map(kit => [kit, 0]));
+        for (const row of lots) available[row.kit] += row.available;
+        totals.replaceChildren(...Object.entries(kits).map(([kit, label]) => node('li', `${label}｜可用 ${available[kit]}`)));
         const selected = lotPicker.value;
-        lotPicker.replaceChildren(option('', '請選擇批次'), ...lots.data.map(row => option(row.id, lotLabel(row))));
-        historyLot.replaceChildren(option('', '所有批次'), ...lots.data.map(row => option(row.id, lotLabel(row))));
-        historyLot.value = byId.has(filter) ? filter : '';
+        lotPicker.replaceChildren(option('', '請選擇批次'), ...lots.map(row => option(row.id, lotLabel(row))));
         lotPicker.value = byId.has(selected) ? selected : '';
-        list.replaceChildren(...lots.data.map(row => node('li',
+        list.replaceChildren(...lots.map(row => node('li',
           `${lotLabel(row)}｜採購單 ${row.purchase_order || '—'}｜供應商發票 ${row.supplier_invoice || '—'}`)));
-        history.replaceChildren(...moves.data.map(row => node('li', [
-          new Date(row.created_at).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei' }),
-          byId.has(row.lot_id) ? lotLabel(byId.get(row.lot_id)) : row.lot_id,
-          actions[row.action] || row.action, row.delta
-        ].join('｜'))));
-        listing.textContent = lots.data.length ? '' : '尚未建立庫存批次。';
+        history.updateLots(lots.map(row => option(row.id, lotLabel(row))));
+        listing.textContent = lots.length ? '' : '尚未建立庫存批次。';
       } catch {
         if (isCurrent() && ticket === run) listing.textContent = '無法載入庫存，請稍後重試。';
       }
     }
+    function load() {
+      if (!isCurrent()) return;
+      loadLots();
+      history.reset();
+    }
     reload.addEventListener('click', load);
-    historyLot.addEventListener('change', load);
     formSubmit(receive, receiveButton, receiving, isCurrent, () => ['receive_screening_stock', {
       p_kit: kit.value, p_lot: lot.value.trim(), p_quantity: units.valueAsNumber,
       p_purchase_order: po.value.trim() || null, p_supplier_invoice: invoice.value.trim() || null

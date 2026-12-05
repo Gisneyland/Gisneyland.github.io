@@ -40,6 +40,18 @@ values
     null, null, 0, null, '2026-11-08 00:00+08');
 insert into public.screening_line_pay_donor_receipt_links (order_id, response_id, donor_receipt_reference)
 values ('00000000-0000-0000-0000-000000880091', 880091, 'LINE-REF');
+-- 51 orders at the same microsecond, plus three at distinct ordering/date boundaries.
+insert into public.screening_payment_orders
+  (id, amount, method_id, method_label, confirmed_at, refunded_amount, created_at)
+select ('00000000-0000-0000-0000-' || lpad((881000 + n)::text, 12, '0'))::uuid,
+  100, 'line', 'Private method label',
+  case when n in (52, 53) then '2026-12-19 00:00+08'::timestamptz end,
+  case n when 52 then 100 when 51 then 5 else 0 end,
+  case n when 54 then '2026-12-09 16:00:00+00'::timestamptz
+         when 53 then '2026-12-09 15:59:59.999999+00'::timestamptz
+         when 52 then '2026-12-09 15:59:59.999998+00'::timestamptz
+         else '2026-12-08 16:00:00.000001+00'::timestamptz end
+from generate_series(1, 54) as fixture(n);
 insert into public.cash_ledger_receipts (receipt, gross) values ('ACCT-1', 300), ('ACCT-2', 3);
 insert into public.screening_cash_document_links (response_id, cash_receipt, donor_receipt_reference)
 values (880091, 'ACCT-1', 'CASH-REF');
@@ -77,6 +89,8 @@ returns void language sql as $body$
     $$select public.get_accounting_payment_order('00000000-0000-0000-0000-000000880091')$$, '42501');
   select pg_temp.expect_accounting_error(
     $$select public.list_accounting_cash_events('2026-11-08')$$, '42501');
+  select pg_temp.expect_accounting_error(
+    $$select public.list_accounting_payment_orders('2026-12-09', '2026-12-09')$$, '42501');
 $body$;
 
 set local role authenticated;
@@ -130,6 +144,70 @@ begin
   end if;
 end $$;
 
+do $$
+declare
+  first_page jsonb := public.list_accounting_payment_orders('2026-12-09', '2026-12-09');
+  cursor jsonb := first_page -> 'next_cursor';
+  second_page jsonb := public.list_accounting_payment_orders('2026-12-09', '2026-12-09', 'all',
+    (cursor ->> 'created_at')::timestamptz, (cursor ->> 'id')::uuid);
+  multi_day jsonb := public.list_accounting_payment_orders('2026-11-07', '2026-11-08');
+  expected_summary jsonb := '{"order_count":53,"pending_count":50,"confirmed_gross":200,"refunded_total":105,"net":95}';
+  filter_case record;
+  filtered jsonb;
+begin
+  if first_page -> 'summary' is distinct from expected_summary
+    or second_page -> 'summary' is distinct from expected_summary
+    or jsonb_array_length(first_page -> 'orders') is distinct from 50
+    or jsonb_array_length(second_page -> 'orders') is distinct from 3
+    or cursor is distinct from jsonb_build_object('id', '00000000-0000-0000-0000-000000881004',
+      'created_at', '2026-12-08 16:00:00.000001+00'::timestamptz)
+    or second_page -> 'next_cursor' is distinct from 'null'::jsonb
+    or exists (
+      select from jsonb_array_elements((first_page -> 'orders') || (second_page -> 'orders'))
+        with ordinality as row(order_data, n)
+      where order_data ->> 'id' is distinct from ('00000000-0000-0000-0000-000000' || (881054 - n)::text)
+    ) then
+    raise exception 'Unexpected date boundary, keyset page or summary: %, %', first_page, second_page;
+  end if;
+  -- Check linked and detached projections against the existing exact UUID allowlist.
+  if jsonb_array_length(multi_day -> 'orders') is distinct from 2
+    or exists (
+      select from jsonb_array_elements(multi_day -> 'orders') as row(order_data)
+      where order_data is distinct from public.get_accounting_payment_order((order_data ->> 'id')::uuid)
+    )
+    or (multi_day -> 'orders' -> 1 ->> 'donor_receipt_reference') is distinct from 'LINE-REF'
+    or (public.list_accounting_payment_orders('2026-11-08', '2026-11-08') -> 'summary')
+       is distinct from '{"order_count":1,"pending_count":1,"confirmed_gross":0,"refunded_total":0,"net":0}'::jsonb then
+    raise exception 'Unexpected financial projection or date selection: %', multi_day;
+  end if;
+  for filter_case in select * from (values
+    ('pending', '{"order_count":50,"pending_count":50,"confirmed_gross":0,"refunded_total":0,"net":0}'::jsonb),
+    ('confirmed', '{"order_count":1,"pending_count":0,"confirmed_gross":100,"refunded_total":0,"net":100}'::jsonb),
+    ('partially_refunded', '{"order_count":1,"pending_count":0,"confirmed_gross":0,"refunded_total":5,"net":-5}'::jsonb),
+    ('refunded', '{"order_count":1,"pending_count":0,"confirmed_gross":100,"refunded_total":100,"net":0}'::jsonb)
+  ) as filters(status, summary) loop
+    filtered := public.list_accounting_payment_orders('2026-12-09', '2026-12-09', filter_case.status);
+    if filtered -> 'summary' is distinct from filter_case.summary
+      or jsonb_array_length(filtered -> 'orders') is distinct from (filter_case.summary ->> 'order_count')::int
+      or filtered -> 'next_cursor' is distinct from 'null'::jsonb then
+      raise exception 'Unexpected status match for %: %', filter_case.status, filtered;
+    end if;
+  end loop;
+  if public.list_accounting_payment_orders('2026-12-01', '2026-12-01') is distinct from
+     '{"orders":[],"next_cursor":null,"summary":{"order_count":0,"pending_count":0,"confirmed_gross":0,"refunded_total":0,"net":0}}'::jsonb then
+    raise exception 'Unexpected empty result';
+  end if;
+end $$;
+
+select pg_temp.expect_accounting_error($$select public.list_accounting_payment_orders(null, '2026-12-09')$$, '22023');
+select pg_temp.expect_accounting_error($$select public.list_accounting_payment_orders('2026-12-01', 'infinity')$$, '22023');
+select pg_temp.expect_accounting_error($$select public.list_accounting_payment_orders('2026-12-10', '2026-12-09')$$, '22023');
+select pg_temp.expect_accounting_error($$select public.list_accounting_payment_orders('2026-12-01', '2027-01-01')$$, '22023');
+select pg_temp.expect_accounting_error($$select public.list_accounting_payment_orders('2026-12-09', '2026-12-09', 'invalid')$$, '22023');
+select pg_temp.expect_accounting_error($$select public.list_accounting_payment_orders('2026-12-09', '2026-12-09', 'all', '2026-12-09 00:00+08')$$, '22023');
+select pg_temp.expect_accounting_error($$select public.list_accounting_payment_orders('2026-12-09', '2026-12-09', 'all',
+  '2026-12-10 00:00+08', '00000000-0000-0000-0000-000000881054')$$, '22023');
+
 select pg_temp.expect_accounting_error('select public.list_accounting_cash_events(null)', '22023');
 select pg_temp.expect_accounting_error('select public.list_accounting_cash_events(''2026-11-08'', -1)', '22023');
 select pg_temp.expect_accounting_error('select * from public.screening_cash_document_links', '42501');
@@ -170,6 +248,7 @@ select pg_temp.accounting_actor('b1');
 do $$
 begin
   if public.get_accounting_payment_order('00000000-0000-0000-0000-000000880091') is null
+    or public.list_accounting_payment_orders('2026-12-01', '2026-12-31') -> 'summary' ->> 'order_count' is distinct from '54'
     or jsonb_array_length(public.list_accounting_cash_events('2026-11-08')) is distinct from 250
     or not exists (select from public.cash_ledger_events where receipt = 'ACCT-1')
     or not exists (select kind from public.screening_payment_orders where kind = 'hiv' and response_id = 880091) then

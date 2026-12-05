@@ -102,6 +102,41 @@ test('direct column filters are scoped and intersect with lookup, status, upload
   assert.deepEqual(ids(state.getFilteredResponses()), ['match', 'code']);
 });
 
+test('quick task counts match their filters without changing the selected Taipei dates or other filters', () => {
+  const day = '2026-12-02T12:00:00Z';
+  const { state, columns } = harness([
+    response('code', day, {}, { uploadState: { key: 'needs-code' } }),
+    response('upload', day, {}, { uploadState: { key: 'needs-upload' } }),
+    response('draft', day, {}, { status: 'draft', uploadState: { key: 'draft' } }),
+    response('other-place', day, { screening_place: 'Tainan' }, { uploadState: { key: 'needs-code' } }),
+    response('other-day', '2026-12-01T15:59:59Z', {}, { uploadState: { key: 'needs-code' } })
+  ]);
+  columns[2].value = 'Taipei';
+  state.recordsDateStart.value = state.recordsDateEnd.value = '2026-12-02';
+  state.statusFilter.value = 'submitted';
+  state.uploadFilter.value = 'uploaded';
+  const buttons = ['needs-code', 'needs-upload', 'draft'].map(key => {
+    const count = {};
+    return { dataset: { recordsQuickFilter: key }, count, querySelector: () => count,
+      setAttribute(name, value) { this[name] = value; } };
+  });
+  state.recordsQuickFilters = buttons;
+  state.renderRecordsQuickFilters(state.getRecordsDateRange());
+  assert.deepEqual(buttons.map(button => button.count.textContent), ['1', '1', '1']);
+  for (const [index, id] of ['code', 'upload', 'draft'].entries()) {
+    const key = buttons[index].dataset.recordsQuickFilter;
+    state.applyRecordsQuickFilter(key);
+    state.renderRecordsQuickFilters(state.getRecordsDateRange());
+    assert.equal(buttons[index]['aria-pressed'], 'true');
+    assert.deepEqual(ids(state.getFilteredResponses()), [id]);
+  }
+  state.applyRecordsQuickFilter('draft');
+  assert.deepEqual(ids(state.getFilteredResponses()), ['code', 'upload', 'draft']);
+  assert.equal(state.recordsDateStart.value, '2026-12-02');
+  assert.equal(state.recordsDateEnd.value, '2026-12-02');
+  assert.equal(columns[2].value, 'Taipei');
+});
+
 test('records date controls are outside the scrollable table and direct filters are labeled in the header', () => {
   const markup = read('pages/admin/index.html');
   const map = markup.slice(markup.indexOf('id="screening-map-title"'), markup.indexOf('class="questionnaire-workspace"'));

@@ -91,13 +91,15 @@ function paymentHarness() {
   const dialog = { open: true };
   const lookupNodes = Object.fromEntries(['', '-form', '-id', '-status', '-result']
     .map(suffix => [`payment-order-lookup${suffix}`, element()]));
+  const browseNodes = Object.fromEntries(['form', 'start', 'end', 'state', 'status', 'summary', 'result', 'next']
+    .map(suffix => [suffix, element()]));
   lookupNodes['payment-order-lookup'].hidden = true;
   const admin = { account_role: 'administrator', approval_status: 'approved', privacy_consent_at: '2026-12-05' };
   let selected = response;
   const pendingRead = () => new Promise(resolve => responses.push(resolve));
   const client = {
     rpc(name, args) {
-      calls.push(['rpc', name, args.p_order_id]);
+      calls.push(['rpc', name, name === 'get_accounting_payment_order' ? args.p_order_id : { ...args }]);
       return pendingRead();
     },
     functions: {
@@ -133,11 +135,13 @@ function paymentHarness() {
     }
   };
   const context = vm.createContext({
-    document: { createElement: element, getElementById: id => lookupNodes[id] },
+    document: { createElement: element, getElementById: id => lookupNodes[id] ?? browseNodes[id.replace('payment-order-browse-', '')] },
     activeStaffProfile: admin, activeUser: { id: 'admin-user' }, responseDetails,
     isCurrentDialog: record => dialog.open && record.id === selected.id,
     showStatus(status, message, error = false) { Object.assign(status, { textContent: message, hidden: false, error }); },
     formatDate: value => `formatted ${value}`,
+    formatTaipeiDateTime: value => `formatted ${value}`,
+    getTaipeiParts: () => ({ year: '2026', month: '11', day: '08' }),
     window: { questionnaireSupabase: client, StaffAccess: {
       canAccess: (profile, permission) => profile?.approval_status === 'approved' && profile.privacy_consent_at
         && (profile.account_role === 'administrator' || profile.permissions?.includes(permission))
@@ -158,7 +162,7 @@ function paymentHarness() {
     responseDetails.replaceChildren(...(panel ? [panel] : []));
     return { panel, load: panel && context.loadPaymentReconciliation(record, panel) };
   };
-  return { context, admin, response, responses, dialog, orders, open, calls, invokes, lookupNodes };
+  return { context, admin, response, responses, dialog, orders, open, calls, invokes, lookupNodes, browseNodes };
 }
 
 test('payment reconciliation visibility requires approved administrators with privacy consent', async () => {
@@ -372,4 +376,83 @@ test('new UUID searches and access loss clear private results and ignore pending
   const previousCallCount = calls.length;
   await submit();
   assert.equal(calls.length, previousCallCount);
+});
+
+test('LINE Pay browse uses the Taiwan date range, filtered totals, and an exact keyset cursor', async () => {
+  const { context, calls, responses, orders, browseNodes, invokes } = paymentHarness();
+  const { form, start, end, state, summary, status, result, next } = browseNodes;
+  const setAccess = context.initializePaymentOrderLookup();
+  const submit = () => form.events.submit({ preventDefault() {} });
+  context.activeStaffProfile = { ...context.activeStaffProfile, account_role: 'screener', permissions: ['accounting.read'] };
+  setAccess(true);
+  assert.equal(start.value, '2026-11-08');
+  assert.equal(end.value, '2026-11-08');
+  start.value = '2026-10-08';
+  await submit();
+  assert.match(status.textContent, /31 天/);
+  assert.equal(calls.length, 0);
+  start.value = '2026-11-01';
+  state.value = 'partially_refunded';
+  const filters = { p_start_day: start.value, p_end_day: end.value, p_status: state.value };
+  const order = { ...orders[0], refunded_amount: 20, method_label: 'Not rendered', donor_receipt_reference: 'DON-42' };
+  const cursor = { created_at: '2026-11-08T00:00:00.000001+08:00', id: '12345678-1234-1234-1234-123456789abc' };
+  const totals = { order_count: 51, pending_count: 0, confirmed_gross: 8500, refunded_total: 180, net: 8320 };
+  const firstPage = submit();
+  assert.deepEqual(calls.at(-1), ['rpc', 'list_accounting_payment_orders', {
+    ...filters, p_before_created_at: null, p_before_id: null
+  }]);
+  responses[0]({ data: { summary: totals, orders: [order], next_cursor: cursor } });
+  await firstPage;
+  assert.match(summary.textContent, /不限本頁.*51 筆.*待確認 0 筆.*8500.*180.*8320/);
+  assert.equal(next.hidden, false);
+  assert.match(result.children[1].children[0].children[1], /DON-42/);
+  assert.doesNotMatch(result.children[1].children[0].children[1], /Not rendered/);
+
+  const secondPage = next.events.click();
+  assert.deepEqual(calls.at(-1), ['rpc', 'list_accounting_payment_orders', {
+    ...filters, p_before_created_at: cursor.created_at, p_before_id: cursor.id
+  }]);
+  responses[1]({ error: new Error() });
+  await secondPage;
+  assert.equal(next.disabled, false, 'failed page can be retried');
+  const retry = next.events.click();
+  responses[2]({ data: { summary: totals, orders: [order], next_cursor: null } });
+  await retry;
+  assert.match(status.textContent, /第 2 頁/);
+  assert.equal(next.hidden, true);
+  const recheck = result.children[1].children[1].events.click();
+  invokes[0]({ data: { status: 'refunded' } });
+  await nextTurn();
+  assert.deepEqual(calls.at(-1), ['rpc', 'get_accounting_payment_order', order.id]);
+  assert.equal(summary.hidden, true);
+  assert.match(status.textContent, /請重新查詢/);
+  responses[3]({ data: { ...order, refunded_amount: 200 } });
+  await recheck;
+  assert.equal(result.children[1].children[0].children[0].textContent, '已全額退款');
+});
+
+test('edited browse filters, account changes, and access loss discard in-flight results', async () => {
+  const { context, calls, responses, orders, browseNodes } = paymentHarness();
+  const { form, state, result, summary, next, status } = browseNodes;
+  const setAccess = context.initializePaymentOrderLookup();
+  const submit = () => form.events.submit({ preventDefault() {} });
+  const response = { data: { summary: {}, orders, next_cursor: { id: 'more' } } };
+  await submit();
+  assert.equal(calls.length, 0);
+  setAccess(true);
+  const first = submit();
+  state.value = 'pending';
+  form.events.input();
+  const second = submit();
+  context.activeUser = { id: 'different-account' };
+  setAccess(true, true);
+  const third = submit();
+  setAccess(false);
+  responses.forEach(resolve => resolve(response));
+  await Promise.all([first, second, third]);
+  assert.equal(result.children.length, 0);
+  assert.equal(state.value, 'all');
+  assert.equal(summary.hidden, true);
+  assert.equal(next.hidden, true);
+  assert.equal(status.hidden, true);
 });

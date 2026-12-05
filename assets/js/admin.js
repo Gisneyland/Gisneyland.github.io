@@ -88,6 +88,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const recordsDateEnd = document.getElementById('records-date-end');
   const recordsDateError = document.getElementById('records-date-error');
   const recordsColumnFilters = [...document.querySelectorAll('[data-records-column-filter]')];
+  const recordsQuickFilters = [...document.querySelectorAll('[data-records-quick-filter]')];
   const nationalitySearch = document.getElementById('nationality-filter-search');
   const nationalityOptions = document.getElementById('nationality-filter-options');
   const selectedNationalityContainer = document.getElementById('nationality-filter-selected');
@@ -870,6 +871,11 @@ document.addEventListener('DOMContentLoaded', () => {
   consultationFilter.addEventListener('change', () => { currentPage = 1; loadResponses(); });
   statusFilter?.addEventListener('change', () => { currentPage = 1; renderResponses(); });
   uploadFilter?.addEventListener('change', () => { currentPage = 1; renderResponses(); });
+  recordsQuickFilters.forEach(button => button.addEventListener('click', () => {
+    applyRecordsQuickFilter(button.dataset.recordsQuickFilter);
+    currentPage = 1;
+    renderResponses();
+  }));
   selectAllResponses?.addEventListener('change', () => {
     getFilteredResponses().forEach(response => {
       if (selectAllResponses.checked) selectedResponseIds.add(response.id);
@@ -1804,6 +1810,7 @@ document.addEventListener('DOMContentLoaded', () => {
       else input.removeAttribute('aria-invalid');
     });
     const filtered = getFilteredResponses({ recordsRange });
+    renderRecordsQuickFilters(recordsRange);
     renderScreeningAnalytics(filtered, getFilteredResponses({ forMap: true }));
     renderTaskFilterOptions();
     renderPlaceFilterChip();
@@ -1834,18 +1841,21 @@ document.addEventListener('DOMContentLoaded', () => {
         : '<span class="consultation-code-badge is-pending">待處理</span>';
       row.innerHTML = `
         <td class="admin-select-cell"><input type="checkbox" data-select-response aria-label="選取 ${escapeHtml(formatDate(response.created_at))} 的資料"${selectedResponseIds.has(response.id) ? ' checked' : ''}></td>
-        <td>${escapeHtml(formatDate(response.created_at))}</td>
-        <td>${consultationCodeCell}</td>
+        <td>${escapeHtml(formatDate(response.created_at))}
+          <button type="button" class="admin-button secondary records-details" aria-label="查看詳情：${escapeHtml(formatDate(response.created_at))}">查看詳情</button>
+        </td>
+        <td class="records-wide-column">${consultationCodeCell}</td>
         <td>${renderUploadStatusCell(response, uploadState)}${renderTaskChips(response)}</td>
-        <td>${escapeHtml(data.screener || '未填寫')}</td>
+        <td class="records-wide-column">${escapeHtml(data.screener || '未填寫')}</td>
         <td>${escapeHtml(data.screening_place || '未填寫')}</td>
-        <td>${escapeHtml(nationalities.join('、') || '未填寫')}</td>
+        <td class="records-wide-column">${escapeHtml(nationalities.join('、') || '未填寫')}</td>
       `;
       let lastPointerType = '';
       const openDetails = () => {
         if (!dialog.open) showResponse(response);
       };
       const selectCell = row.querySelector('.admin-select-cell');
+      row.querySelector('.records-details').addEventListener('click', openDetails);
       ['click', 'dblclick', 'keydown', 'pointerdown'].forEach(type => selectCell.addEventListener(type, event => event.stopPropagation()));
       selectCell.querySelector('input').addEventListener('change', event => {
         if (event.target.checked) selectedResponseIds.add(response.id);
@@ -1858,7 +1868,7 @@ document.addEventListener('DOMContentLoaded', () => {
       });
       row.addEventListener('dblclick', openDetails);
       row.addEventListener('keydown', event => {
-        if (event.key !== 'Enter' && event.key !== ' ') return;
+        if (event.target !== row || (event.key !== 'Enter' && event.key !== ' ')) return;
         event.preventDefault();
         openDetails();
       });
@@ -1882,7 +1892,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const entries = CdcUploadModel.getCodeEntries(response);
     if (!entries.length) return badge;
     const details = entries.map(entry => `<span class="upload-code-entry ${entry.uploaded_at ? 'is-uploaded' : 'is-pending'}" title="${entry.uploaded_at ? `已於 ${escapeHtml(formatDate(entry.uploaded_at))} 上傳` : '尚未上傳'}">${escapeHtml(entry.code)}→${escapeHtml(CdcUploadModel.unitLabel(entry, localBureaus))}${entry.uploaded_at ? ' ✓' : ''}</span>`).join('');
-    return `${badge}<div class="upload-code-list">${details}</div>`;
+    return `${badge}<div class="upload-code-list records-wide-column">${details}</div>`;
   }
 
   function getResponseTasks(response) {
@@ -2530,7 +2540,32 @@ document.addEventListener('DOMContentLoaded', () => {
     recordsDateEnd.value = '';
   }
 
-  function getFilteredResponses({ forMap = false, recordsRange = forMap ? null : getRecordsDateRange() } = {}) {
+  function recordsQuickFilterActive(key) {
+    return key === 'draft'
+      ? statusFilter.value === 'draft' && uploadFilter.value === 'all'
+      : statusFilter.value === 'all' && uploadFilter.value === key;
+  }
+
+  function applyRecordsQuickFilter(key) {
+    const active = recordsQuickFilterActive(key);
+    statusFilter.value = !active && key === 'draft' ? 'draft' : 'all';
+    uploadFilter.value = !active && key !== 'draft' ? key : 'all';
+  }
+
+  function renderRecordsQuickFilters(recordsRange) {
+    const counts = { draft: 0, 'needs-code': 0, 'needs-upload': 0 };
+    getFilteredResponses({ recordsRange, ignoreWorkflow: true }).forEach(response => {
+      const key = isDraftResponse(response) ? 'draft' : CdcUploadModel.getUploadState(response).key;
+      if (Object.hasOwn(counts, key)) counts[key]++;
+    });
+    recordsQuickFilters.forEach(button => {
+      const key = button.dataset.recordsQuickFilter;
+      button.querySelector('span').textContent = String(counts[key]);
+      button.setAttribute('aria-pressed', String(recordsQuickFilterActive(key)));
+    });
+  }
+
+  function getFilteredResponses({ forMap = false, recordsRange = forMap ? null : getRecordsDateRange(), ignoreWorkflow = false } = {}) {
     const mapMode = document.querySelector('input[name="screening-map-mode"]:checked')?.value || 'all';
     const keyword = searchInput.value.trim().toLowerCase();
     const columnFilters = forMap ? [] : recordsColumnFilters
@@ -2578,8 +2613,7 @@ document.addEventListener('DOMContentLoaded', () => {
       return (!keyword || searchable.includes(keyword))
         && matchesColumns
         && matchesNationality
-        && matchesStatus
-        && matchesUpload
+        && (ignoreWorkflow || (matchesStatus && matchesUpload))
         && matchesRange
         && matchesSharedRange
         && matchesPlace
@@ -3415,6 +3449,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const input = document.getElementById('payment-order-lookup-id');
     const status = document.getElementById('payment-order-lookup-status');
     const list = document.getElementById('payment-order-lookup-result');
+    const browse = initializePaymentOrderBrowse(panel);
     let generation = 0;
 
     function clearResult() {
@@ -3448,7 +3483,7 @@ document.addEventListener('DOMContentLoaded', () => {
           showStatus(status, '查無此付款訂單。請確認輸入的是訂單 UUID，而非交易編號。');
           return;
         }
-        appendPaymentOrder(list, data, { isCurrent, readOrder, accounting: true });
+        appendPaymentOrder(list, data, { isCurrent, readOrder, accounting: true, onUpdated: browse.invalidateSummary });
         status.hidden = true;
       } catch {
         if (isCurrent()) showStatus(status, '無法查詢付款訂單，請稍後再試。', true);
@@ -3457,12 +3492,121 @@ document.addEventListener('DOMContentLoaded', () => {
 
     return (allowed, accountChanged = false) => {
       panel.hidden = !allowed;
+      browse.setAccess(allowed, accountChanged);
       if (!allowed || accountChanged) {
         clearResult();
         input.value = '';
         panel.open = false;
       }
     };
+  }
+
+  function initializePaymentOrderBrowse(panel) {
+    const form = document.getElementById('payment-order-browse-form');
+    const start = document.getElementById('payment-order-browse-start');
+    const end = document.getElementById('payment-order-browse-end');
+    const orderState = document.getElementById('payment-order-browse-state');
+    const status = document.getElementById('payment-order-browse-status');
+    const summary = document.getElementById('payment-order-browse-summary');
+    const list = document.getElementById('payment-order-browse-result');
+    const next = document.getElementById('payment-order-browse-next');
+    let generation = 0;
+    let filters;
+    let cursor;
+    let page = 0;
+
+    function clear() {
+      generation++;
+      filters = cursor = null;
+      page = 0;
+      list.replaceChildren();
+      status.textContent = summary.textContent = '';
+      status.hidden = summary.hidden = next.hidden = true;
+      next.disabled = false;
+    }
+
+    function invalidateSummary() {
+      if ((!page && !next.disabled) || !filters) return;
+      cursor = null;
+      next.hidden = true;
+      summary.hidden = true;
+      // Ignore any pending browse response taken before reconciliation.
+      if (next.disabled) {
+        generation++;
+        next.disabled = false;
+      }
+      showStatus(status, '對帳後，訂單狀態及合計可能已變更。請重新查詢以刷新列表及合計。');
+    }
+
+    async function loadPage() {
+      const userId = activeUser?.id;
+      if (!filters || panel.hidden || !userId || !window.StaffAccess.canAccess(activeStaffProfile, 'accounting.read')) return;
+      const request = ++generation;
+      const isCurrent = () => request === generation && !panel.hidden
+        && userId === activeUser?.id && window.StaffAccess.canAccess(activeStaffProfile, 'accounting.read');
+      list.replaceChildren();
+      summary.hidden = true;
+      next.disabled = true;
+      showStatus(status, '正在查詢 LINE Pay 訂單。');
+      try {
+        const { data, error } = await window.questionnaireSupabase.rpc('list_accounting_payment_orders', {
+          ...filters,
+          p_before_created_at: cursor?.created_at ?? null,
+          p_before_id: cursor?.id ?? null
+        });
+        if (!isCurrent()) return;
+        if (error) throw error;
+        const { orders, summary: totals, next_cursor: nextCursor } = data;
+        summary.textContent = `全部符合條件（不限本頁）：${totals.order_count} 筆｜待確認 ${totals.pending_count} 筆（不計入已收）｜已確認收款 TWD ${totals.confirmed_gross}｜累計退款 TWD ${totals.refunded_total}｜淨額 TWD ${totals.net}`;
+        summary.hidden = false;
+        page++;
+        cursor = nextCursor;
+        next.hidden = !cursor;
+        for (const order of orders) {
+          appendPaymentOrder(list, order, {
+            isCurrent,
+            readOrder: () => window.questionnaireSupabase.rpc('get_accounting_payment_order', { p_order_id: order.id }),
+            accounting: true,
+            onUpdated: invalidateSummary
+          });
+        }
+        showStatus(status, orders.length ? `第 ${page} 頁，顯示 ${orders.length} 筆。`
+          : page === 1 ? '沒有符合條件的訂單。' : '沒有更多符合條件的訂單；資料可能已更新。');
+      } catch {
+        if (isCurrent()) showStatus(status, '無法載入 LINE Pay 訂單，請稍後再試。', true);
+      } finally {
+        if (isCurrent()) next.disabled = false;
+      }
+    }
+
+    form.addEventListener('input', clear);
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      clear();
+      const days = (Date.parse(`${end.value}T00:00:00Z`) - Date.parse(`${start.value}T00:00:00Z`)) / 86400000;
+      if (!Number.isInteger(days) || days < 0 || days > 30) {
+        showStatus(status, '請選擇有效的日期範圍，最多 31 天（含起訖日）。', true);
+        return;
+      }
+      filters = { p_start_day: start.value, p_end_day: end.value, p_status: orderState.value };
+      return loadPage();
+    });
+    next.addEventListener('click', () => {
+      if (cursor && !next.disabled) return loadPage();
+    });
+
+    function setAccess(allowed, accountChanged) {
+      if (!allowed || accountChanged) {
+        clear();
+        start.value = end.value = '';
+        orderState.value = 'all';
+      }
+      if (allowed && !start.value && !end.value) {
+        const { year, month, day } = getTaipeiParts();
+        start.value = end.value = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      }
+    }
+    return { setAccess, invalidateSummary };
   }
 
   function buildPaymentReconciliation() {
@@ -3513,7 +3657,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  function appendPaymentOrder(list, order, { isCurrent, readOrder, accounting = false }) {
+  function appendPaymentOrder(list, order, { isCurrent, readOrder, accounting = false, onUpdated }) {
     const orderId = order.id;
     const term = document.createElement('dt');
     const description = document.createElement('dd');
@@ -3524,7 +3668,7 @@ document.addEventListener('DOMContentLoaded', () => {
     reconcile.textContent = '查詢並對帳';
     function render(current) {
       term.textContent = accounting ? 'LINE Pay' : current.kind === 'hiv' ? 'HIV' : current.kind === 'syphilis' ? '梅毒' : '已解除問卷關聯';
-      reconcile.setAttribute('aria-label', `查詢並對帳：${term.textContent}`);
+      reconcile.setAttribute('aria-label', `查詢並對帳：${accounting ? orderId : term.textContent}`);
       renderPaymentOrder(summary, current, accounting);
     }
     render(order);
@@ -3546,6 +3690,7 @@ document.addEventListener('DOMContentLoaded', () => {
           showStatus(orderStatus, '無法完成付款對帳，請稍後再查詢。', true);
           return;
         }
+        if (!['throttled', 'unstarted'].includes(result?.status)) onUpdated?.();
         const { data: updated, error: readError } = await readOrder();
         if (!isCurrent()) return;
         if (readError || !updated) {
@@ -3575,6 +3720,9 @@ document.addEventListener('DOMContentLoaded', () => {
   function renderPaymentOrder(summary, order, accounting) {
     const confirmed = Boolean(order.confirmed_at);
     const refunded = order.refunded_amount;
+    const displayDate = accounting
+      ? value => `${formatTaipeiDateTime(value).replace('T', ' ')}（台灣時間）`
+      : formatDate;
     const state = document.createElement('strong');
     if (refunded > 0) state.textContent = refunded >= order.amount ? '已全額退款' : '已部分退款';
     else state.textContent = confirmed ? '已確認付款' : '待確認（不視為已付款）';
@@ -3584,11 +3732,11 @@ document.addEventListener('DOMContentLoaded', () => {
       `退款金額：TWD ${Number.isInteger(refunded) ? refunded : '—'}`,
       `訂單 UUID：${order.id}`,
       `交易編號：${order.transaction_id ?? '—'}`,
-      `建立時間：${order.created_at ? formatDate(order.created_at) : '—'}`,
-      `最近對帳時間：${order.last_checked_at ? formatDate(order.last_checked_at) : '—'}`
+      `建立時間：${order.created_at ? displayDate(order.created_at) : '—'}`,
+      `最近對帳時間：${order.last_checked_at ? displayDate(order.last_checked_at) : '—'}`
     ];
     if (accounting) details.push(`收據編號：${order.donor_receipt_reference ?? '—'}`);
-    if (confirmed) details.push(`確認時間：${formatDate(order.confirmed_at)}`);
+    if (confirmed) details.push(`確認時間：${displayDate(order.confirmed_at)}`);
     summary.replaceChildren(state, `｜${details.join('｜')}`);
   }
 

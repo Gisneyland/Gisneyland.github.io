@@ -280,6 +280,12 @@ permalink: /admin/
           </div>
         </details>
       </div>
+      <div class="records-quick-filters" role="group" aria-label="待辦快捷篩選" aria-describedby="records-quick-filter-help">
+        <button type="button" class="admin-button secondary" data-records-quick-filter="needs-code" aria-pressed="false">待填諮詢代碼 <span>0</span></button>
+        <button type="button" class="admin-button secondary" data-records-quick-filter="needs-upload" aria-pressed="false">待上傳 <span>0</span></button>
+        <button type="button" class="admin-button secondary" data-records-quick-filter="draft" aria-pressed="false">草稿 <span>0</span></button>
+      </div>
+      <p id="records-quick-filter-help" class="admin-muted records-quick-filter-help">筆數依目前日期及其他條件計算，不受處理狀態及串接狀態篩選影響。</p>
       <div id="active-filters" class="active-filters" aria-live="polite" hidden></div>
       <p id="dashboard-status" class="admin-status" role="status" hidden></p>
       <div id="response-photo-cleanup" hidden>
@@ -288,13 +294,13 @@ permalink: /admin/
         <button id="response-photo-cleanup-retry" class="admin-button secondary" type="button">重試刪除照片</button>
       </div>
       <div class="admin-table-wrap" role="region" aria-label="篩檢紀錄表格，可左右捲動" tabindex="0">
-        <table class="admin-table">
-          <caption class="sr-only">篩檢紀錄；桌機雙擊、觸控點按或鍵盤操作可查看詳細資料</caption>
+        <table class="admin-table records-table">
+          <caption class="sr-only">篩檢紀錄；每筆皆可按「查看詳情」開啟</caption>
           <thead>
             <tr>
               <th scope="col" class="admin-select-cell"><input id="select-all-responses" type="checkbox" aria-label="選取目前篩選結果的所有資料"></th>
               <th scope="col"><a class="records-date-link" href="#records-date-start" aria-label="依送出日期篩選">送出時間 <span class="material-icons notranslate" translate="no" aria-hidden="true">filter_alt</span></a></th>
-              <th scope="col" class="records-column-filter">
+              <th scope="col" class="records-column-filter records-wide-column">
                 <label for="records-filter-code">諮詢代碼</label>
                 <input id="records-filter-code" type="search" size="8" data-records-column-filter="code" placeholder="篩選">
               </th>
@@ -309,7 +315,7 @@ permalink: /admin/
                   <option value="uploaded">已上傳串接</option>
                 </select>
               </th>
-              <th scope="col" class="records-column-filter">
+              <th scope="col" class="records-column-filter records-wide-column">
                 <label for="records-filter-screener">篩檢員</label>
                 <input id="records-filter-screener" type="search" size="8" data-records-column-filter="screener" placeholder="篩選">
               </th>
@@ -317,7 +323,7 @@ permalink: /admin/
                 <label for="records-filter-place">地點</label>
                 <input id="records-filter-place" type="search" size="8" data-records-column-filter="place" placeholder="篩選">
               </th>
-              <th scope="col" class="records-column-filter">
+              <th scope="col" class="records-column-filter records-wide-column">
                 <label for="records-filter-nationality">國籍</label>
                 <input id="records-filter-nationality" type="search" size="8" data-records-column-filter="nationality" placeholder="篩選">
               </th>
@@ -685,6 +691,31 @@ permalink: /admin/
         </summary>
         <div class="admin-disclosure-body">
           <p id="payment-order-lookup-help" class="admin-muted">可查詢已解除問卷關聯的訂單。對帳不會請款或退款。</p>
+          <h4>依建立日期瀏覽</h4>
+          <p id="payment-order-browse-help" class="admin-muted">以台灣時間的訂單建立日篩選，含起訖日，最多 31 天；不是付款、退款或入帳日期。金額以本站最近已知的紀錄為準；淨額為已確認收款減累計退款。累計退款是各訂單迄今的退款額，不是期間退款流水。</p>
+          <form id="payment-order-browse-form" class="screening-institution-form" aria-describedby="payment-order-browse-help">
+            <label for="payment-order-browse-start">起日
+              <input id="payment-order-browse-start" type="date" required>
+            </label>
+            <label for="payment-order-browse-end">訖日
+              <input id="payment-order-browse-end" type="date" required>
+            </label>
+            <label for="payment-order-browse-state">訂單狀態
+              <select id="payment-order-browse-state">
+                <option value="all">全部</option>
+                <option value="pending">待確認（不視為已付款）</option>
+                <option value="confirmed">已確認付款（未退款）</option>
+                <option value="partially_refunded">已部分退款</option>
+                <option value="refunded">已全額退款</option>
+              </select>
+            </label>
+            <button class="admin-button secondary" type="submit">查詢訂單</button>
+          </form>
+          <p id="payment-order-browse-status" class="admin-status" role="status" hidden></p>
+          <p id="payment-order-browse-summary" class="admin-muted" hidden></p>
+          <dl id="payment-order-browse-result" class="response-details"></dl>
+          <button id="payment-order-browse-next" class="admin-button secondary" type="button" hidden>下一頁</button>
+          <h4>依完整 UUID 查詢</h4>
           <form id="payment-order-lookup-form" class="screening-institution-form">
             <label for="payment-order-lookup-id">付款訂單編號（UUID）
               <input id="payment-order-lookup-id" type="text" autocomplete="off" spellcheck="false" aria-describedby="payment-order-lookup-help" required>
