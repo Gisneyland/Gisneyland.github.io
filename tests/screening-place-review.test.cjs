@@ -23,6 +23,86 @@ function deferred() {
   return { promise, resolve };
 }
 
+function placeReviewHarness(responses, update, get) {
+  const panel = element();
+  const dashboardStatus = element();
+  const pickerOptions = [];
+  let currentResponses = responses;
+  const candidates = [
+    { label: 'Place A', coordinates: [120, 24] },
+    { label: 'Place B', coordinates: [121, 25] }
+  ];
+  const context = vm.createContext({
+    window: {
+      StaffAccess: { canAccess: () => true },
+      AdminPlacePicker: {
+        validCoordinates: () => true,
+        create(options) {
+          pickerOptions.push(options);
+          const picker = element();
+          picker.getValue = () => options.value;
+          picker.getCoordinates = () => [120, 24];
+          return picker;
+        }
+      }
+    },
+    document: {
+      getElementById: id => id === 'screening-place-review' ? panel : dashboardStatus,
+      createElement: element
+    },
+    activeStaffProfile: {},
+    dashboardStatus,
+    responses: currentResponses,
+    normalizePlace: value => String(value || '').trim().toLowerCase(),
+    screeningPlaces: [],
+    findPlaceCandidates: () => candidates.map(place => ({ place })),
+    SiteData: { responses: {
+      updateIfCurrent: (id, updatedAt, patch, returning) => update(id, patch, updatedAt, returning),
+      get: id => get ? get(id) : Promise.resolve({
+        data: currentResponses.find(response => response.id === id), error: null
+      })
+    } },
+    showStatus(status, message, isError) {
+      status.textContent = message;
+      status.hidden = false;
+      status.isError = isError;
+    },
+    renderResponses() { context.renderPlaceReview(context.responses); }
+  });
+  const source = read('assets/js/admin.js');
+  const code = source.slice(source.indexOf('  function renderPlaceReview('),
+    source.indexOf('  function getPositiveResultCountForMap('));
+  vm.runInContext(`const savingPlaceReviewGroups = new Set();\n${code}\nthis.renderPlaceReview = renderPlaceReview;`, context);
+  return {
+    context, panel, dashboardStatus, pickerOptions,
+    render: () => context.renderPlaceReview(context.responses),
+    setResponses(nextResponses) { currentResponses = nextResponses; context.responses = currentResponses; }
+  };
+}
+
+test('invalid screening date ranges clear the place review panel', () => {
+  const source = read('assets/js/admin.js');
+  const start = source.indexOf('  function renderScreeningAnalytics(');
+  const end = source.indexOf('  // 找不到或有多個可能地點的紀錄', start);
+  const context = vm.createContext({
+    document: {
+      getElementById: () => ({ textContent: '' }),
+      querySelector: () => ({ value: 'all' })
+    },
+    ExternalTasksModel: { summarize: () => ({ done: 0, total: 0 }) },
+    getConsultationCode: () => '',
+    getResponseTasks: () => [],
+    filterResponsesForMap: () => null,
+    renderScreeningMap: (...args) => { context.mapArguments = args; },
+    renderPlaceReview: (...args) => { context.placeReviewArguments = args; }
+  });
+  vm.runInContext(source.slice(start, end), context);
+  context.renderScreeningAnalytics([]);
+
+  assert.deepEqual(Array.from(context.mapArguments[0]), []);
+  assert.deepEqual(Array.from(context.placeReviewArguments[0]), []);
+});
+
 test('coordinate hotspots have stable distinct keys and reflect current records', () => {
   const source = read('assets/js/admin.js');
   const code = source.slice(source.indexOf('  function parseCoordinates('), source.indexOf('  function initializeMapToggle()'));
@@ -212,4 +292,148 @@ test('native form reset invalidates pending location results and removes its han
 
   reset.destroy();
   assert.equal(form.listeners.reset, undefined);
+});
+
+test('alias matches prefer the longest alias and flag ties as ambiguous', () => {
+  const source = read('assets/js/admin.js');
+  const code = source.slice(source.indexOf('  function parseCoordinates('), source.indexOf('  function initializeMapToggle()'));
+  const context = vm.createContext({
+    window: { AdminPlacePicker: { validCoordinates: () => true } },
+    screeningPlaces: [
+      { name: 'A', label: 'A館', aliases: ['風城'], coordinates: [120, 24] },
+      { name: 'B', label: 'B館', aliases: ['風城公園'], coordinates: [121, 25] },
+      { name: 'C', label: 'C站', aliases: ['車站'], coordinates: [122, 26] },
+      { name: 'D', label: 'D站', aliases: ['車站'], coordinates: [123, 27] }
+    ],
+    distanceBetweenKm: () => Infinity, normalizePlace: value => String(value || '')
+  });
+  vm.runInContext(code, context);
+  const response = place => ({ response_data: { screening_place: place } });
+  assert.equal(context.findScreeningPlace(response('風城公園')).name, 'B');
+  assert.equal(context.findScreeningPlace(response('車站')), null);
+  assert.equal(context.findPlaceCandidates(response('車站')).length, 2);
+  assert.equal(context.findScreeningPlace(response('不存在')), null);
+});
+
+test('place review locks a group across rerenders and gives each picker a row label', async () => {
+  const firstUpdate = deferred();
+  const updateCalls = [];
+  const responses = [
+    { id: 'one', response_data: { screening_place: 'unknown' } },
+    { id: 'two', response_data: { screening_place: 'unknown' } },
+    { id: 'three', response_data: { screening_place: 'other' } }
+  ];
+  const harness = placeReviewHarness(responses, (id, changes) => {
+    updateCalls.push({ id, changes });
+    return updateCalls.length === 1
+      ? firstUpdate.promise
+      : Promise.resolve({ data: { updated_at: 'now' }, error: null });
+  });
+
+  harness.render();
+  let rows = harness.panel.children.slice(2);
+  const firstHeading = rows[0].children[0];
+  const secondHeading = rows[1].children[0];
+  assert.notEqual(firstHeading.id, secondHeading.id);
+  assert.equal(harness.pickerOptions[0].fieldKey, firstHeading.id.replace('response-edit-label-', ''));
+  assert.equal(harness.pickerOptions[1].fieldKey, secondHeading.id.replace('response-edit-label-', ''));
+
+  const save = rows[0].children[1].children[0].listeners.click();
+  assert.equal(updateCalls.length, 1);
+  assert.ok(rows[0].children[1].children.every(button => button.disabled));
+  assert.equal(rows[0].children[3].disabled, true);
+
+  harness.render();
+  rows = harness.panel.children.slice(2);
+  assert.ok(rows[0].children[1].children.every(button => button.disabled));
+  assert.equal(rows[0].children[3].disabled, true);
+  assert.equal(rows[1].children[1].children[0].disabled, false);
+  await rows[0].children[1].children[1].listeners.click();
+  assert.equal(updateCalls.length, 1);
+
+  firstUpdate.resolve({ data: { updated_at: 'now' }, error: null });
+  await save;
+  assert.equal(updateCalls.length, 2);
+  assert.equal(rows[0].children[1].children[0].disabled, true);
+  assert.equal(harness.panel.children[2].children[1].children[0].disabled, false);
+});
+
+test('place review reports failures in dashboard status and releases the group lock', async () => {
+  const responses = [{ id: 'one', response_data: { screening_place: 'unknown' } }];
+  const harness = placeReviewHarness(responses, async () => { throw new Error('save failed'); });
+  harness.render();
+
+  await harness.panel.children[2].children[1].children[0].listeners.click();
+
+  assert.equal(harness.dashboardStatus.textContent, '1 筆儲存失敗，請稍後再試。');
+  assert.equal(harness.dashboardStatus.isError, true);
+  assert.equal(harness.panel.children[2].children[1].children[0].disabled, false);
+});
+
+test('place review applies successful saves to responses loaded during the batch', async () => {
+  const pendingUpdate = deferred();
+  const responses = [{ id: 'one', response_data: { screening_place: 'unknown' } }];
+  const harness = placeReviewHarness(responses, () => pendingUpdate.promise);
+  harness.render();
+
+  const save = harness.panel.children[2].children[1].children[0].listeners.click();
+  const reloadedResponses = [{ id: 'one', response_data: { screening_place: 'unknown' } }];
+  harness.setResponses(reloadedResponses);
+  pendingUpdate.resolve({ data: { updated_at: 'latest' }, error: null });
+  await save;
+
+  assert.equal(reloadedResponses[0].response_data.screening_place, 'Place A');
+  assert.equal(reloadedResponses[0].response_data.screening_place_coordinates, '120,24');
+  assert.equal(reloadedResponses[0].updated_at, 'latest');
+});
+
+test('place review preserves a newer response snapshot when a save reply is delayed', async () => {
+  const pendingUpdate = deferred();
+  const responses = [{ id: 'one', response_data: { screening_place: 'unknown' } }];
+  const harness = placeReviewHarness(responses, () => pendingUpdate.promise);
+  harness.render();
+
+  const save = harness.panel.children[2].children[1].children[0].listeners.click();
+  const reloadedResponses = [{
+    id: 'one',
+    updated_at: '2026-12-05T16:00:02.000Z',
+    response_data: {
+      screening_place: 'Place A',
+      screening_place_coordinates: '120,24',
+      referral_note: 'new note'
+    }
+  }];
+  harness.setResponses(reloadedResponses);
+  pendingUpdate.resolve({
+    data: { updated_at: '2026-12-05T16:00:01.000Z' }, error: null
+  });
+  await save;
+
+  assert.equal(reloadedResponses[0].response_data.referral_note, 'new note');
+  assert.equal(reloadedResponses[0].response_data.screening_place, 'Place A');
+  assert.equal(reloadedResponses[0].updated_at, '2026-12-05T16:00:02.000Z');
+});
+
+test('place review retries conflicting writes using the latest response data', async () => {
+  const latest = {
+    id: 'one',
+    updated_at: 'newer',
+    response_data: { screening_place: 'unknown', hiv_positive_appointment: '2026-12-04', referral_note: 'new note' }
+  };
+  const updates = [];
+  const harness = placeReviewHarness([
+    { id: 'one', updated_at: 'older', response_data: { screening_place: 'unknown', referral_note: 'old note' } }
+  ], async (id, patch, expectedUpdatedAt) => {
+    updates.push({ patch, expectedUpdatedAt });
+    if (expectedUpdatedAt === 'older') return { data: null, error: null };
+    return { data: { updated_at: 'saved' }, error: null };
+  }, async () => ({ data: latest, error: null }));
+  harness.render();
+
+  await harness.panel.children[2].children[1].children[0].listeners.click();
+
+  assert.deepEqual(updates.map(update => update.expectedUpdatedAt), ['older', 'newer']);
+  assert.equal(updates[1].patch.response_data.referral_note, 'new note');
+  assert.equal(updates[1].patch.response_data.hiv_positive_appointment, '2026-12-04');
+  assert.equal(updates[1].patch.response_data.screening_place, 'Place A');
 });

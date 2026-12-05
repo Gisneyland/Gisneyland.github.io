@@ -62,8 +62,16 @@
       if (filter === 'completed') query = query.not('anonymous_consult_code', 'is', null);
       return query;
     },
+    get(id) {
+      return client().from('questionnaire_responses').select(RESPONSE_COLUMNS.list).eq('id', id).maybeSingle();
+    },
     update(id, patch, returning) {
       return client().from('questionnaire_responses').update(patch).eq('id', id).select(returning).maybeSingle();
+    },
+    updateIfCurrent(id, updatedAt, patch, returning) {
+      let query = client().from('questionnaire_responses').update(patch).eq('id', id);
+      query = updatedAt == null ? query.is('updated_at', null) : query.eq('updated_at', updatedAt);
+      return query.select(returning).maybeSingle();
     }
   };
 

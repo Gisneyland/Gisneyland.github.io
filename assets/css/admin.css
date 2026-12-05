@@ -3927,3 +3927,18 @@ html[data-theme="dark"] .admin-body .consultation-code-status.is-uploaded { colo
 @media (prefers-reduced-motion: reduce) {
   .admin-body, .admin-nav { transition: none !important; }
 }
+
+.screening-place-review {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.8rem;
+  border: 1px solid var(--border, #d8dee4);
+  border-radius: 8px;
+}
+
+.screening-place-review-row {
+  display: grid;
+  gap: 0.4rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--border, #d8dee4);
+}

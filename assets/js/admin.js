@@ -18,6 +18,8 @@ const CONSULTATION_SITE_URL = 'https://hiva.cdc.gov.tw/';
 
 const STAFF_PRIVACY_NOTICE_VERSION = 'staff-privacy-2026-10-v1';
 
+const savingPlaceReviewGroups = new Set();
+
 document.addEventListener('DOMContentLoaded', () => {
   const loginPanel = document.getElementById('admin-login');
   const dashboard = document.getElementById('admin-dashboard');
@@ -2615,6 +2617,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const mapResponses = filterResponsesForMap(mapBaseResponses, mapMode);
     if (!mapResponses) {
       renderScreeningMap([]);
+      renderPlaceReview([]);
       return;
     }
 
@@ -2640,6 +2643,134 @@ document.addEventListener('DOMContentLoaded', () => {
     const modeLabels = { all: '總篩檢', hiv: 'HIV', syphilis: '梅毒' };
     screeningMapSummary.textContent = `${modeLabels[mapMode]}：${mapResponses.length} 筆紀錄，陽性 ${totalPositiveCount} 件，${mappedCount} 筆可定位${mappedCount < mapResponses.length ? `，${mapResponses.length - mappedCount} 筆找不到地點（可在紀錄的「修正填答」中重新選擇地點）` : ''}`;
     renderScreeningMap([...locationCounts.values()], totalPositiveCount, mapResponses.length);
+    renderPlaceReview(mapResponses.filter(response => !findScreeningPlace(response)));
+  }
+
+  // 找不到或有多個可能地點的紀錄：依填寫文字分組，讓工作人員選擇後直接改寫問卷回應資料。
+  function renderPlaceReview(unresolved) {
+    const panel = document.getElementById('screening-place-review');
+    if (!panel) return;
+    panel.replaceChildren();
+    const canEdit = window.StaffAccess.canAccess(activeStaffProfile, 'questionnaire.consultation');
+    panel.hidden = !unresolved.length || !canEdit;
+    if (panel.hidden) return;
+    const groups = new Map();
+    unresolved.forEach(response => {
+      const text = String(response.response_data?.screening_place || '').trim();
+      const key = normalizePlace(text);
+      if (!groups.has(key)) groups.set(key, { text, items: [] });
+      groups.get(key).items.push(response);
+    });
+    const title = document.createElement('strong');
+    title.textContent = `待確認地點（${unresolved.length} 筆）`;
+    const note = document.createElement('p');
+    note.className = 'admin-muted';
+    note.textContent = '這些紀錄的地點無法判定或對應到多個地點。選擇正確地點後會直接更新問卷回應資料，並納入熱區分析。';
+    panel.append(title, note);
+    let groupIndex = 0;
+    groups.forEach(({ text, items }, key) => {
+      const row = document.createElement('div');
+      row.className = 'screening-place-review-row';
+      const heading = document.createElement('p');
+      const fieldKey = `screening-place-review-${groupIndex++}`;
+      heading.id = `response-edit-label-${fieldKey}`;
+      heading.textContent = `「${text || '未填寫'}」共 ${items.length} 筆`;
+      const status = document.createElement('p');
+      status.className = 'admin-muted';
+      status.setAttribute('role', 'status');
+      status.hidden = true;
+      const applyButtons = [];
+      const apply = async (value, coordinates) => {
+        if (savingPlaceReviewGroups.has(key)) return;
+        if (!value || !window.AdminPlacePicker.validCoordinates(coordinates)) {
+          showStatus(status, '請先選擇地點建議或在地圖上選點，才能儲存。', true);
+          return;
+        }
+        const coordinateText = coordinates.map(item => Number(Number(item).toFixed(6))).join(',');
+        savingPlaceReviewGroups.add(key);
+        applyButtons.forEach(button => { button.disabled = true; });
+        let failed = 0;
+        try {
+          for (const item of items) {
+            try {
+              let currentItem = item;
+              let saved = null;
+              for (let attempt = 0; attempt < 3; attempt += 1) {
+                const nextData = {
+                  ...(currentItem.response_data || {}),
+                  screening_place: value,
+                  screening_place_coordinates: coordinateText
+                };
+                const { data: updated, error } = await SiteData.responses.updateIfCurrent(
+                  item.id, currentItem.updated_at, { response_data: nextData }, 'id, updated_at'
+                );
+                if (error) throw error;
+                if (updated) {
+                  saved = { nextData, updated };
+                  break;
+                }
+                if (attempt === 2) break;
+                const { data: latest, error: readError } = await SiteData.responses.get(item.id);
+                if (readError || !latest) throw readError || new Error('Response no longer exists');
+                currentItem = latest;
+              }
+              if (!saved) failed += 1;
+              else {
+                const { nextData, updated } = saved;
+                const currentItem = responses.find(response => response.id === item.id);
+                const currentUpdatedAt = Date.parse(currentItem?.updated_at);
+                const savedUpdatedAt = Date.parse(updated.updated_at);
+                const hasNewerSnapshot = currentItem
+                  && Number.isFinite(currentUpdatedAt)
+                  && Number.isFinite(savedUpdatedAt)
+                  && currentUpdatedAt >= savedUpdatedAt;
+                if (!hasNewerSnapshot) {
+                  item.response_data = nextData;
+                  item.updated_at = updated.updated_at;
+                }
+                if (currentItem && !hasNewerSnapshot) {
+                  currentItem.response_data = nextData;
+                  currentItem.updated_at = updated.updated_at;
+                }
+              }
+            } catch {
+              failed += 1;
+            }
+          }
+        } finally {
+          savingPlaceReviewGroups.delete(key);
+          renderResponses();
+        }
+        if (failed) showStatus(dashboardStatus, `${failed} 筆儲存失敗，請稍後再試。`, true);
+      };
+      row.append(heading);
+      const candidates = findPlaceCandidates(items[0]).map(item => item.place);
+      if (candidates.length) {
+        const suggestions = document.createElement('div');
+        suggestions.className = 'screening-plan-place-actions';
+        candidates.forEach(place => {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'admin-button secondary';
+          button.textContent = place.label || place.name;
+          button.disabled = savingPlaceReviewGroups.has(key);
+          button.addEventListener('click', () => apply(place.label || place.name, place.coordinates));
+          applyButtons.push(button);
+          suggestions.append(button);
+        });
+        row.append(suggestions);
+      }
+      const picker = window.AdminPlacePicker.create({ value: text, localPlaces: screeningPlaces, fieldKey });
+      const save = document.createElement('button');
+      save.type = 'button';
+      save.className = 'admin-button';
+      save.textContent = '套用';
+      save.disabled = savingPlaceReviewGroups.has(key);
+      save.addEventListener('click', () => apply(picker.getValue(), picker.getCoordinates()));
+      applyButtons.push(save);
+      row.append(picker, save, status);
+      panel.append(row);
+    });
   }
 
   function getPositiveResultCountForMap(response, mapMode) {
@@ -2687,17 +2818,28 @@ document.addEventListener('DOMContentLoaded', () => {
     return { key: `coordinates:${coordinateKey}`, name: `座標：${label}`, label, coordinates };
   }
 
+  // 以別名／簡稱比對常用地點；最長的相符別名優先，同分且不同地點時視為有歧義，需由工作人員選擇。
+  function findPlaceCandidates(response) {
+    const normalizedLocation = normalizePlace(String(response.response_data?.screening_place || '').trim());
+    if (!normalizedLocation) return [];
+    const aliasesOf = place => [place.name, place.label, String(place.label || '').split('、')[0], ...(place.aliases || [])]
+      .map(normalizePlace).filter(Boolean);
+    return screeningPlaces.map(place => {
+      const aliases = aliasesOf(place);
+      const forward = Math.max(0, ...aliases.filter(alias => normalizedLocation.includes(alias)).map(alias => alias.length));
+      // 填寫內容比別名短或只是片段（如「風城」）時，反向比對。
+      const reverse = normalizedLocation.length >= 3 && aliases.some(alias => alias.includes(normalizedLocation)) ? 1 : 0;
+      return { place, score: forward ? forward + 1000 : reverse };
+    }).filter(item => item.score > 0).sort((left, right) => right.score - left.score);
+  }
+
   function findScreeningPlace(response) {
     const byCoordinates = findPlaceByCoordinates(response);
     if (byCoordinates) return byCoordinates;
-    const normalizedLocation = normalizePlace(String(response.response_data?.screening_place || '').trim());
-    if (!normalizedLocation) return null;
-    const aliasesOf = place => [place.name, place.label, String(place.label || '').split('、')[0], ...(place.aliases || [])]
-      .map(normalizePlace).filter(Boolean);
-    return screeningPlaces.find(place => aliasesOf(place).some(alias => normalizedLocation.includes(alias)))
-      // 填寫內容比別名短或只是片段（如「風城」）時，反向比對。
-      || screeningPlaces.find(place => normalizedLocation.length >= 3 && aliasesOf(place).some(alias => alias.includes(normalizedLocation)))
-      || null;
+    const candidates = findPlaceCandidates(response);
+    if (!candidates.length) return null;
+    const tied = candidates.filter(item => item.score === candidates[0].score);
+    return tied.length === 1 ? tied[0].place : null;
   }
 
   function initializeMapToggle() {
@@ -3320,7 +3462,7 @@ document.addEventListener('DOMContentLoaded', () => {
     [
       ['篩檢員', data.screener],
       ['篩檢地點', data.screening_place],
-      ['篩檢時間', data.screening_at ? (Number.isNaN(Date.parse(data.screening_at)) ? formatResponseValue('screening_at', data.screening_at) : formatDate(data.screening_at)) : ''],
+      ['篩檢時間', data.screening_at ? (/^\d{4}-\d{2}-\d{2}$/.test(String(data.screening_at)) || Number.isNaN(Date.parse(data.screening_at)) ? formatResponseValue('screening_at', data.screening_at) : formatDate(data.screening_at)) : ''],
       ['篩檢結果', hasResponseValue(data.screening_interpretation) ? formatResponseValue('screening_interpretation', data.screening_interpretation) : ''],
       ['國籍', nationalities],
       ['諮詢代碼', getConsultationCode(response).split(',').map(code => code.trim()).filter(Boolean).join('、')]
@@ -3394,6 +3536,15 @@ document.addEventListener('DOMContentLoaded', () => {
         value: value === undefined || value === null ? '' : String(value),
         coordinates: parseCoordinates(coordinatesValue),
         localPlaces: screeningPlaces
+      });
+      picker.dataset.editKey = key;
+      return picker;
+    }
+    if (key === 'hiv_positive_address') {
+      const picker = window.AdminPlacePicker.create({
+        value: value === undefined || value === null ? '' : String(value),
+        fieldKey: key,
+        mapLabel: '就診地址地圖'
       });
       picker.dataset.editKey = key;
       return picker;
@@ -3530,7 +3681,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const value = readResponseFieldControl(control);
         if (value === undefined || (Array.isArray(value) && !value.length)) delete nextData[key];
         else nextData[key] = value;
-        if (control.dataset.editKind === 'place') {
+        if (control.dataset.editKind === 'place' && key === 'screening_place') {
           const coordinates = value === undefined ? null : control.getCoordinates();
           if (coordinates) nextData.screening_place_coordinates = coordinates.map(item => Number(item.toFixed(6))).join(',');
           else delete nextData.screening_place_coordinates;
