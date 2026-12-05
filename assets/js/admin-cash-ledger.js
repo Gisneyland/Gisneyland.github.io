@@ -3,6 +3,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const panel = document.getElementById('cash-ledger');
   if (!client || !panel) return;
   const entry = document.getElementById('cash-ledger-entry');
+  const tender = entry.elements.tender;
+  const change = document.getElementById('cash-register-change');
   const save = entry.querySelector('button[type="submit"]');
   const entryStatus = document.getElementById('cash-ledger-entry-status');
   const review = document.getElementById('cash-ledger-review');
@@ -19,6 +21,10 @@ document.addEventListener('DOMContentLoaded', () => {
   const date = reviewForm.elements.date;
   const reviewStatus = document.getElementById('cash-ledger-review-status');
   const list = document.getElementById('cash-ledger-events');
+  const count = document.getElementById('cash-ledger-count');
+  const opening = document.getElementById('cash-ledger-opening');
+  const counted = document.getElementById('cash-ledger-counted');
+  const difference = document.getElementById('cash-ledger-difference');
   const dateFormat = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Taipei', dateStyle: 'short' });
   const timeFormat = new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', timeStyle: 'medium' });
   const labels = { receive: '收款', correct: '更正', refund: '退款' };
@@ -31,6 +37,40 @@ document.addEventListener('DOMContentLoaded', () => {
   let balance = null;
   let saving = false;
   let pending = null;
+  let dayTotal = null;
+
+  const nt = value => `NT$${value.toLocaleString('zh-TW')}`;
+  const validCash = (value, min = 1) => Number.isSafeInteger(value) && value >= min && value <= 9_999_999;
+
+  function syncChange() {
+    const due = entry.elements.amount.valueAsNumber;
+    const given = tender.valueAsNumber;
+    const valid = validCash(due) && validCash(given);
+    const shortage = valid && given < due;
+    change.textContent = !valid ? '輸入本筆金額與交付現金後顯示找零。'
+      : shortage ? `尚差 ${nt(due - given)}` : `應找 ${nt(given - due)}`;
+    return valid && !shortage;
+  }
+
+  function syncDifference() {
+    const start = opening.valueAsNumber;
+    const actual = counted.valueAsNumber;
+    if (dayTotal === null || !validCash(start, 0) || !validCash(actual, 0)) {
+      difference.textContent = '請輸入期初零用金及實際盤點金額。';
+      return;
+    }
+    const expected = start + dayTotal;
+    const delta = actual - expected;
+    difference.textContent = `預期現金 ${nt(expected)}｜${delta === 0 ? '帳實相符'
+      : `${delta > 0 ? '現金多出' : '現金短少'} ${nt(Math.abs(delta))}`}`;
+  }
+
+  function clearCount(resetInputs = false) {
+    dayTotal = null;
+    count.hidden = true;
+    if (resetInputs) opening.value = counted.value = '';
+    syncDifference();
+  }
 
   function show(node, message) {
     node.textContent = message;
@@ -44,7 +84,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function syncControls() {
     const retryAdjustment = pending && pending.operation !== 'receive';
-    save.disabled = saving || Boolean(retryAdjustment);
+    const canReceive = syncChange();
+    save.disabled = saving || Boolean(retryAdjustment) || !canReceive;
     lookupReceipt.readOnly = find.disabled = saving || Boolean(retryAdjustment);
     adjustment.hidden = !balance || review.hidden;
     action.disabled = amount.disabled = adjustment.hidden || saving;
@@ -78,6 +119,8 @@ document.addEventListener('DOMContentLoaded', () => {
       show(adjustmentStatus, '');
       show(reviewStatus, '');
       list.replaceChildren();
+      review.open = false;
+      clearCount(true);
       date.value = dateFormat.format(new Date());
     }
     access = next;
@@ -87,9 +130,13 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   action.addEventListener('change', syncAction);
+  entry.elements.amount.addEventListener('input', syncControls);
+  tender.addEventListener('input', syncControls);
+  opening.addEventListener('input', syncDifference);
+  counted.addEventListener('input', syncDifference);
   entry.addEventListener('submit', event => {
     event.preventDefault();
-    if (panel.hidden || save.disabled) return;
+    if (panel.hidden || save.disabled || !syncChange()) return;
     return record(normalize(entry.elements.receipt), 'receive', entry.elements.amount.valueAsNumber, entryStatus);
   });
 
@@ -150,7 +197,10 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
       pending = null;
-      if (!isAdjustment) entry.reset();
+      if (!isAdjustment) {
+        entry.reset();
+        syncChange();
+      }
       show(status, `${reference}：已登記${labels[operation]}。`);
       if (!review.hidden) {
         await Promise.all([loadDay(), isAdjustment ? loadReceipt(reference) : undefined]);
@@ -232,6 +282,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const run = ++query;
     const isCurrent = () => current === generation && run === query && !review.hidden;
     list.replaceChildren();
+    clearCount();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isFinite(start)) {
       show(reviewStatus, '請選擇登記日期。');
       return;
@@ -257,9 +308,13 @@ document.addEventListener('DOMContentLoaded', () => {
         list.append(item);
       }
       show(reviewStatus, `${day}：${rows.length} 筆，本日現金淨額 NT$${total.toLocaleString('zh-TW')}。`);
+      dayTotal = total;
+      count.hidden = false;
+      syncDifference();
     } catch {
       if (isCurrent()) {
         list.replaceChildren();
+        clearCount(true);
         show(reviewStatus, '無法讀取完整紀錄；請稍後重試，不要用不完整的金額日結。');
       }
     }
@@ -268,6 +323,7 @@ document.addEventListener('DOMContentLoaded', () => {
   date.addEventListener('input', () => {
     query++;
     list.replaceChildren();
+    clearCount(true);
     show(reviewStatus, '');
   });
   reviewForm.addEventListener('submit', event => {

@@ -17,7 +17,8 @@ function setup(role) {
   }
   const ids = ['cash-ledger', 'cash-ledger-entry', 'cash-ledger-entry-status', 'cash-ledger-review',
     'cash-ledger-lookup', 'cash-ledger-lookup-status', 'cash-ledger-adjustment',
-    'cash-ledger-adjustment-status', 'cash-ledger-review-form', 'cash-ledger-review-status', 'cash-ledger-events'];
+    'cash-ledger-adjustment-status', 'cash-ledger-review-form', 'cash-ledger-review-status', 'cash-ledger-events',
+    'cash-register-change', 'cash-ledger-count', 'cash-ledger-opening', 'cash-ledger-counted', 'cash-ledger-difference'];
   const nodes = Object.fromEntries(ids.map(id => [id, element()]));
   const entry = nodes['cash-ledger-entry'];
   const lookup = nodes['cash-ledger-lookup'];
@@ -27,10 +28,11 @@ function setup(role) {
     form.button = element();
     form.querySelector = () => form.button;
   }
-  entry.elements = { receipt: element(), amount: element() };
+  entry.elements = { receipt: element(), amount: element(), tender: element() };
   entry.reset = () => {
     entry.elements.receipt.value = '';
     entry.elements.amount.valueAsNumber = NaN;
+    entry.elements.tender.valueAsNumber = NaN;
   };
   lookup.elements = { receipt: element() };
   lookup.reset = () => { lookup.elements.receipt.value = ''; };
@@ -85,7 +87,7 @@ function setup(role) {
 
 test('screeners confirm actual cash with no default and reuse the same request after an ambiguous result', async () => {
   const { nodes, entry, lookup, adjustment, client, calls, lookups } = setup('screener');
-  const { receipt, amount } = entry.elements;
+  const { receipt, amount, tender } = entry.elements;
   assert.equal(nodes['cash-ledger'].hidden, false);
   assert.equal(nodes['cash-ledger'].open, undefined);
   assert.equal(nodes['cash-ledger-review'].hidden, true);
@@ -98,6 +100,15 @@ test('screeners confirm actual cash with no default and reuse the same request a
   assert.ok(Number.isNaN(amount.valueAsNumber));
   receipt.value = ' r-123 ';
   amount.valueAsNumber = 175;
+  tender.valueAsNumber = 150;
+  tender.events.input();
+  assert.match(nodes['cash-register-change'].textContent, /尚差 NT\$25/);
+  assert.equal(entry.button.disabled, true);
+  await entry.events.submit(event);
+  assert.equal(calls.length, 0);
+  tender.valueAsNumber = 500;
+  tender.events.input();
+  assert.match(nodes['cash-register-change'].textContent, /應找 NT\$325/);
   client.result = { error: {} };
   await entry.events.submit(event);
   amount.valueAsNumber = 200;
@@ -110,6 +121,8 @@ test('screeners confirm actual cash with no default and reuse the same request a
     p_receipt: 'R-123', p_action: 'receive', p_amount: 175, p_request_id: 'id-1'
   }]));
   assert.match(nodes['cash-ledger-entry-status'].textContent, /已登記收款/);
+  assert.ok(Number.isNaN(tender.valueAsNumber));
+  assert.equal(entry.button.disabled, true);
 });
 
 test('administrator must look up the exact receipt before adjusting and sees the refreshed balance after success', async () => {
@@ -259,6 +272,20 @@ test('administrator daily totals apply signed ledger movements within Taiwan dat
   assert.deepEqual(ranges, ['2026-12-04T16:00:00.000Z', '2026-12-05T16:00:00.000Z']);
   assert.match(nodes['cash-ledger-review-status'].textContent, /NT\$150/);
   assert.equal(nodes['cash-ledger-events'].children.length, 2);
+  const opening = nodes['cash-ledger-opening'];
+  const counted = nodes['cash-ledger-counted'];
+  const difference = nodes['cash-ledger-difference'];
+  assert.equal(nodes['cash-ledger-count'].hidden, false);
+  opening.valueAsNumber = 100;
+  counted.valueAsNumber = 225;
+  counted.events.input();
+  assert.match(difference.textContent, /預期現金 NT\$250｜現金短少 NT\$25/);
+  counted.valueAsNumber = 250;
+  counted.events.input();
+  assert.match(difference.textContent, /帳實相符/);
+  client.rows = { error: {} };
+  await review.events.submit(event);
+  assert.equal(nodes['cash-ledger-count'].hidden, true);
   signOut();
   assert.equal(nodes['cash-ledger'].hidden, true);
   assert.equal(nodes['cash-ledger-events'].children.length, 0);

@@ -609,19 +609,26 @@ permalink: /admin/
     <section id="admin-panel-payments" class="admin-tab-panel payments-panel" role="tabpanel" aria-labelledby="admin-tab-payments" tabindex="0" hidden>
       <h2>收款與對帳</h2>
       <section id="cash-ledger" class="admin-panel" aria-labelledby="cash-ledger-title" hidden>
-        <h3 id="cash-ledger-title">登記現金</h3>
-          <p id="cash-ledger-help" class="admin-muted">實際收款並找零後才登記。同一筆現金只用一個收款編號（HIV 與梅毒合收也只登記一次）。請勿輸入問卷編號或受檢者資料。</p>
-          <form id="cash-ledger-entry" class="screening-institution-form" aria-describedby="cash-ledger-help">
+        <h3 id="cash-ledger-title">現金收銀台</h3>
+          <p id="cash-ledger-help" class="admin-muted">請手動輸入這一筆要登記的金額。實際收款並找零後才確認；同一筆現金只用一個收款編號，請勿輸入問卷編號或受檢者資料。</p>
+          <form id="cash-ledger-entry" class="screening-institution-form cash-register" aria-describedby="cash-ledger-help">
             <label>收款編號（收據或收款簿流水號）
               <input name="receipt" required maxlength="40" autocomplete="off" spellcheck="false">
             </label>
-            <label>金額（NT$）
+            <label class="cash-register-money">本筆金額（NT$）
               <input name="amount" type="number" min="1" max="9999999" step="1" inputmode="numeric" required>
             </label>
-            <button class="admin-button" type="submit">確認現金已收</button>
+            <label class="cash-register-money">交付現金（NT$）
+              <input name="tender" type="number" min="1" max="9999999" step="1" inputmode="numeric" required>
+            </label>
+            <output id="cash-register-change" class="cash-register-display" role="status">輸入金額後顯示找零。</output>
+            <button class="admin-button" type="submit" disabled>確認現金已收</button>
           </form>
           <p id="cash-ledger-entry-status" class="admin-status" role="status" hidden></p>
-          <div id="cash-ledger-review" hidden>
+      </section>
+      <details id="cash-ledger-review" class="admin-panel admin-disclosure" hidden>
+        <summary class="admin-disclosure-summary"><div><h3>現金會計</h3><p class="admin-muted">日結、點交差額、更正與退款</p></div><span class="material-icons notranslate disclosure-chevron" translate="no" aria-hidden="true">expand_more</span></summary>
+        <div class="admin-disclosure-body">
             <h3>現金更正與退款</h3>
             <p class="admin-muted">先查詢原收款編號。更正請填更正後的收款總額；退款請在實際退還現金後，填本次退還的金額。</p>
             <form id="cash-ledger-lookup" class="screening-institution-form">
@@ -651,9 +658,20 @@ permalink: /admin/
               <button class="admin-button secondary" type="submit">查詢收款紀錄</button>
             </form>
             <p id="cash-ledger-review-status" class="admin-status" role="status" hidden></p>
+            <fieldset id="cash-ledger-count" class="screening-institution-form" hidden>
+              <legend>現金點交試算（不入帳）</legend>
+              <p class="admin-muted">僅比較同一天、涵蓋相同收款範圍的現金；如有其他現金進出，請在帳外另行核對。</p>
+              <label>期初零用金（NT$）
+                <input id="cash-ledger-opening" type="number" min="0" step="1" inputmode="numeric">
+              </label>
+              <label>實際盤點現金（NT$）
+                <input id="cash-ledger-counted" type="number" min="0" step="1" inputmode="numeric">
+              </label>
+              <output id="cash-ledger-difference" role="status"></output>
+            </fieldset>
             <ul id="cash-ledger-events" class="screening-institution-list"></ul>
-          </div>
-      </section>
+        </div>
+      </details>
       <details id="payment-order-lookup" class="admin-panel admin-disclosure" aria-labelledby="payment-order-lookup-title" hidden>
         <summary class="admin-disclosure-summary">
           <div><p class="eyebrow">付款紀錄</p><h3 id="payment-order-lookup-title">LINE Pay 訂單查詢</h3></div>

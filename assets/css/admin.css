@@ -435,6 +435,26 @@ html[data-theme="dark"] .admin-body .content-switch-track::after { background: v
   font-size: 1.2rem;
 }
 
+.cash-register {
+  max-width: 34rem;
+}
+
+.cash-register .cash-register-money input,
+.cash-register-display {
+  font-size: clamp(1.35rem, 3vw, 2rem);
+  font-variant-numeric: tabular-nums;
+}
+
+.cash-register-display {
+  display: block;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.cash-register .admin-button {
+  min-height: 3rem;
+}
+
 .account-settings h3 {
   margin: 0 0 0.4rem;
   font-size: 1.1rem;
