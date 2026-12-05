@@ -213,3 +213,24 @@ test('native form reset invalidates pending location results and removes its han
   reset.destroy();
   assert.equal(form.listeners.reset, undefined);
 });
+
+test('alias matches prefer the longest alias and flag ties as ambiguous', () => {
+  const source = read('assets/js/admin.js');
+  const code = source.slice(source.indexOf('  function parseCoordinates('), source.indexOf('  function initializeMapToggle()'));
+  const context = vm.createContext({
+    window: { AdminPlacePicker: { validCoordinates: () => true } },
+    screeningPlaces: [
+      { name: 'A', label: 'A館', aliases: ['風城'], coordinates: [120, 24] },
+      { name: 'B', label: 'B館', aliases: ['風城公園'], coordinates: [121, 25] },
+      { name: 'C', label: 'C站', aliases: ['車站'], coordinates: [122, 26] },
+      { name: 'D', label: 'D站', aliases: ['車站'], coordinates: [123, 27] }
+    ],
+    distanceBetweenKm: () => Infinity, normalizePlace: value => String(value || '')
+  });
+  vm.runInContext(code, context);
+  const response = place => ({ response_data: { screening_place: place } });
+  assert.equal(context.findScreeningPlace(response('風城公園')).name, 'B');
+  assert.equal(context.findScreeningPlace(response('車站')), null);
+  assert.equal(context.findPlaceCandidates(response('車站')).length, 2);
+  assert.equal(context.findScreeningPlace(response('不存在')), null);
+});

@@ -11,7 +11,7 @@
   }
 
   // 與前台問卷相同：可輸入搜尋、選擇常用地標、點選／拖曳小地圖或使用目前位置。
-  function create({ value = '', coordinates = null, localPlaces = [] } = {}) {
+  function create({ value = '', coordinates = null, localPlaces = [], fieldKey = 'screening_place', mapLabel = '篩檢地點地圖' } = {}) {
     const state = {
       coordinates: validCoordinates(coordinates) ? coordinates.map(Number) : null,
       map: null, marker: null, search: null, reverse: null, revision: 0
@@ -30,7 +30,7 @@
     input.autocomplete = 'off';
     input.placeholder = '輸入地址或選擇地標';
     input.setAttribute('role', 'combobox');
-    input.setAttribute('aria-labelledby', 'response-edit-label-screening_place');
+    input.setAttribute('aria-labelledby', `response-edit-label-${fieldKey}`);
     input.setAttribute('aria-autocomplete', 'list');
     input.setAttribute('aria-expanded', 'false');
     input.value = value;
@@ -68,7 +68,7 @@
     const canvas = document.createElement('div');
     canvas.className = 'screening-plan-rule-map-canvas';
     canvas.setAttribute('role', 'application');
-    canvas.setAttribute('aria-label', '篩檢地點地圖');
+    canvas.setAttribute('aria-label', mapLabel);
     mapBox.append(canvas);
     element.append(controls, actions, status, mapBox);
 
