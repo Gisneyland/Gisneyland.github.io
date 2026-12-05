@@ -946,6 +946,8 @@ document.addEventListener('DOMContentLoaded', () => {
   window.questionnaireSupabase.auth.onAuthStateChange(event => {
     if (event === 'SIGNED_OUT') {
       responseDetails.querySelector(':scope > .payment-reconciliation')?.remove();
+      responseDetails.querySelectorAll(':scope > .response-stock-link, :scope > .response-document-link')
+        .forEach(panel => panel.remove());
       setPaymentOrderLookupAccess(false);
     }
     if (event === 'PASSWORD_RECOVERY') {
@@ -1037,6 +1039,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const accountChanged = dashboard.hidden || activeUser?.id !== session.user.id;
     if (accountChanged || !canReconcile) {
       responseDetails.querySelector(':scope > .payment-reconciliation')?.remove();
+      responseDetails.querySelector(':scope > .response-document-link')?.remove();
+    }
+    if (accountChanged || !window.StaffAccess.canAccess(profile, 'questionnaire.read')
+      || !window.StaffAccess.canAccess(profile, 'questionnaire.consultation')) {
+      responseDetails.querySelector(':scope > .response-stock-link')?.remove();
     }
     setPaymentOrderLookupAccess(canReconcile, accountChanged);
     activeStaffProfile = profile;
@@ -1069,6 +1076,7 @@ document.addEventListener('DOMContentLoaded', () => {
       ['admin-tab-questionnaire', canRead],
       ['admin-tab-content', canManageContent],
       ['admin-tab-payments', canReceiveCash],
+      ['admin-tab-inventory', window.StaffAccess.canAccess(profile, 'inventory.manage')],
       ['admin-tab-settings', isApproved && hasConsent]
     ]);
     adminTabs.forEach(tab => { tab.hidden = !access.get(tab.id); });
@@ -3362,6 +3370,22 @@ document.addEventListener('DOMContentLoaded', () => {
     responseDetails.querySelectorAll(':scope > .consultation-workflow, :scope > .consultation-frame-panel').forEach(section => { section.dataset.tab = 'consult'; });
     const paymentPanel = buildPaymentReconciliation();
     if (paymentPanel) responseDetails.append(paymentPanel);
+    const relatedProfile = activeStaffProfile;
+    const relatedUser = activeUser?.id;
+    const relatedCurrent = () => isCurrentDialog(response) && relatedUser === activeUser?.id;
+    const stockPanel = window.KitInventory?.build(response, relatedProfile, () => relatedCurrent()
+      && window.StaffAccess.canAccess(activeStaffProfile, 'questionnaire.read')
+      && window.StaffAccess.canAccess(activeStaffProfile, 'questionnaire.consultation'));
+    const documentPanel = window.ScreeningDocuments?.build(response, relatedProfile, () => relatedCurrent()
+      && canReconcilePayments(activeStaffProfile));
+    if (stockPanel) {
+      stockPanel.classList.add('response-stock-link');
+      responseDetails.append(stockPanel);
+    }
+    if (documentPanel) {
+      documentPanel.classList.add('response-document-link');
+      responseDetails.append(documentPanel);
+    }
     const hasPhotos = Boolean(data.screening_photos && typeof data.screening_photos === 'object' && Object.keys(data.screening_photos).length);
     const canEditPhotos = window.StaffAccess.canAccess(activeStaffProfile, 'questionnaire.consultation');
     if (canEditPhotos) responseDetails.append(buildPhotoUploader(response));

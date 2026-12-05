@@ -64,3 +64,9 @@ jobs:
         run: psql "$PGURL" -v ON_ERROR_STOP=1 -f tests/supabase/cash-ledger.sql
       - name: Check concurrent cash ledger writes
         run: bash tests/supabase/cash-ledger-concurrency.sh "$PGURL"
+      - name: Check screening kit inventory permissions and balances
+        run: psql "$PGURL" -v ON_ERROR_STOP=1 -f tests/supabase/kit-inventory.sql
+      - name: Check concurrent screening kit inventory writes
+        run: bash tests/supabase/kit-inventory-concurrency.sh "$PGURL"
+      - name: Check screening receipt link permissions and deletion
+        run: psql "$PGURL" -v ON_ERROR_STOP=1 -f tests/supabase/screening-document-links.sql

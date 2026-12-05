@@ -121,6 +121,10 @@ permalink: /admin/
         <span class="material-icons notranslate" translate="no" aria-hidden="true">payments</span>
         <span class="admin-tab-label">收款與對帳</span>
       </button>
+      <button id="admin-tab-inventory" class="admin-tab" type="button" role="tab" aria-label="試劑庫存" aria-selected="false" aria-controls="admin-panel-inventory" tabindex="-1" hidden>
+        <span class="material-icons notranslate" translate="no" aria-hidden="true">inventory_2</span>
+        <span class="admin-tab-label">試劑庫存</span>
+      </button>
       <button id="admin-tab-settings" class="admin-tab" type="button" role="tab" aria-selected="false" aria-controls="admin-panel-settings" tabindex="-1">
         <span class="material-icons notranslate" translate="no" aria-hidden="true">settings</span>
         <span class="admin-tab-label">設定</span>
@@ -689,6 +693,9 @@ permalink: /admin/
           <dl id="payment-order-lookup-result" class="response-details"></dl>
         </div>
       </details>
+    </section>
+    <section id="admin-panel-inventory" class="admin-tab-panel" role="tabpanel" aria-labelledby="admin-tab-inventory" tabindex="0" hidden>
+      <section id="kit-inventory" class="admin-panel" aria-labelledby="kit-inventory-title"></section>
     </section>
     <section id="admin-panel-settings" class="admin-tab-panel settings-panel" role="tabpanel" aria-labelledby="admin-tab-settings" tabindex="0" hidden>
       {{ account_settings }}
