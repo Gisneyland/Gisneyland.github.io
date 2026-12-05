@@ -93,6 +93,8 @@ values ('YOUR_AUTH_USER_UUID', 'YOUR_ASSIGNED_SCREENER_NUMBER');
 
 套用 migration 後請重新部署 `submit-questionnaire`，再發布網站。前台及後台皆可為一個月空窗期的 HIV 或梅毒試劑分別記錄捐款；金額預設為 NT$200，不收款時選「無捐款／不記錄」。
 
+既有專案需再套用 [付款連結 migration](supabase/migrations/202611080003_payment_method_links.sql)。管理員可為 LINE Pay、台灣 Pay 等付款方式設定付款服務提供的 HTTPS 收款連結。選取有連結的方式後，前台問卷會顯示「前往付款（另開視窗）」，原問卷會保留；請在付款頁確認金額，付款後返回問卷。網站不會將問卷內容或金額加到連結，也不會自動確認付款結果。
+
 ## 活動行事曆與 ICS
 
 後台可訂閱個人工作行事曆。需先套用 [202610220001_staff_calendar_subscriptions.sql](supabase/migrations/202610220001_staff_calendar_subscriptions.sql)，再部署 `staff-calendar-feed`：`supabase functions deploy staff-calendar-feed --no-verify-jwt`。訂閱網址是存取密鑰，請勿分享或提交到 Git；行事曆軟體會依自身排程更新，並非即時推送。

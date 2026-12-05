@@ -387,6 +387,7 @@ create table if not exists public.payment_methods (
   follow_up_label text,
   follow_up_type text,
   account_display text check (length(btrim(account_display)) between 1 and 300),
+  payment_url text,
   enabled boolean not null default true,
   sort_order integer not null default 100 check (sort_order between 0 and 9999),
   constraint payment_methods_valid_follow_up check (
@@ -394,6 +395,15 @@ create table if not exists public.payment_methods (
     or (
       follow_up_type is not null and follow_up_type in ('text', 'last_five')
       and follow_up_label is not null and length(btrim(follow_up_label)) between 1 and 80
+    )
+  ),
+  constraint payment_methods_valid_payment_url check (
+    payment_url is null or (
+      length(payment_url) <= 2048
+      and payment_url collate "C" !~ '[^!-~]'
+      and strpos(payment_url, chr(92)) = 0
+      -- Require a dotted DNS host with no userinfo; allow paths, queries, and fragments.
+      and payment_url collate "C" ~* '^https://([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])?(:[0-9]{1,5})?([/?#].*)?$'
     )
   )
 );
@@ -404,8 +414,8 @@ comment on column public.payment_methods.account_display is
 alter table public.payment_methods enable row level security;
 revoke all on table public.payment_methods from public, anon, authenticated;
 grant select on table public.payment_methods to authenticated;
-grant insert (label, follow_up_label, follow_up_type, account_display, enabled, sort_order),
-      update (label, follow_up_label, follow_up_type, account_display, enabled, sort_order)
+grant insert (label, follow_up_label, follow_up_type, account_display, payment_url, enabled, sort_order),
+      update (label, follow_up_label, follow_up_type, account_display, payment_url, enabled, sort_order)
   on table public.payment_methods to authenticated;
 
 drop policy if exists "Active staff can read payment methods" on public.payment_methods;

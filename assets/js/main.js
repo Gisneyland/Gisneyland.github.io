@@ -572,7 +572,7 @@ function initializeReferralContacts(listId = 'hiv-contact-list', addId = 'hiv-co
 function initializeScreeningInterpretation(resetReferralAddressPicker, resetReferralContacts) {
   const picker = document.getElementById('screening-kit-picker');
   if (!picker) return;
-  screeningKitPicker = window.ScreeningKits.mount(picker, { client: window.questionnaireSupabase });
+  screeningKitPicker = window.ScreeningKits.mount(picker, { client: window.questionnaireSupabase, showPaymentLinks: true });
   picker.querySelectorAll('[data-photo-kind]').forEach(field => {
     screeningKitPicker.getPanel(field.dataset.photoKind).append(field);
   });

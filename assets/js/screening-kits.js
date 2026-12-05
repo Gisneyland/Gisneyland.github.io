@@ -22,7 +22,7 @@
     };
   }
 
-  function mount(container, { data = {}, client, loadMethods = () => root.PaymentMethods.load(client) } = {}) {
+  function mount(container, { data = {}, client, showPaymentLinks = false, loadMethods = () => root.PaymentMethods.load(client) } = {}) {
     const className = 'screening-kits';
     container.classList.add(className);
     const id = `${className}-${++mountId}`;
@@ -89,6 +89,11 @@
       amount.required = true;
       amount.inputMode = 'numeric';
       const instructions = make('p');
+      const paymentLink = make('a', '前往付款（另開視窗）');
+      paymentLink.className = 'screening-kit-payment-link';
+      paymentLink.target = '_blank';
+      paymentLink.rel = 'noopener noreferrer';
+      paymentLink.hidden = true;
       const followUp = make('input');
       followUp.type = 'text';
       const followUpLabel = field(followUp, '');
@@ -97,10 +102,10 @@
       const retry = make('button', '重新載入付款方式');
       retry.type = 'button';
       retry.addEventListener('click', fetchMethods);
-      donation.append(make('legend', '捐款（選填，NT$）'), field(method, '付款方式'), field(amount, '金額'), instructions, followUpLabel, paymentStatus, retry);
+      donation.append(make('legend', '捐款（選填，NT$）'), field(method, '付款方式'), field(amount, '金額'), instructions, paymentLink, followUpLabel, paymentStatus, retry);
       panel.append(donation);
       panels.append(panel);
-      return [kind, { panel, results, donation, method, amount, instructions, followUp, followUpLabel, paymentStatus, retry, historical: null }];
+      return [kind, { panel, results, donation, method, amount, instructions, paymentLink, followUp, followUpLabel, paymentStatus, retry, historical: null }];
     }));
     let methods;
     let loading = false;
@@ -119,9 +124,15 @@
 
     function renderMethod(section) {
       const method = selectedMethod(section);
+      const configured = methods?.find(item => item.id === method?.id);
       section.amount.disabled = !method;
-      section.instructions.textContent = method?.account_display || methods?.find(item => item.id === method?.id)?.account_display || '';
+      section.instructions.textContent = configured?.account_display || '';
       section.instructions.hidden = !section.instructions.textContent;
+      const paymentUrl = showPaymentLinks && configured?.enabled
+        ? root.PaymentMethods.normalizePaymentUrl(configured.payment_url) : null;
+      section.paymentLink.hidden = !paymentUrl;
+      if (paymentUrl) section.paymentLink.href = paymentUrl;
+      else section.paymentLink.removeAttribute('href');
       const followUp = method?.follow_up_label || '';
       section.followUpLabel.hidden = !followUp;
       section.followUpLabel.firstElementChild.textContent = followUp;

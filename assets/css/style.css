@@ -1319,6 +1319,12 @@ textarea:focus {
   white-space: pre-wrap;
 }
 
+.screening-kit-payment-link {
+  justify-self: start;
+  padding-block: .45rem;
+  text-decoration: underline;
+}
+
 .screening-kits [hidden] { display: none !important; }
 
 .screening-interpretation-message {

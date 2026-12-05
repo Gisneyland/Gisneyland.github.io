@@ -109,6 +109,7 @@ test('site initialization and permission-gated admin interactions', {
       result.maybeSingle = async () => ({ data: table.startsWith('site_editor_') ? null : profile, error: null });
       result.then = resolve => resolve({ data: table === 'admin_profiles' ? [profile] : table === 'payment_methods' ? [
         { id: 'cash', label: '現金', enabled: true },
+        { id: 'line_pay', label: 'LINE Pay', enabled: true, payment_url: 'https://pay.example.test/checkout?merchant=demo' },
         { id: 'bank_transfer', label: '銀行轉帳', enabled: true, follow_up_type: 'last_five', follow_up_label: '轉帳帳號末五碼' }
       ] : [], error: null });
       return result;
@@ -467,6 +468,24 @@ test('site initialization and permission-gated admin interactions', {
     await click('#screening-kit-picker input[value="syphilis_positive"]');
     assert.equal(await evaluate('document.querySelector(".screening-photo-field[data-photo-kind=syphilis]").hidden'), false);
     await waitFor('document.querySelector("#screening-kit-picker option[value=bank_transfer]") !== null');
+    const checkout = await evaluate(`(() => {
+      const panel = screeningKitPicker.getPanel('syphilis');
+      const method = panel.querySelector('select');
+      const link = panel.querySelector('.screening-kit-payment-link');
+      method.value = 'line_pay';
+      method.dispatchEvent(new Event('change', { bubbles: true }));
+      const record = {};
+      screeningKitPicker.collect(record);
+      const checkout = { hidden: link.hidden, href: link.href, target: link.target, rel: link.rel,
+        storedUrl: 'payment_url' in record.screening_donations.syphilis };
+      method.value = 'cash';
+      method.dispatchEvent(new Event('change', { bubbles: true }));
+      return { ...checkout, hiddenAfterChange: link.hidden, cleared: !link.hasAttribute('href') };
+    })()`);
+    assert.deepEqual(checkout, {
+      hidden: false, href: 'https://pay.example.test/checkout?merchant=demo', target: '_blank', rel: 'noopener noreferrer',
+      storedUrl: false, hiddenAfterChange: true, cleared: true
+    });
     const recorded = await evaluate(`(() => {
       const panel = screeningKitPicker.getPanel('syphilis');
       const method = panel.querySelector('select');

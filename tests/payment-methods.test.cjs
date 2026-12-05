@@ -24,11 +24,24 @@ test('payment method loader uses the supplied client and filters enabled rows by
   assert.deepEqual(await PaymentMethods.load(client), data);
   assert.deepEqual(calls, [
     ['from', 'payment_methods'],
-    ['select', 'id,label,follow_up_label,follow_up_type,account_display,enabled,sort_order'],
+    ['select', 'id,label,follow_up_label,follow_up_type,account_display,payment_url,enabled,sort_order'],
     ['eq', 'enabled', true],
     ['order', 'sort_order'],
     ['order', 'id']
   ]);
+});
+
+test('checkout URLs must be absolute HTTPS without credentials or ambiguous separators', () => {
+  const url = 'https://pay.example.test/checkout?merchant=demo&source=qr#checkout';
+  assert.equal(PaymentMethods.normalizePaymentUrl(url), url);
+  assert.equal(PaymentMethods.normalizePaymentUrl('HTTPS://EXAMPLE.TEST'), 'https://example.test/');
+  for (const invalid of [
+    null, '', '/checkout', '//pay.example.test', 'line://pay', 'http://pay.example.test',
+    'javascript:alert(1)', 'https:///pay.example.test', 'https://@example.test', 'https://localhost',
+    'https://127.0.0.1', 'https://pay.example.test:65536',
+    'https://merchant@example.test', 'https://example.test\\@other.test',
+    'https://example.test/a b', 'https://example.test/\n', `https://example.test/${'x'.repeat(2048)}`
+  ]) assert.equal(PaymentMethods.normalizePaymentUrl(invalid), null, JSON.stringify(invalid));
 });
 
 test('payment settings can request disabled rows and load failures propagate', async () => {
