@@ -1,5 +1,5 @@
 (function (global) {
-  const columns = 'id,label,follow_up_label,follow_up_type,account_display,payment_url,enabled,sort_order';
+  const columns = 'id,label,follow_up_label,follow_up_type,account_display,payment_url,checkout_provider,enabled,sort_order';
 
   function normalizePaymentUrl(value) {
     if (typeof value !== 'string' || value.length > 2048 ||

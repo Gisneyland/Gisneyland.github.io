@@ -24,7 +24,7 @@ test('payment method loader uses the supplied client and filters enabled rows by
   assert.deepEqual(await PaymentMethods.load(client), data);
   assert.deepEqual(calls, [
     ['from', 'payment_methods'],
-    ['select', 'id,label,follow_up_label,follow_up_type,account_display,payment_url,enabled,sort_order'],
+    ['select', 'id,label,follow_up_label,follow_up_type,account_display,payment_url,checkout_provider,enabled,sort_order'],
     ['eq', 'enabled', true],
     ['order', 'sort_order'],
     ['order', 'id']

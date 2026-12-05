@@ -58,3 +58,5 @@ jobs:
         run: psql "$PGURL" -v ON_ERROR_STOP=1 -f tests/supabase/security-advisor.sql
       - name: Check payment method access
         run: psql "$PGURL" -v ON_ERROR_STOP=1 -f tests/supabase/payment-methods.sql
+      - name: Check verified payment orders
+        run: psql "$PGURL" -v ON_ERROR_STOP=1 -f tests/supabase/verified-payments.sql

@@ -38,7 +38,7 @@
     frequency_pep_willingness: '有意願使用 PEP', frequency_prep: '聽過 PrEP',
     frequency_prep_willingness: '有意願使用 PrEP', screener: '篩檢員編號',
     screening_at: '篩檢日期', screening_place: '篩檢地點', screening_place_coordinates: '篩檢地點座標（經度,緯度）', screening_interpretation: '篩檢判讀',
-    hiv_window_period: 'HIV 空窗期', screening_donations: '篩檢捐款', anonymous_consult_code: '匿名諮詢代碼', hiv_positive_contacts: '陽性轉介聯絡方式', hiv_positive_contact_phone: '陽性轉介聯絡電話',
+    hiv_window_period: 'HIV 空窗期', screening_donations: '篩檢捐款（未經付款驗證）', anonymous_consult_code: '匿名諮詢代碼', hiv_positive_contacts: '陽性轉介聯絡方式', hiv_positive_contact_phone: '陽性轉介聯絡電話',
     hiv_positive_appointment: '預約門診', hiv_positive_address: '就診地址', hiv_positive_notes: '陽性轉介備註',
     screening_photos: '陽性試劑照片'
   };

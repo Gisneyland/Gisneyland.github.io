@@ -94,6 +94,8 @@
       paymentLink.target = '_blank';
       paymentLink.rel = 'noopener noreferrer';
       paymentLink.hidden = true;
+      const checkoutNote = make('p', '請先送出問卷以建立訂單，再前往付款。送出問卷不代表已收款。');
+      checkoutNote.hidden = true;
       const followUp = make('input');
       followUp.type = 'text';
       const followUpLabel = field(followUp, '');
@@ -102,10 +104,10 @@
       const retry = make('button', '重新載入付款方式');
       retry.type = 'button';
       retry.addEventListener('click', fetchMethods);
-      donation.append(make('legend', '捐款（選填，NT$）'), field(method, '付款方式'), field(amount, '金額'), instructions, paymentLink, followUpLabel, paymentStatus, retry);
+      donation.append(make('legend', '捐款（選填，NT$）'), field(method, '付款方式'), field(amount, '金額'), instructions, paymentLink, checkoutNote, followUpLabel, paymentStatus, retry);
       panel.append(donation);
       panels.append(panel);
-      return [kind, { panel, results, donation, method, amount, instructions, paymentLink, followUp, followUpLabel, paymentStatus, retry, historical: null }];
+      return [kind, { panel, results, donation, method, amount, instructions, paymentLink, checkoutNote, followUp, followUpLabel, paymentStatus, retry, historical: null }];
     }));
     let methods;
     let loading = false;
@@ -128,12 +130,14 @@
       section.amount.disabled = !method;
       section.instructions.textContent = configured?.account_display || '';
       section.instructions.hidden = !section.instructions.textContent;
-      const paymentUrl = showPaymentLinks && configured?.enabled
+      const monitored = configured?.checkout_provider === 'line_pay';
+      section.checkoutNote.hidden = !showPaymentLinks || !monitored;
+      const paymentUrl = showPaymentLinks && configured?.enabled && !monitored
         ? root.PaymentMethods.normalizePaymentUrl(configured.payment_url) : null;
       section.paymentLink.hidden = !paymentUrl;
       if (paymentUrl) section.paymentLink.href = paymentUrl;
       else section.paymentLink.removeAttribute('href');
-      const followUp = method?.follow_up_label || '';
+      const followUp = (!monitored || !showPaymentLinks) && method?.follow_up_label || '';
       section.followUpLabel.hidden = !followUp;
       section.followUpLabel.firstElementChild.textContent = followUp;
       section.followUp.disabled = !followUp;
@@ -165,7 +169,8 @@
       loadFailed = false;
       Object.values(sections).forEach(section => renderMethods(section));
       try {
-        methods = await loadMethods();
+        const loaded = await loadMethods();
+        methods = showPaymentLinks ? loaded : loaded.filter(method => !method.checkout_provider);
       } catch {
         loadFailed = true;
       } finally {
@@ -266,7 +271,7 @@
           const method = selectedMethod(section);
           if (!method) continue;
           const entry = { amount: Number(section.amount.value), method_id: method.id, method_label: method.label };
-          if (method.follow_up_label) {
+          if (!section.followUp.disabled && method.follow_up_label) {
             entry.follow_up_label = method.follow_up_label;
             if (method.follow_up_type) entry.follow_up_type = method.follow_up_type;
             if (section.followUp.value.trim()) entry.follow_up_answer = section.followUp.value.trim();

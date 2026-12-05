@@ -92,6 +92,7 @@ document.addEventListener('DOMContentLoaded', function() {
       const status = document.getElementById('form-status');
       const submitButton = questionnaireForm.querySelector('button[type="submit"]');
       await screenerNumberReady;
+      if (submitButton.dataset.submitState === 'sending') return;
       if (!validateScreenerNumber(questionnaireForm)) return;
       if (!screeningKitPicker.validate()) return;
       if (screeningPhotoJobs.size || screeningPhotoErrors.size) {
@@ -136,6 +137,7 @@ document.addEventListener('DOMContentLoaded', function() {
           status: 'submitted'
         };
         let error;
+        let receipt;
         let body = payload;
         if (screeningPhotos.size) {
           body = new FormData();
@@ -149,6 +151,7 @@ document.addEventListener('DOMContentLoaded', function() {
             { body }
           );
           error = result.error;
+          receipt = result.data;
         } else {
           if (screeningPhotos.size) throw new Error('Photo upload requires the submit function');
           const result = await SiteData.responses.insert(payload);
@@ -161,6 +164,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
         questionnaireForm.reset();
         setQuestionnaireSubmitState(submitButton, 'success');
+        renderQuestionnairePaymentOrders(receipt?.payment_orders);
         status.hidden = true;
       } catch (error) {
         console.error('問卷送出失敗:', error);
@@ -181,6 +185,62 @@ document.addEventListener('DOMContentLoaded', function() {
     questionnaireForm.addEventListener('change', resetSubmitButton);
   }
 });
+
+function renderQuestionnairePaymentOrders(orders) {
+  const panel = document.getElementById('questionnaire-payment-orders');
+  const list = document.getElementById('questionnaire-payment-order-list');
+  list.replaceChildren();
+  panel.hidden = !Array.isArray(orders) || !orders.length;
+  if (panel.hidden) return;
+
+  for (const order of orders) {
+    const item = document.createElement('li');
+    const title = document.createElement('p');
+    title.textContent = `${order.kind === 'hiv' ? 'HIV' : '梅毒'}：${order.method_label} NT$${order.amount}`;
+    const status = document.createElement('p');
+    status.setAttribute('role', 'status');
+    status.textContent = '尚未確認付款。';
+    const prepare = document.createElement('button');
+    prepare.type = 'button';
+    prepare.className = 'btn';
+    prepare.textContent = '準備付款';
+    const link = document.createElement('a');
+    link.textContent = '前往 LINE Pay（另開視窗）';
+    link.className = 'screening-kit-payment-link';
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.hidden = true;
+
+    prepare.addEventListener('click', async () => {
+      prepare.disabled = true;
+      try {
+        const { data, error } = await window.questionnaireSupabase.functions.invoke('screening-payments', {
+          body: { order_id: order.id }
+        });
+        if (error) throw error;
+        if (data?.status === 'confirmed') {
+          status.textContent = '已確認付款成功。';
+          prepare.hidden = link.hidden = true;
+          link.removeAttribute('href');
+          return;
+        }
+        const url = window.PaymentMethods.normalizePaymentUrl(data?.checkout_url);
+        if (!url) throw new Error('Checkout link unavailable');
+        link.href = url;
+        link.hidden = false;
+        prepare.textContent = '查詢付款狀態';
+        status.textContent = '尚未確認付款。請完成付款並依 LINE Pay 畫面指示返回。';
+      } catch {
+        status.textContent = '目前無法取得付款狀態。問卷已儲存；若可能已付款，請勿重複付款，請由工作人員查核。';
+      } finally {
+        prepare.disabled = false;
+      }
+    });
+    item.append(title, prepare, ' ', link, status);
+    list.append(item);
+  }
+  panel.focus();
+}
 
 /* 匿名諮詢網（hiva.cdc.gov.tw）風險評估第一頁的題目對照 */
 function buildAnonymousConsultAnswers(data) {

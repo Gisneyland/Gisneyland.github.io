@@ -939,6 +939,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   window.questionnaireSupabase.auth.onAuthStateChange(event => {
+    if (event === 'SIGNED_OUT') responseDetails.querySelector(':scope > .payment-reconciliation')?.remove();
     if (event === 'PASSWORD_RECOVERY') {
       showAuthForm(passwordUpdateForm);
       backFromPasswordUpdateButton.hidden = false;
@@ -3332,6 +3333,8 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     responseDetails.querySelectorAll(':scope > .response-editor').forEach(section => { section.dataset.tab = 'edit'; section.open = true; });
     responseDetails.querySelectorAll(':scope > .consultation-workflow, :scope > .consultation-frame-panel').forEach(section => { section.dataset.tab = 'consult'; });
+    const paymentPanel = buildPaymentReconciliation();
+    responseDetails.append(paymentPanel);
     const hasPhotos = Boolean(data.screening_photos && typeof data.screening_photos === 'object' && Object.keys(data.screening_photos).length);
     const canEditPhotos = window.StaffAccess.canAccess(activeStaffProfile, 'questionnaire.consultation');
     if (canEditPhotos) responseDetails.append(buildPhotoUploader(response));
@@ -3339,7 +3342,65 @@ document.addEventListener('DOMContentLoaded', () => {
     updateDialogHeader(response);
     if (!dialog.open) dialog.showModal();
     dialog.scrollTop = 0;
+    loadPaymentReconciliation(response, paymentPanel);
     appendScreeningPhotos(data.screening_photos).catch(() => {});
+  }
+
+  function buildPaymentReconciliation() {
+    const panel = document.createElement('details');
+    panel.className = 'response-section payment-reconciliation';
+    panel.dataset.tab = 'overview';
+    panel.open = true;
+    const heading = document.createElement('summary');
+    heading.className = 'response-section-title';
+    heading.textContent = '付款對帳（僅供查閱）';
+    const status = document.createElement('p');
+    status.className = 'admin-status';
+    status.setAttribute('role', 'status');
+    status.textContent = '正在載入付款紀錄。';
+    const list = document.createElement('dl');
+    list.className = 'response-details';
+    panel.append(heading, status, list);
+    return panel;
+  }
+
+  async function loadPaymentReconciliation(response, panel) {
+    const [, status, list] = panel.children;
+    const profile = activeStaffProfile;
+    // The panel identity also changes when the same response is reopened or re-rendered.
+    const isCurrent = () => profile === activeStaffProfile && isCurrentDialog(response) && panel.parentElement === responseDetails;
+    try {
+      const { data, error } = await window.questionnaireSupabase.from('screening_payment_orders')
+        .select('id,kind,amount,currency,method_label,transaction_id,confirmed_at,created_at')
+        .eq('response_id', response.id)
+        .order('created_at', { ascending: false });
+      if (!isCurrent()) return;
+      if (error) throw error;
+      if (!data?.length) {
+        showStatus(status, '沒有可查閱的付款紀錄。問卷中的捐款填報不代表已付款。');
+        return;
+      }
+      data.forEach(order => {
+        const confirmed = Boolean(order.confirmed_at);
+        const term = document.createElement('dt');
+        term.textContent = order.kind === 'hiv' ? 'HIV' : order.kind === 'syphilis' ? '梅毒' : order.kind;
+        const description = document.createElement('dd');
+        const state = document.createElement('strong');
+        state.textContent = confirmed ? '已確認付款' : '待確認（不視為已付款）';
+        const details = [
+          `方式：${order.method_label || '—'}`,
+          `金額：${order.currency} ${order.amount}`,
+          `交易編號：${order.transaction_id ?? '—'}`,
+          `建立時間：${order.created_at ? formatDate(order.created_at) : '—'}`
+        ];
+        if (confirmed) details.push(`確認時間：${formatDate(order.confirmed_at)}`);
+        description.append(state, `｜${details.join('｜')}`);
+        list.append(term, description);
+      });
+      status.hidden = true;
+    } catch {
+      if (isCurrent()) showStatus(status, '無法載入付款紀錄，請確認權限或重新開啟紀錄。', true);
+    }
   }
 
   function requestCloseDialog() {
@@ -3350,7 +3411,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function refreshDialogMeta(response) {
     updateDialogHeader(response);
-    const overview = responseDetails.querySelector(':scope > [data-tab="overview"]');
+    const overview = responseDetails.querySelector(':scope > .response-overview');
     if (overview) {
       overview.replaceWith(buildOverviewPanel(response));
       applyDialogTab();

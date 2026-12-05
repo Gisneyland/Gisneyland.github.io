@@ -572,10 +572,16 @@ permalink: /admin/
                 <input name="account_display" type="text" maxlength="300" autocomplete="off" aria-describedby="payment-method-display-help">
               </label>
               <p id="payment-method-display-help" class="admin-muted">只填寫可向工作人員顯示的收款資訊，例如收款名稱或銀行代碼；請勿填寫密碼、PIN、驗證碼、API 金鑰等機密資料。</p>
-              <label>付款連結（選填）
+              <label>可驗證的付款服務（選填）
+                <select name="checkout_provider" aria-describedby="payment-method-url-help">
+                  <option value="">不使用驗證</option>
+                  <option value="line_pay">LINE Pay</option>
+                </select>
+              </label>
+              <label>固定付款連結（選填）
                 <input name="payment_url" type="url" maxlength="2048" autocomplete="off" placeholder="https://" aria-describedby="payment-method-url-help">
               </label>
-              <p id="payment-method-url-help" class="admin-muted">請填入付款服務提供的 HTTPS 收款連結，不要填寫管理後台網址或機密資料。留白時，問卷不會顯示付款連結。</p>
+              <p id="payment-method-url-help" class="admin-muted">使用可驗證的付款服務時，會忽略固定連結。未使用驗證時，可填入付款服務提供的 HTTPS 收款連結；留白就不顯示連結。請勿填寫管理後台網址或機密資料。</p>
               <label>顯示順序（數字越小越前面）
                 <input name="sort_order" type="number" min="0" max="9999" step="1" value="100" required>
               </label>

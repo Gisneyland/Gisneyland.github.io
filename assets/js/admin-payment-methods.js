@@ -8,7 +8,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const followUpLabel = document.getElementById('payment-method-follow-up-label');
   const reload = document.getElementById('payment-method-settings-reload');
   const status = document.getElementById('payment-method-settings-status');
-  const { method, label, follow_up_type, follow_up_label, account_display, payment_url, sort_order, enabled } = form.elements;
+  const { method, label, follow_up_type, follow_up_label, account_display, checkout_provider, payment_url, sort_order, enabled } = form.elements;
   let methods = [];
   let sessionVersion = 0;
   let hasLoaded = false;
@@ -30,17 +30,23 @@ document.addEventListener('DOMContentLoaded', () => {
     follow_up_label.disabled = !follow_up_type.value;
   }
 
+  function syncCheckoutProvider() {
+    payment_url.disabled = checkout_provider.value === 'line_pay';
+    payment_url.setCustomValidity('');
+  }
+
   function populateFields() {
     const current = methods.find(item => item.id === method.value);
     label.value = current?.label || '';
     follow_up_type.value = current?.follow_up_type || '';
     follow_up_label.value = current?.follow_up_label || '';
     account_display.value = current?.account_display || '';
+    checkout_provider.value = current?.checkout_provider || '';
     payment_url.value = current?.payment_url || '';
-    payment_url.setCustomValidity('');
     sort_order.value = current?.sort_order ?? 100;
     enabled.checked = current?.enabled ?? true;
     syncFollowUp();
+    syncCheckoutProvider();
   }
 
   function render(selectedId = '') {
@@ -97,6 +103,7 @@ document.addEventListener('DOMContentLoaded', () => {
   reload.addEventListener('click', load);
   method.addEventListener('change', populateFields);
   follow_up_type.addEventListener('change', syncFollowUp);
+  checkout_provider.addEventListener('change', syncCheckoutProvider);
   payment_url.addEventListener('input', () => payment_url.setCustomValidity(''));
 
   form.addEventListener('submit', async event => {
@@ -106,7 +113,8 @@ document.addEventListener('DOMContentLoaded', () => {
     follow_up_label.value = follow_up_label.value.trim();
     const configuredUrl = payment_url.value.trim();
     const paymentUrl = window.PaymentMethods.normalizePaymentUrl(configuredUrl);
-    payment_url.setCustomValidity(configuredUrl && !paymentUrl ? '請輸入有效的 HTTPS 付款連結，不可包含帳號密碼。' : '');
+    const provider = checkout_provider.value === 'line_pay' ? 'line_pay' : null;
+    payment_url.setCustomValidity(!provider && configuredUrl && !paymentUrl ? '請輸入有效的 HTTPS 付款連結，不可包含帳號密碼。' : '');
     if (!form.reportValidity()) return;
 
     const version = sessionVersion;
@@ -117,6 +125,7 @@ document.addEventListener('DOMContentLoaded', () => {
       follow_up_type: type,
       follow_up_label: type ? follow_up_label.value : null,
       account_display: account_display.value.trim() || null,
+      checkout_provider: provider,
       payment_url: paymentUrl,
       sort_order: sort_order.valueAsNumber,
       enabled: enabled.checked

@@ -511,6 +511,32 @@ test('site initialization and permission-gated admin interactions', {
     assert.deepEqual(errors, []);
   });
 
+  await t.test('verified checkout stays pending until the server confirms payment', async () => {
+    await open('/hiva/', 'administrator');
+    const orderId = 'b0fcb126-e921-440a-98bd-294d7cb9d42a';
+    const checkoutUrl = 'https://sandbox-web-pay.line.me/web/payment';
+    await evaluate(`(() => {
+      window.paymentCalls = [];
+      window.questionnaireSupabase.functions.invoke = async (name, options) => {
+        paymentCalls.push([name, options.body]);
+        return { data: paymentCalls.length === 1
+          ? { checkout_url: ${JSON.stringify(checkoutUrl)} }
+          : { status: 'confirmed' }, error: null };
+      };
+      renderQuestionnairePaymentOrders([{ id: ${JSON.stringify(orderId)}, kind: 'hiv', method_label: 'LINE Pay', amount: 200 }]);
+    })()`);
+    const panel = '#questionnaire-payment-orders';
+    assert.equal(await hidden('questionnaire-payment-orders'), false);
+    await click(`${panel} button`);
+    await waitFor(`!document.querySelector('${panel} a').hidden`);
+    assert.equal(await evaluate(`document.querySelector('${panel} a').href`), checkoutUrl);
+    assert.match(await evaluate(`document.querySelector('${panel} [role=status]').textContent`), /尚未確認/);
+    await click(`${panel} button`);
+    await waitFor(`document.querySelector('${panel} button').hidden`);
+    assert.match(await evaluate(`document.querySelector('${panel} [role=status]').textContent`), /已確認付款成功/);
+    assert.deepEqual(await evaluate('paymentCalls'), Array(2).fill(['screening-payments', { order_id: orderId }]));
+  });
+
   await t.test('questionnaire compresses a large noisy image using the actual browser JPEG encoder', async () => {
     await open('/hiva/', 'administrator');
     const result = await evaluate(`(async () => {

@@ -165,6 +165,7 @@ function server({ uploadFailure = false, insertFailure = false, paymentMethod = 
   const uploads = [];
   const removals = [];
   const inserts = [];
+  const orders = [];
   const bucket = {
     async upload(...args) {
       uploads.push(args);
@@ -176,6 +177,13 @@ function server({ uploadFailure = false, insertFailure = false, paymentMethod = 
   const context = vm.createContext({
     Deno: { env: { get: () => undefined }, serve(callback) { handler = callback; } },
     createClient: (_url, _key, options) => ({
+      async rpc(name, args) {
+        assert.equal(name, 'submit_questionnaire_with_payment_orders');
+        orders.push(args);
+        return { data: args.p_orders.map(order => ({
+          id: 'order-id', kind: order.kind, amount: order.amount, method_label: order.method_label
+        })), error: null };
+      },
       storage: { from(name) { assert.equal(name, 'screening-test-photos'); return bucket; } },
       from: table => {
         if (table === 'payment_methods') {
@@ -183,7 +191,7 @@ function server({ uploadFailure = false, insertFailure = false, paymentMethod = 
           const query = {
             select: () => query,
             eq: (key, value) => {
-              if (key === 'id') assert.equal(value, 'bank_transfer');
+              if (key === 'id') assert.equal(value, paymentMethod?.id ?? 'bank_transfer');
               else assert.equal(value, true);
               return query;
             },
@@ -202,7 +210,7 @@ function server({ uploadFailure = false, insertFailure = false, paymentMethod = 
   const code = fs.readFileSync(path.join(root, 'supabase/functions/submit-questionnaire/index.ts'), 'utf8')
     .replace(/^import[^\n]*\n/, '');
   vm.runInContext(stripTypeScriptTypes(code), context);
-  return { handler, uploads, removals, inserts };
+  return { handler, uploads, removals, inserts, orders };
 }
 
 function request(secondPhoto = new File([new Uint8Array([255, 216, 255, 0])], 'second.jpg')) {
@@ -290,4 +298,29 @@ test('upload and database failures clean up previously uploaded objects', async 
     assert.deepEqual(fixture.removals[0], fixture.uploads
       .slice(0, options.uploadFailure ? 1 : 2).map(upload => upload[0]));
   }
+});
+
+test('verified checkout stores a pending order atomically, not a paid donation snapshot', async () => {
+  const fixture = server({ paymentMethod: { id: 'line_pay', label: 'LINE Pay', checkout_provider: 'line_pay' } });
+  const response = await fixture.handler(new Request('https://example.test', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: ['Bearer', 'fixture'].join(' ') },
+    body: JSON.stringify({
+      response_data: {
+        screener: 'TEST', screening_interpretation: ['syphilis_negative'],
+        screening_donations: { syphilis: { amount: 200, method_id: 'line_pay', confirmed_at: 'client-claim' } }
+      },
+      language: 'zh-TW', schema_version: 1
+    })
+  }));
+  assert.equal(response.status, 201);
+  assert.equal(fixture.inserts.length, 0);
+  assert.equal(fixture.orders.length, 1);
+  assert.equal(fixture.orders[0].p_response_data.screening_donations, undefined);
+  assert.deepEqual({ ...fixture.orders[0].p_orders[0] }, {
+    kind: 'syphilis', amount: 200, method_id: 'line_pay', method_label: 'LINE Pay'
+  });
+  assert.deepEqual((await response.json()).payment_orders, [
+    { id: 'order-id', kind: 'syphilis', amount: 200, method_label: 'LINE Pay' }
+  ]);
 });

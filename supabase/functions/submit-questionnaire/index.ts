@@ -21,7 +21,7 @@ const photoRequiredResult: Record<string, string> = {
   syphilis: 'syphilis_positive'
 };
 
-function jsonResponse(body: Record<string, string>, status: number) {
+function jsonResponse(body: Record<string, unknown>, status: number) {
   return new Response(JSON.stringify(body), { status, headers: corsHeaders });
 }
 
@@ -139,6 +139,7 @@ Deno.serve(async request => {
       return jsonResponse({ error: 'Invalid contact methods' }, 400);
     }
 
+    const paymentOrders = [];
     const donations = responseData.screening_donations;
     if (donations !== undefined) {
       const invalidDonation = () => jsonResponse({ error: 'Invalid screening donation' }, 400);
@@ -168,9 +169,14 @@ Deno.serve(async request => {
         // Use the requester's RLS permissions and take display labels from the configured method.
         const { data: method, error } = await staffClient
           .from('payment_methods')
-          .select('id, label, follow_up_label, follow_up_type')
+          .select('id, label, follow_up_label, follow_up_type, checkout_provider')
           .eq('id', entry.method_id).eq('enabled', true).maybeSingle();
         if (error || !method) return jsonResponse({ error: 'Payment method unavailable' }, 403);
+        if (method.checkout_provider === 'line_pay') {
+          paymentOrders.push({ kind, amount: entry.amount, method_id: method.id, method_label: method.label });
+          delete donations[kind];
+          continue;
+        }
         const answer = entry.follow_up_answer?.trim();
         if (answer && (!method.follow_up_type ||
           (method.follow_up_type === 'last_five' && !/^[0-9]{5}$/.test(answer)))) return invalidDonation();
@@ -182,6 +188,7 @@ Deno.serve(async request => {
           ...(answer ? { follow_up_answer: answer } : {})
         };
       }
+      if (!Object.keys(donations).length) delete responseData.screening_donations;
     }
 
     if (photoFiles.size > 0) {
@@ -220,9 +227,12 @@ Deno.serve(async request => {
       responseData.screening_photos = photoPaths;
     }
 
-    const { error } = await supabase
-      .from('questionnaire_responses')
-      .insert({ response_data: responseData, language, schema_version: schemaVersion, status });
+    const { data: savedOrders, error } = paymentOrders.length
+      ? await supabase.rpc('submit_questionnaire_with_payment_orders', {
+        p_response_data: responseData, p_language: language, p_schema_version: schemaVersion, p_orders: paymentOrders
+      })
+      : await supabase.from('questionnaire_responses')
+        .insert({ response_data: responseData, language, schema_version: schemaVersion, status });
 
     if (error) {
       console.error('Database insert failed:', error.message);
@@ -230,7 +240,10 @@ Deno.serve(async request => {
       return jsonResponse({ error: 'Unable to save questionnaire' }, 500);
     }
 
-    return jsonResponse({ message: 'Questionnaire saved' }, 201);
+    return jsonResponse({
+      message: 'Questionnaire saved',
+      ...(paymentOrders.length ? { payment_orders: savedOrders } : {})
+    }, 201);
   } catch (error) {
     console.error('Request handling failed:', error);
     if (uploadedPaths.length) await supabase.storage.from(photoBucket).remove(uploadedPaths);

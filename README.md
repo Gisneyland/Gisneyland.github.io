@@ -95,6 +95,17 @@ values ('YOUR_AUTH_USER_UUID', 'YOUR_ASSIGNED_SCREENER_NUMBER');
 
 既有專案需再套用 [付款連結 migration](supabase/migrations/202611080003_payment_method_links.sql)。管理員可為 LINE Pay、台灣 Pay 等付款方式設定付款服務提供的 HTTPS 收款連結。選取有連結的方式後，前台問卷會顯示「前往付款（另開視窗）」，原問卷會保留；請在付款頁確認金額，付款後返回問卷。網站不會將問卷內容或金額加到連結，也不會自動確認付款結果。
 
+#### LINE Pay 自動驗證入帳
+
+固定收款連結無法自動對帳。若有 LINE Pay Online API 商家資格：
+
+1. 套用 [認證付款 migration](supabase/migrations/202611080004_verified_payments.sql)。
+2. 在 Supabase Edge Function secrets 設定 `LINE_PAY_CHANNEL_ID`、`LINE_PAY_CHANNEL_SECRET` 和 `ALLOWED_ORIGIN`（實際網站來源）。測試專案使用 `LINE_PAY_SANDBOX=true` 與沙盒憑證；正式專案使用 `LINE_PAY_SANDBOX=false` 與正式憑證。不要在測試模式使用正式資料。
+3. 重新部署 `submit-questionnaire`，並以 `supabase functions deploy screening-payments --no-verify-jwt` 部署付款函式。建立付款連結時仍須由函式驗證工作人員身分；LINE Pay 回傳入口無須登入，但須經商家 API 確認。網站的 `SUPABASE_FUNCTION_NAME` 必須設定為 `submit-questionnaire`。
+4. 在「設定 → 付款方式」為指定方式選擇 LINE Pay 驗證模式。問卷送出時會儲存篩檢資料並建立待付款訂單，接著才能前往付款。付款平台只會收到隨機訂單編號、金額及一般捐款資訊，不會收到篩檢或受檢者資料。
+
+後台的付款訂單與手動填報的捐款分開。只有 LINE Pay 確認成功才顯示為已收款；取消、失敗或未能查證時仍未入帳。如果付款結果不明，請先在商家平台查核，不要重新送出問卷或重複付款。有付款訂單的問卷不能用批次刪除移除交易對帳關聯。
+
 ## 活動行事曆與 ICS
 
 後台可訂閱個人工作行事曆。需先套用 [202610220001_staff_calendar_subscriptions.sql](supabase/migrations/202610220001_staff_calendar_subscriptions.sql)，再部署 `staff-calendar-feed`：`supabase functions deploy staff-calendar-feed --no-verify-jwt`。訂閱網址是存取密鑰，請勿分享或提交到 Git；行事曆軟體會依自身排程更新，並非即時推送。

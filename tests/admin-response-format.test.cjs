@@ -26,6 +26,7 @@ test('hasResponseValue and escapeHtml keep their edge cases', () => {
 });
 
 test('formats screening donations for detail and CSV instead of exposing JSON', () => {
+  assert.match(F.RESPONSE_FIELD_LABELS.screening_donations, /未經付款驗證/);
   assert.equal(F.formatResponseValue('screening_donations', {
     hiv: { amount: 200, method_id: 'wire', method_label: '轉帳', follow_up_label: '帳號末五碼', follow_up_answer: '00123' },
     syphilis: { amount: 300, method_id: 'cash', method_label: '現金' }
