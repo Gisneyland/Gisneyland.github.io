@@ -1060,7 +1060,17 @@ function applyPreferredScreeningPlace(staffSessionReady) {
     ]));
     if (matchingPlaces.size !== 1) return;
 
-    input.value = [...matchingPlaces.values()][0].label;
+    const place = [...matchingPlaces.values()][0];
+    input.value = place.label;
+    const coordinatesInput = document.getElementById('screening_place_coordinates');
+    if (coordinatesInput) {
+      const coordinates = place.coordinates;
+      coordinatesInput.value = Array.isArray(coordinates) && coordinates.length === 2
+        && coordinates.every(Number.isFinite)
+        && Math.abs(coordinates[0]) <= 180 && Math.abs(coordinates[1]) <= 90
+        ? coordinates.map(value => value.toFixed(6)).join(',')
+        : '';
+    }
     if (status) {
       status.textContent = '已依目前日期與時段帶入常用地點；你仍可修改。';
       status.hidden = false;
@@ -1071,6 +1081,7 @@ function applyPreferredScreeningPlace(staffSessionReady) {
 function initializeScreeningPlace(inputId = 'screening_place', idPrefix = 'screening-place', locateButtonId = 'screening-locate-button') {
   const input = document.getElementById(inputId);
   const locateButton = document.getElementById(locateButtonId);
+  const coordinatesInput = document.getElementById(`${inputId}_coordinates`);
   const suggestions = document.getElementById(`${idPrefix}-suggestions`);
   const status = document.getElementById(`${idPrefix}-status`);
   const map = document.getElementById(`${idPrefix}-map`);
@@ -1091,6 +1102,7 @@ function initializeScreeningPlace(inputId = 'screening_place', idPrefix = 'scree
   let photonRequest = null;
   let nominatimRequest = null;
   let searchRevision = 0;
+  let locationRevision = 0;
   let lastLocatedLabel = '';
   let leafletMap = null;
   let placeMarker = null;
@@ -1149,6 +1161,31 @@ function initializeScreeningPlace(inputId = 'screening_place', idPrefix = 'scree
     }
   };
 
+  // 儲存選定地點的座標，讓後台熱區不必只靠文字比對。
+  let coordinatesLabel = '';
+  const syncCoordinates = () => {
+    if (!coordinatesInput) return;
+    coordinatesInput.value = currentPosition && input.value.trim()
+      ? currentPosition.map(value => Number(value).toFixed(6)).join(',')
+      : '';
+    coordinatesLabel = input.value;
+  };
+
+  const chooseMapPoint = async coordinates => {
+    const revision = ++locationRevision;
+    currentPosition = coordinates;
+    input.value = `${coordinates[1].toFixed(5)}, ${coordinates[0].toFixed(5)}`;
+    lastLocatedLabel = input.value;
+    syncCoordinates();
+    const label = await reverseGeocode(coordinates);
+    if (revision !== locationRevision) return;
+    if (label) {
+      input.value = label;
+      lastLocatedLabel = label;
+      syncCoordinates();
+    }
+  };
+
   const showMap = coordinates => {
     const [longitude, latitude] = coordinates || [];
     if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return;
@@ -1161,14 +1198,7 @@ function initializeScreeningPlace(inputId = 'screening_place', idPrefix = 'scree
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
       }).addTo(leafletMap);
       placeMarker = window.L.marker([latitude, longitude], { draggable: true }).addTo(leafletMap);
-      const updateFromMap = async position => {
-        currentPosition = [position.lng, position.lat];
-        const label = await reverseGeocode(currentPosition);
-        if (label) {
-          input.value = label;
-          lastLocatedLabel = label;
-        }
-      };
+      const updateFromMap = position => chooseMapPoint([position.lng, position.lat]);
       placeMarker.on('dragend', () => updateFromMap(placeMarker.getLatLng()));
       leafletMap.on('click', event => {
         placeMarker.setLatLng(event.latlng);
@@ -1202,10 +1232,12 @@ function initializeScreeningPlace(inputId = 'screening_place', idPrefix = 'scree
       option.append(label, source);
       option.addEventListener('pointerdown', event => event.preventDefault());
       option.addEventListener('click', () => {
+        locationRevision += 1;
         input.value = place.label;
         lastLocatedLabel = '';
         currentPosition = place.coordinates;
         if (currentPosition) showMap(currentPosition);
+        syncCoordinates();
         clearLocationError();
         closeSuggestions();
       });
@@ -1333,7 +1365,9 @@ function initializeScreeningPlace(inputId = 'screening_place', idPrefix = 'scree
   };
 
   input.addEventListener('input', () => {
+    locationRevision += 1;
     if (input.value !== lastLocatedLabel) lastLocatedLabel = '';
+    if (coordinatesInput && input.value !== coordinatesLabel) coordinatesInput.value = '';
     clearTimeout(nominatimTimer);
     photonRequest?.abort();
     nominatimRequest?.abort();
@@ -1351,23 +1385,22 @@ function initializeScreeningPlace(inputId = 'screening_place', idPrefix = 'scree
   });
 
   locateButton.addEventListener('click', () => {
+    const revision = ++locationRevision;
     if (!navigator.geolocation) {
       showLocationError('此瀏覽器不支援定位，請直接輸入地點。');
       return;
     }
     clearLocationError();
     locateButton.disabled = true;
-    navigator.geolocation.getCurrentPosition(async position => {
-      currentPosition = [position.coords.longitude, position.coords.latitude];
-      showMap(currentPosition);
+    navigator.geolocation.getCurrentPosition(position => {
       locateButton.disabled = false;
-      const label = await reverseGeocode(currentPosition);
-      if (label && (!input.value.trim() || input.value === lastLocatedLabel)) {
-        input.value = label;
-        lastLocatedLabel = label;
-      }
+      if (revision !== locationRevision) return;
+      const coordinates = [position.coords.longitude, position.coords.latitude];
+      showMap(coordinates);
+      chooseMapPoint(coordinates);
     }, error => {
       locateButton.disabled = false;
+      if (revision !== locationRevision) return;
       showLocationError(error.code === 1
         ? '未取得定位權限，仍可直接輸入或搜尋地點。'
         : '目前無法取得位置，請直接輸入或搜尋地點。');
@@ -1410,16 +1443,22 @@ function initializeScreeningPlace(inputId = 'screening_place', idPrefix = 'scree
     photonRequest?.abort();
     nominatimRequest?.abort();
     searchRevision += 1;
+    locationRevision += 1;
+    locateButton.disabled = false;
     currentPosition = null;
     lastLocatedLabel = '';
+    if (coordinatesInput) coordinatesInput.value = '';
     closeSuggestions();
     clearLocationError();
     map.hidden = true;
     setInfoOpen(false);
   };
+  const form = input.form;
+  form?.addEventListener('reset', reset);
   // 動態新增／移除的欄位需要解除全域監聽並釋放地圖。
   reset.destroy = () => {
     reset();
+    form?.removeEventListener('reset', reset);
     document.removeEventListener('keydown', onDocumentKeydown);
     document.removeEventListener('pointerdown', onDocumentPointerdown);
     leafletMap?.remove();
@@ -2401,7 +2440,7 @@ function applyGoogleTranslation(language, attempts = 20, menuOpened = false) {
 
 /* 受檢者先送出為草稿，篩檢員之後在後台補完篩檢結果。 */
 const draftScreenerFields = [
-  'screener', 'screening_at', 'screening_place', 'screening_interpretation', 'hiv_window_period',
+  'screener', 'screening_at', 'screening_place', 'screening_place_coordinates', 'screening_interpretation', 'hiv_window_period',
   'hiv_positive_appointment', 'hiv_positive_address', 'hiv_positive_notes', 'hiv_positive_contact_phone'
 ];
 

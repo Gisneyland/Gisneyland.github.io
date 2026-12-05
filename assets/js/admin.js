@@ -2482,7 +2482,7 @@ document.addEventListener('DOMContentLoaded', () => {
           && uploadState.pending.some(entry => entry.unit === uploadFilter.value.slice('needs-upload-'.length)));
       const submittedAt = new Date(response.created_at).getTime();
       const matchesRange = !rangeValid || (Number.isFinite(submittedAt) && submittedAt >= rangeStart && submittedAt <= rangeEnd);
-      const matchesPlace = ignorePlace || !selectedMapPlace || findScreeningPlace(response)?.name === selectedMapPlace;
+      const matchesPlace = ignorePlace || !selectedMapPlace || placeKey(findScreeningPlace(response)) === selectedMapPlace;
       const matchesTask = matchesTaskFilter(response);
       const matchesMode = matchesScreeningMode(response, mapMode);
       const matchesStatus = !statusFilter || statusFilter.value === 'all'
@@ -2627,8 +2627,9 @@ document.addEventListener('DOMContentLoaded', () => {
       const matchedPlace = findScreeningPlace(response);
       if (!matchedPlace) return;
       const positiveCount = getPositiveResultCountForMap(response, mapMode);
-      const previousLocation = locationCounts.get(matchedPlace.name);
-      locationCounts.set(matchedPlace.name, {
+      const key = placeKey(matchedPlace);
+      const previousLocation = locationCounts.get(key);
+      locationCounts.set(key, {
         place: matchedPlace,
         count: (previousLocation?.count || 0) + 1,
         positiveCount: (previousLocation?.positiveCount || 0) + positiveCount
@@ -2637,7 +2638,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const mappedCount = [...locationCounts.values()].reduce((total, location) => total + location.count, 0);
     const modeLabels = { all: '總篩檢', hiv: 'HIV', syphilis: '梅毒' };
-    screeningMapSummary.textContent = `${modeLabels[mapMode]}：${mapResponses.length} 筆紀錄，陽性 ${totalPositiveCount} 件，${mappedCount} 筆可定位`;
+    screeningMapSummary.textContent = `${modeLabels[mapMode]}：${mapResponses.length} 筆紀錄，陽性 ${totalPositiveCount} 件，${mappedCount} 筆可定位${mappedCount < mapResponses.length ? `，${mapResponses.length - mappedCount} 筆找不到地點（可在紀錄的「修正填答」中重新選擇地點）` : ''}`;
     renderScreeningMap([...locationCounts.values()], totalPositiveCount, mapResponses.length);
   }
 
@@ -2662,13 +2663,41 @@ document.addEventListener('DOMContentLoaded', () => {
     return values.some(value => typeof value === 'string' && value.startsWith(`${mode}_`));
   }
 
+  function parseCoordinates(value) {
+    const parts = Array.isArray(value) ? value : String(value ?? '').split(',');
+    const coordinates = parts.length === 2 && parts.every(part => String(part).trim() !== '') ? parts.map(Number) : null;
+    return coordinates && window.AdminPlacePicker.validCoordinates(coordinates) ? coordinates : null;
+  }
+
+  // 前台選點／後台修改時存下的座標最準確：優先對應到最近的常用地點，否則以座標自成一個熱區。
+  function placeKey(place) {
+    return place ? (place.key || `place:${place.name}`) : null;
+  }
+
+  function findPlaceByCoordinates(response) {
+    const coordinates = parseCoordinates(response.response_data?.screening_place_coordinates);
+    if (!coordinates) return null;
+    const nearest = screeningPlaces
+      .map(place => ({ place, km: distanceBetweenKm(coordinates[1], coordinates[0], Number(place.coordinates?.[1]), Number(place.coordinates?.[0])) }))
+      .filter(item => Number.isFinite(item.km) && item.km <= 0.15)
+      .sort((left, right) => left.km - right.km)[0];
+    if (nearest) return nearest.place;
+    const coordinateKey = coordinates.map(item => item.toFixed(3)).join(',');
+    const label = String(response.response_data?.screening_place || '').trim() || coordinateKey;
+    return { key: `coordinates:${coordinateKey}`, name: `座標：${label}`, label, coordinates };
+  }
+
   function findScreeningPlace(response) {
+    const byCoordinates = findPlaceByCoordinates(response);
+    if (byCoordinates) return byCoordinates;
     const normalizedLocation = normalizePlace(String(response.response_data?.screening_place || '').trim());
     if (!normalizedLocation) return null;
-    return screeningPlaces.find(place => [place.name, place.label, ...(place.aliases || [])]
-      .map(normalizePlace)
-      .filter(Boolean)
-      .some(alias => normalizedLocation.includes(alias))) || null;
+    const aliasesOf = place => [place.name, place.label, String(place.label || '').split('、')[0], ...(place.aliases || [])]
+      .map(normalizePlace).filter(Boolean);
+    return screeningPlaces.find(place => aliasesOf(place).some(alias => normalizedLocation.includes(alias)))
+      // 填寫內容比別名短或只是片段（如「風城」）時，反向比對。
+      || screeningPlaces.find(place => normalizedLocation.length >= 3 && aliasesOf(place).some(alias => alias.includes(normalizedLocation)))
+      || null;
   }
 
   function initializeMapToggle() {
@@ -2699,7 +2728,7 @@ document.addEventListener('DOMContentLoaded', () => {
       filters.push({ label: `篩檢類型：${mode === 'hiv' ? 'HIV' : '梅毒'}`, clear: () => { mapModeControls.find(control => control.value === 'all').checked = true; } });
     }
     if (selectedMapPlace) {
-      filters.push({ label: `地點：${screeningPlaces.find(place => place.name === selectedMapPlace)?.label || selectedMapPlace}`, clear: () => { selectedMapPlace = null; } });
+      filters.push({ label: `地點：${selectedMapPlaceLabel()}`, clear: () => { selectedMapPlace = null; } });
     }
     selectedNationalities.forEach(country => {
       filters.push({
@@ -2764,16 +2793,21 @@ document.addEventListener('DOMContentLoaded', () => {
     renderActiveFilters();
   }
 
-  function selectMapPlace(name) {
-    selectedMapPlace = name && name !== selectedMapPlace ? name : null;
+  function selectMapPlace(key) {
+    selectedMapPlace = key && key !== selectedMapPlace ? key : null;
     currentPage = 1;
     renderResponses();
     if (selectedMapPlace) document.querySelector('.questionnaire-workspace')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
+  function selectedMapPlaceLabel() {
+    const place = responses.map(findScreeningPlace).find(item => placeKey(item) === selectedMapPlace);
+    return place?.label || place?.name || selectedMapPlace || '';
+  }
+
   function renderPlaceFilterChip() {
     placeFilterChip.hidden = !selectedMapPlace;
-    document.getElementById('place-filter-name').textContent = screeningPlaces.find(place => place.name === selectedMapPlace)?.label || selectedMapPlace || '';
+    document.getElementById('place-filter-name').textContent = selectedMapPlaceLabel();
   }
 
   function filterResponsesForMap(filteredResponses, mapMode) {
@@ -2868,13 +2902,13 @@ document.addEventListener('DOMContentLoaded', () => {
       placeName.textContent = place.label || place.name;
       placeCount.textContent = `${positiveCount} 件陽性 / ${count} 筆篩檢；篩檢量占比 ${Math.round(screeningShare * 100)}%，陽性占比 ${Math.round(positiveShare * 100)}%`;
       popup.append(placeName, placeCount);
-      const isSelected = selectedMapPlace === place.name;
+      const isSelected = selectedMapPlace === placeKey(place);
       if (isSelected) marker.setStyle({ color: '#1b3a57', weight: 4 });
       const hint = document.createElement('p');
       hint.textContent = isSelected ? '已篩選此地點，再點一次取消。' : '點選可只看此地點的紀錄。';
       popup.append(hint);
       marker.bindPopup(popup).addTo(screeningHotspotLayer);
-      marker.on('click', () => selectMapPlace(place.name));
+      marker.on('click', () => selectMapPlace(placeKey(place)));
     });
 
     if (locations.length === 1) {
@@ -3326,7 +3360,7 @@ document.addEventListener('DOMContentLoaded', () => {
     return fields;
   }
 
-  function createResponseFieldControl(key, value) {
+  function createResponseFieldControl(key, value, coordinatesValue) {
     const id = `response-edit-${key}`;
     const optionLabels = { ...(RESPONSE_VALUE_LABELS[key] || {}), ...(RESPONSE_EXTRA_OPTIONS[key] || {}) };
     if (key === 'screening_interpretation') {
@@ -3354,6 +3388,15 @@ document.addEventListener('DOMContentLoaded', () => {
       wrapper.dataset.editKind = 'checks';
       wrapper.dataset.editKey = key;
       return wrapper;
+    }
+    if (key === 'screening_place') {
+      const picker = window.AdminPlacePicker.create({
+        value: value === undefined || value === null ? '' : String(value),
+        coordinates: parseCoordinates(coordinatesValue),
+        localPlaces: screeningPlaces
+      });
+      picker.dataset.editKey = key;
+      return picker;
     }
     const isBoolean = typeof value === 'boolean'
       || (value === undefined && RESPONSE_BOOLEAN_FIELD_PATTERN.test(key));
@@ -3388,6 +3431,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function readResponseFieldControl(control) {
     const kind = control.dataset.editKind;
+    if (kind === 'place') return control.getValue() || undefined;
     if (kind === 'checks') {
       return [...control.querySelectorAll('input:checked')].map(input => input.value);
     }
@@ -3438,7 +3482,7 @@ document.addEventListener('DOMContentLoaded', () => {
       keys.forEach(key => {
         const field = document.createElement('div');
         field.className = 'response-edit-field';
-        const control = createResponseFieldControl(key, data[key]);
+        const control = createResponseFieldControl(key, data[key], data.screening_place_coordinates);
         const label = document.createElement('label');
         label.textContent = RESPONSE_FIELD_LABELS[key] || humanizeFieldName(key);
         if (control.id) label.htmlFor = control.id;
@@ -3486,6 +3530,11 @@ document.addEventListener('DOMContentLoaded', () => {
         const value = readResponseFieldControl(control);
         if (value === undefined || (Array.isArray(value) && !value.length)) delete nextData[key];
         else nextData[key] = value;
+        if (control.dataset.editKind === 'place') {
+          const coordinates = value === undefined ? null : control.getCoordinates();
+          if (coordinates) nextData.screening_place_coordinates = coordinates.map(item => Number(item.toFixed(6))).join(',');
+          else delete nextData.screening_place_coordinates;
+        }
       });
       const markComplete = draft && complete.checked;
       if (markComplete && !hasResponseValue(nextData.screener)) {

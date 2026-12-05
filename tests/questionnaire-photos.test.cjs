@@ -224,6 +224,22 @@ test('successful uploads remain private, non-overwriting, uncached and reference
   assert.equal(fixture.inserts[0].response_data.screening_photos.hiv, fixture.uploads[0][0]);
 });
 
+test('draft submissions cannot supply screening place coordinates', async () => {
+  const fixture = server();
+  const response = await fixture.handler(new Request('https://example.test', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      response_data: { screening_place: '地點', screening_place_coordinates: '120.97,24.8', other: 'kept' },
+      language: 'zh-TW', schema_version: 1, status: 'draft'
+    })
+  }));
+  assert.equal(response.status, 201);
+  assert.equal(fixture.inserts[0].response_data.screening_place, undefined);
+  assert.equal(fixture.inserts[0].response_data.screening_place_coordinates, undefined);
+  assert.equal(fixture.inserts[0].response_data.other, 'kept');
+});
+
 test('upload and database failures clean up previously uploaded objects', async () => {
   for (const options of [{ uploadFailure: true }, { insertFailure: true }]) {
     const fixture = server(options);
