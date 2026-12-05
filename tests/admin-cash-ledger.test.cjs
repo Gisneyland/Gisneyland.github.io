@@ -16,7 +16,7 @@ function setup(role) {
     };
   }
   const ids = ['cash-ledger', 'cash-ledger-entry', 'cash-ledger-entry-status', 'cash-ledger-review',
-    'cash-ledger-lookup', 'cash-ledger-lookup-status', 'cash-ledger-adjustment',
+    'cash-ledger-admin-adjustments', 'cash-ledger-lookup', 'cash-ledger-lookup-status', 'cash-ledger-adjustment',
     'cash-ledger-adjustment-status', 'cash-ledger-review-form', 'cash-ledger-review-status', 'cash-ledger-events',
     'cash-register-change', 'cash-ledger-count', 'cash-ledger-opening', 'cash-ledger-counted', 'cash-ledger-difference'];
   const nodes = Object.fromEntries(ids.map(id => [id, element()]));
@@ -78,12 +78,46 @@ function setup(role) {
     crypto: { randomUUID: () => `id-${++serial}` }
   });
   document.events.DOMContentLoaded();
-  const setRole = role => document.events['staff-profile-ready']({
-    detail: { user_id: 'someone', account_role: role, approval_status: 'approved', privacy_consent_at: 'now' }
+  const setRole = (role, permissions) => document.events['staff-profile-ready']({
+    detail: { user_id: 'someone', account_role: role, approval_status: 'approved', privacy_consent_at: 'now', permissions }
   });
   setRole(role);
   return { nodes, entry, lookup, adjustment, review, client, calls, ranges, lookups, signOut, setRole };
 }
+
+test('delegated accounting reads cash pages without actor IDs and cannot adjust receipts', async () => {
+  const { nodes, entry, lookup, adjustment, review, client, calls, setRole } = setup('screener');
+  setRole('screener', ['accounting.read']);
+  assert.equal(nodes['cash-ledger'].hidden, true);
+  assert.equal(nodes['cash-ledger-review'].hidden, false);
+  assert.equal(nodes['cash-ledger-admin-adjustments'].hidden, true);
+  lookup.elements.receipt.value = 'R-123';
+  await lookup.events.submit(event);
+  await adjustment.events.submit(event);
+  await entry.events.submit(event);
+  assert.deepEqual(calls, []);
+
+  review.elements.date.value = '2026-12-05';
+  const row = { receipt: 'R-123', action: 'receive', amount: 200, delta: 200,
+    recorded_at: '2026-12-04T16:00:00Z', donor_receipt_reference: 'DON-42', actor_id: 'private-actor' };
+  const cursor = '9007199254741999';
+  client.rpc = (name, args) => {
+    calls.push([name, { ...args }]);
+    return { data: args.p_after_id === '0' ? Array(250).fill({ ...row, id: cursor }) : [] };
+  };
+  await review.events.submit(event);
+  assert.deepEqual(calls, ['0', cursor].map(p_after_id => [
+    'list_accounting_cash_events', { p_day: '2026-12-05', p_after_id }
+  ]));
+  const list = nodes['cash-ledger-events'];
+  assert.match(list.children[0].textContent, /DON-42/);
+  assert.doesNotMatch(list.children[0].textContent, /private-actor/);
+  setRole('screener', ['accounting.read', 'questionnaire.read']);
+  assert.equal(nodes['cash-ledger'].hidden, false);
+  setRole('screener');
+  assert.equal(nodes['cash-ledger-review'].hidden, true);
+  assert.deepEqual(list.children, []);
+});
 
 test('screeners confirm actual cash with no default and reuse the same request after an ambiguous result', async () => {
   const { nodes, entry, lookup, adjustment, client, calls, lookups } = setup('screener');

@@ -8,6 +8,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const save = entry.querySelector('button[type="submit"]');
   const entryStatus = document.getElementById('cash-ledger-entry-status');
   const review = document.getElementById('cash-ledger-review');
+  const adjustments = document.getElementById('cash-ledger-admin-adjustments');
   const lookup = document.getElementById('cash-ledger-lookup');
   const lookupReceipt = lookup.elements.receipt;
   const find = lookup.querySelector('button[type="submit"]');
@@ -38,6 +39,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let saving = false;
   let pending = null;
   let dayTotal = null;
+  let canAdjust = false;
 
   const nt = value => `NT$${value.toLocaleString('zh-TW')}`;
   const validCash = (value, min = 1) => Number.isSafeInteger(value) && value >= min && value <= 9_999_999;
@@ -86,8 +88,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const retryAdjustment = pending && pending.operation !== 'receive';
     const canReceive = syncChange();
     save.disabled = saving || Boolean(retryAdjustment) || !canReceive;
-    lookupReceipt.readOnly = find.disabled = saving || Boolean(retryAdjustment);
-    adjustment.hidden = !balance || review.hidden;
+    lookupReceipt.readOnly = find.disabled = !canAdjust || saving || Boolean(retryAdjustment);
+    adjustment.hidden = !balance || !canAdjust;
     action.disabled = amount.disabled = adjustment.hidden || saving;
     adjust.disabled = adjustment.hidden || saving || pending?.operation === 'receive';
   }
@@ -106,7 +108,11 @@ document.addEventListener('DOMContentLoaded', () => {
   function setAccess(profile) {
     const role = profile?.approval_status === 'approved' && profile.privacy_consent_at
       && ['administrator', 'screener'].includes(profile.account_role) ? profile.account_role : null;
-    const next = role ? `${profile.user_id}:${role}` : null;
+    const accounting = role === 'administrator' || (role === 'screener'
+      && Array.isArray(profile.permissions) && profile.permissions.includes('accounting.read'));
+    canAdjust = role === 'administrator';
+    const accountingOnly = accounting && !canAdjust && !profile.permissions.includes('questionnaire.read');
+    const next = role ? `${profile.user_id}:${role}:${accounting}:${accountingOnly}` : null;
     if (access !== next || !next) {
       generation++;
       pending = null;
@@ -124,8 +130,9 @@ document.addEventListener('DOMContentLoaded', () => {
       date.value = dateFormat.format(new Date());
     }
     access = next;
-    panel.hidden = !role;
-    review.hidden = role !== 'administrator';
+    panel.hidden = !role || accountingOnly;
+    review.hidden = !accounting;
+    adjustments.hidden = !canAdjust;
     syncControls();
   }
 
@@ -142,7 +149,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   adjustment.addEventListener('submit', event => {
     event.preventDefault();
-    if (panel.hidden || review.hidden || adjust.disabled || !balance || balance.reference !== normalize(lookupReceipt)) return;
+    if (!canAdjust || adjust.disabled || !balance || balance.reference !== normalize(lookupReceipt)) return;
     if (!['correct', 'refund'].includes(action.value)) return;
     return record(balance.reference, action.value, amount.valueAsNumber, adjustmentStatus);
   });
@@ -269,7 +276,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   lookup.addEventListener('submit', event => {
     event.preventDefault();
-    if (panel.hidden || review.hidden || find.disabled) return;
+    if (!canAdjust || find.disabled) return;
     show(adjustmentStatus, '');
     return loadReceipt(normalize(lookupReceipt));
   });
@@ -288,23 +295,31 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
     const rows = [];
+    let after = '0';
     show(reviewStatus, '正在讀取現金紀錄…');
     try {
       for (let offset = 0; ; offset += pageSize) {
-        const { data, error } = await client.from('cash_ledger_events')
+        const { data, error } = await (canAdjust ? client.from('cash_ledger_events')
           .select('receipt,action,amount,delta,recorded_at,actor_id')
           .gte('recorded_at', new Date(start).toISOString())
           .lt('recorded_at', new Date(start + 86_400_000).toISOString())
-          .order('id').range(offset, offset + pageSize - 1);
+          .order('id').range(offset, offset + pageSize - 1)
+          : client.rpc('list_accounting_cash_events', { p_day: day, p_after_id: after }));
         if (!isCurrent()) return;
         if (error || !Array.isArray(data)) throw new Error('Cash ledger unavailable');
         rows.push(...data);
         if (data.length < pageSize) break;
+        if (!canAdjust) {
+          const next = String(data.at(-1).id);
+          if (!/^\d+$/.test(next) || BigInt(next) <= BigInt(after)) throw new Error('Invalid ledger cursor');
+          after = next;
+        }
       }
       const total = rows.reduce((sum, row) => sum + row.delta, 0);
       for (const row of rows) {
         const item = document.createElement('li');
-        item.textContent = `${timeFormat.format(new Date(row.recorded_at))}｜${row.receipt}｜${labels[row.action]} NT$${row.amount}｜淨額變動 ${row.delta > 0 ? '+' : ''}${row.delta}｜經手帳號 ${row.actor_id ?? '已解除關聯'}`;
+        item.textContent = `${timeFormat.format(new Date(row.recorded_at))}｜${row.receipt}｜${labels[row.action]} NT$${row.amount}｜淨額變動 ${row.delta > 0 ? '+' : ''}${row.delta}`
+          + (canAdjust ? `｜經手帳號 ${row.actor_id ?? '已解除關聯'}` : `｜捐款收據 ${row.donor_receipt_reference ?? '—'}`);
         list.append(item);
       }
       show(reviewStatus, `${day}：${rows.length} 筆，本日現金淨額 NT$${total.toLocaleString('zh-TW')}。`);

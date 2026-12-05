@@ -631,8 +631,9 @@ permalink: /admin/
           <p id="cash-ledger-entry-status" class="admin-status" role="status" hidden></p>
       </section>
       <details id="cash-ledger-review" class="admin-panel admin-disclosure" hidden>
-        <summary class="admin-disclosure-summary"><div><h3>現金會計</h3><p class="admin-muted">日結、點交差額、更正與退款</p></div><span class="material-icons notranslate disclosure-chevron" translate="no" aria-hidden="true">expand_more</span></summary>
+        <summary class="admin-disclosure-summary"><div><h3>現金會計</h3><p class="admin-muted">日結與點交差額</p></div><span class="material-icons notranslate disclosure-chevron" translate="no" aria-hidden="true">expand_more</span></summary>
         <div class="admin-disclosure-body">
+          <div id="cash-ledger-admin-adjustments" hidden>
             <h3>現金更正與退款</h3>
             <p class="admin-muted">先查詢原收款編號。更正請填更正後的收款總額；退款請在實際退還現金後，填本次退還的金額。</p>
             <form id="cash-ledger-lookup" class="screening-institution-form">
@@ -655,6 +656,7 @@ permalink: /admin/
               <button class="admin-button" type="submit" disabled>登記更正</button>
             </form>
             <p id="cash-ledger-adjustment-status" class="admin-status" role="status" hidden></p>
+          </div>
             <h3>現金日結（台灣時間）</h3>
             <p class="admin-muted">本日淨額為本日登記的收款加上更正、扣除退款。不含期初零用金，也不含 LINE Pay 或問卷填報金額。</p>
             <form id="cash-ledger-review-form" class="screening-institution-form">

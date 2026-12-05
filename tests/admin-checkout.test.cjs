@@ -96,6 +96,10 @@ function paymentHarness() {
   let selected = response;
   const pendingRead = () => new Promise(resolve => responses.push(resolve));
   const client = {
+    rpc(name, args) {
+      calls.push(['rpc', name, args.p_order_id]);
+      return pendingRead();
+    },
     functions: {
       invoke(name, options) {
         calls.push(['invoke', name, JSON.parse(JSON.stringify(options))]);
@@ -134,7 +138,10 @@ function paymentHarness() {
     isCurrentDialog: record => dialog.open && record.id === selected.id,
     showStatus(status, message, error = false) { Object.assign(status, { textContent: message, hidden: false, error }); },
     formatDate: value => `formatted ${value}`,
-    window: { questionnaireSupabase: client }
+    window: { questionnaireSupabase: client, StaffAccess: {
+      canAccess: (profile, permission) => profile?.approval_status === 'approved' && profile.privacy_consent_at
+        && (profile.account_role === 'administrator' || profile.permissions?.includes(permission))
+    } }
   });
   vm.runInContext(source.slice(source.indexOf('  function canReconcilePayments('),
     source.indexOf('  function requestCloseDialog(')), context);
@@ -290,12 +297,14 @@ test('reconciliation errors preserve payment state and late results do not updat
   assert.equal(lastSummary.children[0].textContent, '待確認（不視為已付款）');
 });
 
-test('settings lookup validates one UUID, finds detached orders and reuses reconciliation', async () => {
+test('delegated accounting lookup uses only the financial projection and reuses reconciliation', async () => {
   const { context, lookupNodes, calls, responses, orders, invokes } = paymentHarness();
   const [panel, form, input, status, result] = Object.values(lookupNodes);
   const setAccess = context.initializePaymentOrderLookup();
   const submit = () => form.events.submit({ preventDefault() {} });
   const id = 'a1234567-89ab-4cde-8fab-123456789abc';
+  context.activeStaffProfile = { ...context.activeStaffProfile, account_role: 'screener', permissions: ['accounting.read'] };
+  assert.equal(context.buildPaymentReconciliation(), null);
 
   input.value = id;
   await submit();
@@ -309,14 +318,15 @@ test('settings lookup validates one UUID, finds detached orders and reuses recon
 
   input.value = ` ${id.toUpperCase()} `;
   const lookup = submit();
-  assert.deepEqual(calls.slice(-2), [['eq', 'id', id], ['maybeSingle']]);
-  assert.equal(calls.some(([op, column]) => op === 'eq' && column === 'response_id'), false);
-  const detached = { ...orders[0], id, response_id: null, kind: null };
+  assert.deepEqual(calls, [['rpc', 'get_accounting_payment_order', id]]);
+  const detached = { ...orders[0], id, donor_receipt_reference: 'DON-42', method_label: 'Sensitive label' };
   responses[0]({ data: detached });
   await lookup;
   const [label, row] = result.children;
   const [summary, button] = row.children;
-  assert.equal(label.textContent, '已解除問卷關聯');
+  assert.equal(label.textContent, 'LINE Pay');
+  assert.match(summary.children[1], /收據編號：DON-42/);
+  assert.doesNotMatch(summary.children[1], /Sensitive label/);
   assert.match(summary.children[1], new RegExp(`訂單 UUID：${id}`));
   const recheck = button.events.click();
   assert.deepEqual(calls.at(-1), ['invoke', 'screening-payments', {
@@ -324,7 +334,7 @@ test('settings lookup validates one UUID, finds detached orders and reuses recon
   }]);
   invokes[0]({ data: { status: 'partially_refunded' } });
   await nextTurn();
-  assert.deepEqual(calls.slice(-2), [['eq', 'id', id], ['maybeSingle']]);
+  assert.deepEqual(calls.at(-1), ['rpc', 'get_accounting_payment_order', id]);
   responses[1]({ data: { ...detached, refunded_amount: 20, last_checked_at: 'checked-now' } });
   await recheck;
   assert.match(summary.children[1], /退款金額：TWD 20.*formatted checked-now/);

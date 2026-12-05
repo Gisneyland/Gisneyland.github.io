@@ -161,11 +161,13 @@ async function authenticateStaff(client: Client, request: Request) {
   const { data: auth, error: authError } = await client.auth.getUser(token);
   if (authError || !auth?.user) return failure(401);
   const { data: profile, error: profileError } = await client.from('admin_profiles')
-    .select('account_role,approval_status,privacy_consent_at').eq('user_id', auth.user.id).maybeSingle();
+    .select('account_role,approval_status,privacy_consent_at,permissions').eq('user_id', auth.user.id).maybeSingle();
   if (profileError) return failure(503);
   if (!profile || !['administrator', 'screener'].includes(profile.account_role)
     || profile.approval_status !== 'approved' || !profile.privacy_consent_at) return failure(403);
-  return { id: auth.user.id, admin: profile.account_role === 'administrator' };
+  const admin = profile.account_role === 'administrator';
+  return { id: auth.user.id, admin, canReconcile: admin
+    || (Array.isArray(profile.permissions) && profile.permissions.includes('accounting.read')) };
 }
 
 function browserStatus(order: Order) {
@@ -363,7 +365,7 @@ async function post(client: Client, request: Request) {
   const staff = await authenticateStaff(client, request);
   if (staff instanceof Response) return staff;
   if (action !== 'start' && action !== 'status' && action !== 'reconcile' && action !== 'retry') return failure(400);
-  if ((action === 'reconcile' || action === 'retry') && !staff.admin) return failure(403);
+  if ((action === 'reconcile' && !staff.canReconcile) || (action === 'retry' && !staff.admin)) return failure(403);
   const id = input?.order_id;
   if (typeof id !== 'string' || !uuidPattern.test(id)) return failure(400);
   if ((action === 'start' || action === 'reconcile') && !configuredLinePay()) return failure(503);

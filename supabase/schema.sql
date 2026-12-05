@@ -496,6 +496,17 @@ $$;
 revoke all on function public.has_admin_permission(text) from public, anon;
 grant execute on function public.has_admin_permission(text) to authenticated;
 
+-- Match the staff-management migration before exposing delegated accounting access.
+alter policy "Admins can view questionnaire responses" on public.questionnaire_responses
+using (public.has_admin_permission('questionnaire.read'));
+
+alter policy "Admins can update questionnaire consultation codes" on public.questionnaire_responses
+using (public.has_admin_permission('questionnaire.read') and public.has_admin_permission('questionnaire.consultation'))
+with check (public.has_admin_permission('questionnaire.read') and public.has_admin_permission('questionnaire.consultation'));
+
+alter policy "Admins can view screening test photos" on storage.objects
+using (bucket_id = 'screening-test-photos' and public.has_admin_permission('questionnaire.read'));
+
 alter table public.payment_methods
   add column if not exists checkout_provider text,
   drop constraint if exists payment_methods_valid_checkout_provider;
@@ -837,6 +848,12 @@ begin
     and staff.privacy_consent_at is not null;
   if staff_role is null or staff_role not in ('screener', 'administrator') then
     raise exception 'Approved staff with privacy consent required' using errcode = '42501';
+  end if;
+  -- Preserve screening cash intake, but never treat a delegated accounting-only
+  -- assignment as a cash write role.
+  if staff_role = 'screener' and public.has_admin_permission('accounting.read')
+      and not public.has_admin_permission('questionnaire.read') then
+    raise exception 'Accounting access is read-only' using errcode = '42501';
   end if;
   if p_action in ('correct', 'refund') and staff_role <> 'administrator' then
     raise exception 'Administrator required' using errcode = '42501';
@@ -1214,6 +1231,11 @@ grant execute on function public.receive_screening_stock(text, text, integer, te
   public.get_screening_stock_usage(bigint), public.list_screening_stock_lots()
   to authenticated;
 
+alter table public.admin_profiles
+  add column if not exists reviewed_at timestamptz,
+  add column if not exists reviewed_by uuid references auth.users(id) on delete set null,
+  add column if not exists updated_at timestamptz not null default now();
+
 create or replace function public.admin_update_staff_profile(
   target_user_id uuid,
   target_status text,
@@ -1247,6 +1269,7 @@ begin
       'questionnaire.consultation',
       'inventory.manage',
       'site_content.manage',
+      'accounting.read',
       'staff.manage'
     )
   ) then
@@ -1490,6 +1513,73 @@ revoke all on function public.require_screening_document_admin(), public.get_scr
 grant execute on function public.get_screening_document_links(bigint),
   public.set_screening_cash_document_link(bigint, text, text),
   public.set_screening_donor_receipt_reference(bigint, text, uuid, text)
+  to authenticated;
+
+create or replace function public.get_accounting_payment_order(p_order_id uuid)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = pg_catalog
+as $$
+begin
+  if not public.has_admin_permission('accounting.read') then
+    raise exception 'Accounting read permission required' using errcode = '42501';
+  end if;
+
+  return (
+    select jsonb_build_object(
+      'id', payment.id, 'amount', payment.amount, 'currency', payment.currency,
+      'transaction_id', payment.transaction_id, 'confirmed_at', payment.confirmed_at,
+      'refunded_amount', payment.refunded_amount, 'last_checked_at', payment.last_checked_at,
+      'created_at', payment.created_at, 'donor_receipt_reference', link.donor_receipt_reference
+    )
+    from public.screening_payment_orders as payment
+    left join public.screening_line_pay_donor_receipt_links as link
+      on link.order_id = payment.id and link.response_id = payment.response_id
+    where payment.id = p_order_id
+  );
+end;
+$$;
+
+create or replace function public.list_accounting_cash_events(p_day date, p_after_id bigint default 0)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = pg_catalog
+as $$
+begin
+  if not public.has_admin_permission('accounting.read') then
+    raise exception 'Accounting read permission required' using errcode = '42501';
+  end if;
+  if p_day is null or not isfinite(p_day) or p_after_id is null or p_after_id < 0 then
+    raise exception 'A finite accounting day and nonnegative cursor are required' using errcode = '22023';
+  end if;
+
+  return (
+    select coalesce(jsonb_agg(jsonb_build_object(
+      'id', event.id::text, 'receipt', event.receipt, 'action', event.action,
+      'amount', event.amount, 'delta', event.delta, 'recorded_at', event.recorded_at,
+      'donor_receipt_reference', link.donor_receipt_reference
+    ) order by event.id), '[]'::jsonb)
+    from (
+      select id, receipt, action, amount, delta, recorded_at
+      from public.cash_ledger_events
+      where id > p_after_id
+        and recorded_at >= (p_day::timestamp at time zone 'Asia/Taipei')
+        and recorded_at < ((p_day::timestamp + interval '1 day') at time zone 'Asia/Taipei')
+      order by id
+      limit 250
+    ) as event
+    left join public.screening_cash_document_links as link on link.cash_receipt = event.receipt
+  );
+end;
+$$;
+
+revoke all on function public.get_accounting_payment_order(uuid), public.list_accounting_cash_events(date, bigint)
+  from public, anon, authenticated, service_role;
+grant execute on function public.get_accounting_payment_order(uuid), public.list_accounting_cash_events(date, bigint)
   to authenticated;
 
 commit;

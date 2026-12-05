@@ -1045,7 +1045,8 @@ document.addEventListener('DOMContentLoaded', () => {
       || !window.StaffAccess.canAccess(profile, 'questionnaire.consultation')) {
       responseDetails.querySelector(':scope > .response-stock-link')?.remove();
     }
-    setPaymentOrderLookupAccess(canReconcile, accountChanged);
+    const canReadAccounting = window.StaffAccess.canAccess(profile, 'accounting.read');
+    setPaymentOrderLookupAccess(canReadAccounting, accountChanged);
     activeStaffProfile = profile;
     loginPanel.hidden = true;
     dashboard.hidden = false;
@@ -1075,7 +1076,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const access = new Map([
       ['admin-tab-questionnaire', canRead],
       ['admin-tab-content', canManageContent],
-      ['admin-tab-payments', canReceiveCash],
+      ['admin-tab-payments', canReceiveCash || canReadAccounting],
       ['admin-tab-inventory', window.StaffAccess.canAccess(profile, 'inventory.manage')],
       ['admin-tab-settings', isApproved && hasConsent]
     ]);
@@ -1110,6 +1111,7 @@ document.addEventListener('DOMContentLoaded', () => {
       || adminTabs.find(tab => !tab.hidden);
     if (selected) selectAdminTab(selected);
     if (!canRead) showStatus(dashboardStatus, canManageStaff ? '你可以從「設定」管理工作人員帳號與權限。'
+      : canReadAccounting ? '你可以從「收款與對帳」查看現金日結及查證 LINE Pay 訂單。'
       : canReceiveCash ? '你可以從「收款與對帳」登記現金。' : '帳號已核准，請聯絡管理員設定後台權限。');
   }
 
@@ -3426,17 +3428,17 @@ document.addEventListener('DOMContentLoaded', () => {
     form.addEventListener('submit', async event => {
       event.preventDefault();
       const userId = activeUser?.id;
-      if (panel.hidden || !userId || !canReconcilePayments(activeStaffProfile)) return;
+      if (panel.hidden || !userId || !window.StaffAccess.canAccess(activeStaffProfile, 'accounting.read')) return;
       clearResult();
       const lookup = generation;
       const isCurrent = () => lookup === generation && !panel.hidden
-        && userId === activeUser?.id && canReconcilePayments(activeStaffProfile);
+        && userId === activeUser?.id && window.StaffAccess.canAccess(activeStaffProfile, 'accounting.read');
       const orderId = input.value.trim().toLowerCase();
       if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(orderId)) {
         showStatus(status, '請輸入完整的付款訂單 UUID。', true);
         return;
       }
-      const readOrder = () => paymentOrderQuery().eq('id', orderId).maybeSingle();
+      const readOrder = () => window.questionnaireSupabase.rpc('get_accounting_payment_order', { p_order_id: orderId });
       showStatus(status, '正在查詢付款訂單。');
       try {
         const { data, error } = await readOrder();
@@ -3446,7 +3448,7 @@ document.addEventListener('DOMContentLoaded', () => {
           showStatus(status, '查無此付款訂單。請確認輸入的是訂單 UUID，而非交易編號。');
           return;
         }
-        appendPaymentOrder(list, data, { isCurrent, readOrder });
+        appendPaymentOrder(list, data, { isCurrent, readOrder, accounting: true });
         status.hidden = true;
       } catch {
         if (isCurrent()) showStatus(status, '無法查詢付款訂單，請稍後再試。', true);
@@ -3511,7 +3513,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  function appendPaymentOrder(list, order, { isCurrent, readOrder }) {
+  function appendPaymentOrder(list, order, { isCurrent, readOrder, accounting = false }) {
     const orderId = order.id;
     const term = document.createElement('dt');
     const description = document.createElement('dd');
@@ -3521,9 +3523,9 @@ document.addEventListener('DOMContentLoaded', () => {
     reconcile.className = 'admin-button secondary';
     reconcile.textContent = '查詢並對帳';
     function render(current) {
-      term.textContent = current.kind === 'hiv' ? 'HIV' : current.kind === 'syphilis' ? '梅毒' : '已解除問卷關聯';
+      term.textContent = accounting ? 'LINE Pay' : current.kind === 'hiv' ? 'HIV' : current.kind === 'syphilis' ? '梅毒' : '已解除問卷關聯';
       reconcile.setAttribute('aria-label', `查詢並對帳：${term.textContent}`);
-      renderPaymentOrder(summary, current);
+      renderPaymentOrder(summary, current, accounting);
     }
     render(order);
     const orderStatus = document.createElement('p');
@@ -3570,14 +3572,14 @@ document.addEventListener('DOMContentLoaded', () => {
     list.append(term, description);
   }
 
-  function renderPaymentOrder(summary, order) {
+  function renderPaymentOrder(summary, order, accounting) {
     const confirmed = Boolean(order.confirmed_at);
     const refunded = order.refunded_amount;
     const state = document.createElement('strong');
     if (refunded > 0) state.textContent = refunded >= order.amount ? '已全額退款' : '已部分退款';
     else state.textContent = confirmed ? '已確認付款' : '待確認（不視為已付款）';
     const details = [
-      `方式：${order.method_label || '—'}`,
+      `方式：${accounting ? 'LINE Pay' : order.method_label || '—'}`,
       `金額：${order.currency} ${order.amount}`,
       `退款金額：TWD ${Number.isInteger(refunded) ? refunded : '—'}`,
       `訂單 UUID：${order.id}`,
@@ -3585,6 +3587,7 @@ document.addEventListener('DOMContentLoaded', () => {
       `建立時間：${order.created_at ? formatDate(order.created_at) : '—'}`,
       `最近對帳時間：${order.last_checked_at ? formatDate(order.last_checked_at) : '—'}`
     ];
+    if (accounting) details.push(`收據編號：${order.donor_receipt_reference ?? '—'}`);
     if (confirmed) details.push(`確認時間：${formatDate(order.confirmed_at)}`);
     summary.replaceChildren(state, `｜${details.join('｜')}`);
   }

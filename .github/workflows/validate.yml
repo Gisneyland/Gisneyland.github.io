@@ -45,9 +45,12 @@ jobs:
           version: latest
       - name: Start local Supabase
         run: supabase start -x realtime,studio,imgproxy,edge-runtime,logflare,vector,mailpit,postgres-meta
-      - name: Apply schema and migrations
+      - name: Apply schema snapshot
+        run: psql "$PGURL" -v ON_ERROR_STOP=1 -f supabase/schema.sql
+      - name: Check accounting access in schema snapshot
+        run: psql "$PGURL" -v ON_ERROR_STOP=1 -f tests/supabase/accounting-access.sql
+      - name: Apply migrations
         run: |
-          psql "$PGURL" -v ON_ERROR_STOP=1 -f supabase/schema.sql
           for file in $(ls supabase/migrations/*.sql | sort); do
             echo "Applying $file"
             psql "$PGURL" -v ON_ERROR_STOP=1 -f "$file"
@@ -70,3 +73,5 @@ jobs:
         run: bash tests/supabase/kit-inventory-concurrency.sh "$PGURL"
       - name: Check screening receipt link permissions and deletion
         run: psql "$PGURL" -v ON_ERROR_STOP=1 -f tests/supabase/screening-document-links.sql
+      - name: Check accounting access after migrations
+        run: psql "$PGURL" -v ON_ERROR_STOP=1 -f tests/supabase/accounting-access.sql

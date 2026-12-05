@@ -343,8 +343,10 @@ test('reconciliation routes', async suite => {
       refundTransactionId: '2023042201206549321', refundAmount: -amount, transactionType: 'PARTIAL_REFUND', ...overrides
     });
 
-    await suite.test('only approved and consented administrators can reconcile or request checkout retry', async () => {
+    await suite.test('reconciliation and retry deny staff without active authorization', async () => {
       for (const [profile, token, status] of [[approved, undefined, 401], [approved, 'staff-session', 403],
+        [{ ...approved, permissions: ['accounting.read'], approval_status: 'suspended' }, 'staff-session', 403],
+        [{ ...approved, permissions: ['accounting.read'], privacy_consent_at: null }, 'staff-session', 403],
         [{ ...admin, approval_status: 'pending' }, 'staff-session', 403],
         [{ ...admin, privacy_consent_at: null }, 'staff-session', 403]]) {
         const h = harness({ profile, order: started });
@@ -353,6 +355,14 @@ test('reconciliation routes', async suite => {
         }
         assert.deepEqual([h.reads, h.calls, h.writes], [[], [], []]);
       }
+    });
+
+    await suite.test('accounting delegates can inquire but cannot request a checkout retry', async () => {
+      const h = harness({ profile: { ...approved, permissions: ['accounting.read'] } });
+      assert.equal((await h.post('retry', { token: 'staff-session' })).status, 403);
+      assert.deepEqual([h.reads, h.calls, h.writes], [[], [], []]);
+      assert.deepEqual(await (await reconcile(h)).json(), { status: 'unstarted' });
+      assert.deepEqual([h.calls, h.writes], [[], []]);
     });
 
     await suite.test('browser status is DB-only, actor-scoped and contains only coarse state and validated stored refund amount', async () => {
