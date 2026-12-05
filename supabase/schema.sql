@@ -403,7 +403,8 @@ create table if not exists public.payment_methods (
       and payment_url collate "C" !~ '[^!-~]'
       and strpos(payment_url, chr(92)) = 0
       -- Require a dotted DNS host with no userinfo; allow paths, queries, and fragments.
-      and payment_url collate "C" ~* '^https://([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])?(:[0-9]{1,5})?([/?#].*)?$'
+      and payment_url collate "C" ~* '^https://(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?[.])+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?(?::[0-9]{1,5})?(?:[/?#].*)?$'
+      and coalesce(substring(lower(payment_url collate "C") from '^https://[a-z0-9.-]+:([0-9]{1,5})(?:[/?#]|$)')::integer, 0) <= 65535
     )
   )
 );

@@ -48,6 +48,9 @@ declare
   checkout_url constant text := 'https://pay.example.test:8443/checkout%20now?customer=a@b&order=123#confirm';
   max_length_url constant text := rpad('https://pay.example.test/', 2048, 'a');
 begin
+  if has_table_privilege('public.payment_methods', 'INSERT, UPDATE') then
+    raise exception 'authenticated writes must be column-scoped';
+  end if;
   if (select count(*) from public.payment_methods where id in ('cash', 'line_pay', 'taiwan_pay', 'bank_transfer')) <> 4 then
     raise exception 'missing payment seeds';
   end if;
@@ -75,7 +78,8 @@ begin
     '', 'http://pay.example.test/', 'pay.example.test', '//pay.example.test/',
     'https://', 'https:///checkout', 'https://?order=123', 'https://checkout/path',
     'https://pay..example.test/', 'https://pay.example.test@evil.example.test/',
-    '******pay.example.test/', 'https://user%40name@pay.example.test/',
+    'https://user:' || 'value@pay.example.test/', 'https://user%40name@pay.example.test/',
+    'https://pay.example.test:65536/',
     'https://pay.example.test' || chr(92) || '@evil.example.test/',
     'https://pay.example.test/a' || chr(92) || 'b',
     ' https://pay.example.test/', 'https://pay.example.test/a b',
