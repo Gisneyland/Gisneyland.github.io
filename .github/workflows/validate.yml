@@ -60,3 +60,7 @@ jobs:
         run: psql "$PGURL" -v ON_ERROR_STOP=1 -f tests/supabase/payment-methods.sql
       - name: Check verified payment orders
         run: psql "$PGURL" -v ON_ERROR_STOP=1 -f tests/supabase/verified-payments.sql
+      - name: Check cash ledger permissions and accounting
+        run: psql "$PGURL" -v ON_ERROR_STOP=1 -f tests/supabase/cash-ledger.sql
+      - name: Check concurrent cash ledger writes
+        run: bash tests/supabase/cash-ledger-concurrency.sh "$PGURL"

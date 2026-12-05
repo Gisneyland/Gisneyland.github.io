@@ -94,7 +94,7 @@
       paymentLink.target = '_blank';
       paymentLink.rel = 'noopener noreferrer';
       paymentLink.hidden = true;
-      const checkoutNote = make('p', '請先送出問卷以建立訂單，再前往付款。送出問卷不代表已收款。');
+      const checkoutNote = make('p');
       checkoutNote.hidden = true;
       const followUp = make('input');
       followUp.type = 'text';
@@ -131,7 +131,11 @@
       section.instructions.textContent = configured?.account_display || '';
       section.instructions.hidden = !section.instructions.textContent;
       const monitored = configured?.checkout_provider === 'line_pay';
-      section.checkoutNote.hidden = !showPaymentLinks || !monitored;
+      const cash = method?.id === 'cash' && !monitored;
+      section.checkoutNote.textContent = cash
+        ? '這裡只填報捐款，不代表已收款。找零後請在後台「設定 → 現金收款簿」按實收金額登記，同一筆現金只登記一次。'
+        : '請先送出問卷以建立訂單，再前往付款。送出問卷不代表已收款。';
+      section.checkoutNote.hidden = !cash && (!showPaymentLinks || !monitored);
       const paymentUrl = showPaymentLinks && configured?.enabled && !monitored
         ? root.PaymentMethods.normalizePaymentUrl(configured.payment_url) : null;
       section.paymentLink.hidden = !paymentUrl;

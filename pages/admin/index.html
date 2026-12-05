@@ -593,6 +593,42 @@ permalink: /admin/
           <p id="payment-method-settings-status" class="admin-status" role="status" hidden></p>
         </div>
       </details>
+      <details id="cash-ledger" class="admin-panel admin-disclosure" aria-labelledby="cash-ledger-title" hidden>
+        <summary class="admin-disclosure-summary">
+          <div><p class="eyebrow">付款紀錄</p><h2 id="cash-ledger-title">現金收款簿</h2></div>
+          <span class="material-icons notranslate disclosure-chevron" translate="no" aria-hidden="true">expand_more</span>
+        </summary>
+        <div class="admin-disclosure-body">
+          <p id="cash-ledger-help" class="admin-muted">實際收款並找零後才登記。同一筆現金只用一個收款編號（HIV 與梅毒合收也只登記一次）。請勿輸入問卷編號或受檢者資料。</p>
+          <form id="cash-ledger-entry" class="screening-institution-form" aria-describedby="cash-ledger-help">
+            <label>收款編號（收據或收款簿流水號）
+              <input name="receipt" required maxlength="40" autocomplete="off" spellcheck="false">
+            </label>
+            <label>操作
+              <select name="action">
+                <option value="receive">確認現金已收</option>
+                <option value="correct" hidden disabled>更正原收款總額（0 為作廢）</option>
+                <option value="refund" hidden disabled>登記已退還的現金</option>
+              </select>
+            </label>
+            <label>金額（NT$）
+              <input name="amount" type="number" min="1" max="9999999" step="1" inputmode="numeric" required>
+            </label>
+            <button class="admin-button" type="submit">登記現金紀錄</button>
+          </form>
+          <p id="cash-ledger-entry-status" class="admin-status" role="status" hidden></p>
+          <div id="cash-ledger-review" hidden>
+            <h3>現金日結（台灣時間）</h3>
+            <p class="admin-muted">本日淨額為本日登記的收款加上更正、扣除退款。不含期初零用金，也不含 LINE Pay 或問卷填報金額。</p>
+            <form id="cash-ledger-review-form" class="screening-institution-form">
+              <label>登記日期 <input name="date" type="date" required></label>
+              <button class="admin-button secondary" type="submit">查詢收款紀錄</button>
+            </form>
+            <p id="cash-ledger-review-status" class="admin-status" role="status" hidden></p>
+            <ul id="cash-ledger-events" class="screening-institution-list"></ul>
+          </div>
+        </div>
+      </details>
       <details id="payment-order-lookup" class="admin-panel admin-disclosure" aria-labelledby="payment-order-lookup-title" hidden>
         <summary class="admin-disclosure-summary">
           <div><p class="eyebrow">付款設定</p><h2 id="payment-order-lookup-title">付款訂單查詢</h2></div>
