@@ -593,6 +593,23 @@ permalink: /admin/
           <p id="payment-method-settings-status" class="admin-status" role="status" hidden></p>
         </div>
       </details>
+      <details id="payment-order-lookup" class="admin-panel admin-disclosure" aria-labelledby="payment-order-lookup-title" hidden>
+        <summary class="admin-disclosure-summary">
+          <div><p class="eyebrow">付款設定</p><h2 id="payment-order-lookup-title">付款訂單查詢</h2></div>
+          <span class="material-icons notranslate disclosure-chevron" translate="no" aria-hidden="true">expand_more</span>
+        </summary>
+        <div class="admin-disclosure-body">
+          <p id="payment-order-lookup-help" class="admin-muted">可查詢已解除問卷關聯的訂單。對帳不會請款或退款。</p>
+          <form id="payment-order-lookup-form" class="screening-institution-form">
+            <label for="payment-order-lookup-id">付款訂單編號（UUID）
+              <input id="payment-order-lookup-id" type="text" autocomplete="off" spellcheck="false" aria-describedby="payment-order-lookup-help" required>
+            </label>
+            <button class="admin-button secondary" type="submit">查詢訂單</button>
+          </form>
+          <p id="payment-order-lookup-status" class="admin-status" role="status" hidden></p>
+          <dl id="payment-order-lookup-result" class="response-details"></dl>
+        </div>
+      </details>
       <details id="external-links-card" class="admin-panel admin-disclosure" aria-labelledby="external-links-title" hidden>
         <summary class="admin-disclosure-summary"><div><p class="eyebrow">待辦連結</p><h2 id="external-links-title">外國問卷與衛生局／疾管署網站</h2></div><span class="material-icons notranslate disclosure-chevron" translate="no" aria-hidden="true">expand_more</span></summary>
         <div class="admin-disclosure-body">

@@ -82,6 +82,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
   const questionnaireForm = document.getElementById('questionnaire-form');
   if (questionnaireForm) {
+    let pendingSubmissionId;
     const screenerNumberReady = initializeScreenerNumber(questionnaireForm, staffSessionReady);
     applyPreferredScreeningPlace(staffSessionReady);
     initializeQuestionnaire(questionnaireForm);
@@ -136,6 +137,10 @@ document.addEventListener('DOMContentLoaded', function() {
           schema_version: 1,
           status: 'submitted'
         };
+        if (window.SUPABASE_FUNCTION_NAME && (await staffSessionReady).state === 'staff') {
+          pendingSubmissionId ??= crypto.randomUUID();
+          payload.request_id = pendingSubmissionId;
+        }
         let error;
         let receipt;
         let body = payload;
@@ -163,13 +168,16 @@ document.addEventListener('DOMContentLoaded', function() {
         }
 
         questionnaireForm.reset();
+        pendingSubmissionId = undefined;
         setQuestionnaireSubmitState(submitButton, 'success');
         renderQuestionnairePaymentOrders(receipt?.payment_orders);
         status.hidden = true;
       } catch (error) {
         console.error('問卷送出失敗:', error);
         setQuestionnaireSubmitState(submitButton, 'error');
-        status.hidden = true;
+        if (pendingSubmissionId) {
+          showFormStatus(status, '未收到送出確認。請留在此頁重試同一次問卷；若資料已儲存，將取回原訂單。', true);
+        }
       } finally {
         if (submitButton.dataset.submitState === 'sending') {
           setQuestionnaireSubmitState(submitButton, 'error');
@@ -215,13 +223,17 @@ function renderQuestionnairePaymentOrders(orders) {
       prepare.disabled = true;
       try {
         const { data, error } = await window.questionnaireSupabase.functions.invoke('screening-payments', {
-          body: { order_id: order.id }
+          body: { order_id: order.id, ...(link.hidden ? {} : { action: 'status' }) }
         });
         if (error) throw error;
         if (data?.status === 'confirmed') {
-          status.textContent = '已確認付款成功。';
+          status.textContent = data.refunded_amount > 0 ? `付款已確認；已退款 NT$${data.refunded_amount}。` : '已確認付款成功。';
           prepare.hidden = link.hidden = true;
           link.removeAttribute('href');
+          return;
+        }
+        if (!link.hidden && data?.status === 'pending') {
+          status.textContent = '尚未查到收款。若您已付款，請勿重複付款，請由工作人員對帳。';
           return;
         }
         const url = window.PaymentMethods.normalizePaymentUrl(data?.checkout_url);

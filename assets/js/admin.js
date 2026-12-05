@@ -938,8 +938,12 @@ document.addEventListener('DOMContentLoaded', () => {
     if (event.target === dialog) requestCloseDialog();
   });
 
+  const setPaymentOrderLookupAccess = initializePaymentOrderLookup();
   window.questionnaireSupabase.auth.onAuthStateChange(event => {
-    if (event === 'SIGNED_OUT') responseDetails.querySelector(':scope > .payment-reconciliation')?.remove();
+    if (event === 'SIGNED_OUT') {
+      responseDetails.querySelector(':scope > .payment-reconciliation')?.remove();
+      setPaymentOrderLookupAccess(false);
+    }
     if (event === 'PASSWORD_RECOVERY') {
       showAuthForm(passwordUpdateForm);
       backFromPasswordUpdateButton.hidden = false;
@@ -1019,6 +1023,12 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function showDashboard(session, profile) {
+    const canReconcile = canReconcilePayments(profile);
+    const accountChanged = activeUser?.id !== session.user.id;
+    if (accountChanged || !canReconcile) {
+      responseDetails.querySelector(':scope > .payment-reconciliation')?.remove();
+    }
+    setPaymentOrderLookupAccess(canReconcile, accountChanged);
     activeStaffProfile = profile;
     loginPanel.hidden = true;
     dashboard.hidden = false;
@@ -1699,6 +1709,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function showLogin() {
     activeStaffProfile = null;
+    responseDetails.querySelector(':scope > .payment-reconciliation')?.remove();
+    setPaymentOrderLookupAccess(false);
     responseBatch?.setEnabled(false);
     screeningPlanEditable = false;
     document.dispatchEvent(new CustomEvent('screening-plan-calendar-change', { detail: null }));
@@ -3334,7 +3346,7 @@ document.addEventListener('DOMContentLoaded', () => {
     responseDetails.querySelectorAll(':scope > .response-editor').forEach(section => { section.dataset.tab = 'edit'; section.open = true; });
     responseDetails.querySelectorAll(':scope > .consultation-workflow, :scope > .consultation-frame-panel').forEach(section => { section.dataset.tab = 'consult'; });
     const paymentPanel = buildPaymentReconciliation();
-    responseDetails.append(paymentPanel);
+    if (paymentPanel) responseDetails.append(paymentPanel);
     const hasPhotos = Boolean(data.screening_photos && typeof data.screening_photos === 'object' && Object.keys(data.screening_photos).length);
     const canEditPhotos = window.StaffAccess.canAccess(activeStaffProfile, 'questionnaire.consultation');
     if (canEditPhotos) responseDetails.append(buildPhotoUploader(response));
@@ -3342,65 +3354,200 @@ document.addEventListener('DOMContentLoaded', () => {
     updateDialogHeader(response);
     if (!dialog.open) dialog.showModal();
     dialog.scrollTop = 0;
-    loadPaymentReconciliation(response, paymentPanel);
+    if (paymentPanel) loadPaymentReconciliation(response, paymentPanel);
     appendScreeningPhotos(data.screening_photos).catch(() => {});
   }
 
+  function canReconcilePayments(profile) {
+    return profile?.account_role === 'administrator'
+      && profile.approval_status === 'approved' && Boolean(profile.privacy_consent_at);
+  }
+
+  function paymentOrderQuery() {
+    return window.questionnaireSupabase.from('screening_payment_orders')
+      .select('id,kind,amount,currency,method_label,transaction_id,confirmed_at,refunded_amount,last_checked_at,created_at');
+  }
+
+  function initializePaymentOrderLookup() {
+    const panel = document.getElementById('payment-order-lookup');
+    const form = document.getElementById('payment-order-lookup-form');
+    const input = document.getElementById('payment-order-lookup-id');
+    const status = document.getElementById('payment-order-lookup-status');
+    const list = document.getElementById('payment-order-lookup-result');
+    let generation = 0;
+
+    function clearResult() {
+      generation++;
+      list.replaceChildren();
+      status.textContent = '';
+      status.hidden = true;
+    }
+
+    input.addEventListener('input', clearResult);
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      const userId = activeUser?.id;
+      if (panel.hidden || !userId || !canReconcilePayments(activeStaffProfile)) return;
+      clearResult();
+      const lookup = generation;
+      const isCurrent = () => lookup === generation && !panel.hidden
+        && userId === activeUser?.id && canReconcilePayments(activeStaffProfile);
+      const orderId = input.value.trim().toLowerCase();
+      if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(orderId)) {
+        showStatus(status, '請輸入完整的付款訂單 UUID。', true);
+        return;
+      }
+      const readOrder = () => paymentOrderQuery().eq('id', orderId).maybeSingle();
+      showStatus(status, '正在查詢付款訂單。');
+      try {
+        const { data, error } = await readOrder();
+        if (!isCurrent()) return;
+        if (error) throw error;
+        if (!data) {
+          showStatus(status, '查無此付款訂單。請確認輸入的是訂單 UUID，而非交易編號。');
+          return;
+        }
+        appendPaymentOrder(list, data, { isCurrent, readOrder });
+        status.hidden = true;
+      } catch {
+        if (isCurrent()) showStatus(status, '無法查詢付款訂單，請稍後再試。', true);
+      }
+    });
+
+    return (allowed, accountChanged = false) => {
+      panel.hidden = !allowed;
+      if (!allowed || accountChanged) {
+        clearResult();
+        input.value = '';
+        panel.open = false;
+      }
+    };
+  }
+
   function buildPaymentReconciliation() {
+    if (!canReconcilePayments(activeStaffProfile)) return null;
     const panel = document.createElement('details');
     panel.className = 'response-section payment-reconciliation';
     panel.dataset.tab = 'overview';
     panel.open = true;
     const heading = document.createElement('summary');
     heading.className = 'response-section-title';
-    heading.textContent = '付款對帳（僅供查閱）';
+    heading.textContent = '付款對帳（僅限管理員）';
+    const note = document.createElement('p');
+    note.textContent = '對帳只查詢付款平台並更新紀錄，不會請款或退款。';
     const status = document.createElement('p');
     status.className = 'admin-status';
     status.setAttribute('role', 'status');
     status.textContent = '正在載入付款紀錄。';
     const list = document.createElement('dl');
     list.className = 'response-details';
-    panel.append(heading, status, list);
+    panel.append(heading, note, status, list);
     return panel;
   }
 
   async function loadPaymentReconciliation(response, panel) {
-    const [, status, list] = panel.children;
-    const profile = activeStaffProfile;
+    const [, , status, list] = panel.children;
+    const userId = activeUser?.id;
     // The panel identity also changes when the same response is reopened or re-rendered.
-    const isCurrent = () => profile === activeStaffProfile && isCurrentDialog(response) && panel.parentElement === responseDetails;
+    const isCurrent = () => Boolean(userId) && userId === activeUser?.id
+      && canReconcilePayments(activeStaffProfile) && isCurrentDialog(response) && panel.parentElement === responseDetails;
+    if (!isCurrent()) return;
+    const orderQuery = () => paymentOrderQuery().eq('response_id', response.id);
     try {
-      const { data, error } = await window.questionnaireSupabase.from('screening_payment_orders')
-        .select('id,kind,amount,currency,method_label,transaction_id,confirmed_at,created_at')
-        .eq('response_id', response.id)
-        .order('created_at', { ascending: false });
+      // One order per screening kind; only read orders belonging to this response.
+      const { data, error } = await orderQuery().order('created_at', { ascending: false });
       if (!isCurrent()) return;
       if (error) throw error;
       if (!data?.length) {
         showStatus(status, '沒有可查閱的付款紀錄。問卷中的捐款填報不代表已付款。');
         return;
       }
-      data.forEach(order => {
-        const confirmed = Boolean(order.confirmed_at);
-        const term = document.createElement('dt');
-        term.textContent = order.kind === 'hiv' ? 'HIV' : order.kind === 'syphilis' ? '梅毒' : order.kind;
-        const description = document.createElement('dd');
-        const state = document.createElement('strong');
-        state.textContent = confirmed ? '已確認付款' : '待確認（不視為已付款）';
-        const details = [
-          `方式：${order.method_label || '—'}`,
-          `金額：${order.currency} ${order.amount}`,
-          `交易編號：${order.transaction_id ?? '—'}`,
-          `建立時間：${order.created_at ? formatDate(order.created_at) : '—'}`
-        ];
-        if (confirmed) details.push(`確認時間：${formatDate(order.confirmed_at)}`);
-        description.append(state, `｜${details.join('｜')}`);
-        list.append(term, description);
-      });
+      data.forEach(order => appendPaymentOrder(list, order, {
+        isCurrent,
+        readOrder: () => orderQuery().eq('id', order.id).single()
+      }));
       status.hidden = true;
     } catch {
       if (isCurrent()) showStatus(status, '無法載入付款紀錄，請確認權限或重新開啟紀錄。', true);
     }
+  }
+
+  function appendPaymentOrder(list, order, { isCurrent, readOrder }) {
+    const orderId = order.id;
+    const term = document.createElement('dt');
+    const description = document.createElement('dd');
+    const summary = document.createElement('p');
+    const reconcile = document.createElement('button');
+    reconcile.type = 'button';
+    reconcile.className = 'admin-button secondary';
+    reconcile.textContent = '查詢並對帳';
+    function render(current) {
+      term.textContent = current.kind === 'hiv' ? 'HIV' : current.kind === 'syphilis' ? '梅毒' : '已解除問卷關聯';
+      reconcile.setAttribute('aria-label', `查詢並對帳：${term.textContent}`);
+      renderPaymentOrder(summary, current);
+    }
+    render(order);
+    const orderStatus = document.createElement('p');
+    orderStatus.className = 'admin-status';
+    orderStatus.setAttribute('role', 'status');
+    orderStatus.hidden = true;
+    reconcile.addEventListener('click', async () => {
+      if (!isCurrent() || reconcile.disabled) return;
+      reconcile.disabled = true;
+      showStatus(orderStatus, '正在查詢付款平台。');
+      try {
+        const { data: result, error: invokeError } = await window.questionnaireSupabase.functions.invoke('screening-payments', {
+          method: 'POST',
+          body: { action: 'reconcile', order_id: orderId }
+        });
+        if (!isCurrent()) return;
+        if (invokeError) {
+          showStatus(orderStatus, '無法完成付款對帳，請稍後再查詢。', true);
+          return;
+        }
+        const { data: updated, error: readError } = await readOrder();
+        if (!isCurrent()) return;
+        if (readError || !updated) {
+          showStatus(orderStatus, '已送出對帳查詢，但無法重新載入付款紀錄，請重新查詢此訂單。', true);
+          return;
+        }
+        render(updated);
+        if (result?.status === 'throttled') {
+          showStatus(orderStatus, '此筆付款剛查詢過，請稍後再試。');
+        } else if (result?.status === 'unstarted') {
+          showStatus(orderStatus, '此筆付款尚未開始。');
+        } else if (result?.status === 'unresolved') {
+          showStatus(orderStatus, '付款平台尚未提供可確認的結果；若仍待確認，請勿視為已付款。');
+        } else {
+          showStatus(orderStatus, '已更新對帳結果。');
+        }
+      } catch {
+        if (isCurrent()) showStatus(orderStatus, '無法更新付款對帳結果，請稍後再查詢。', true);
+      } finally {
+        if (isCurrent()) reconcile.disabled = false;
+      }
+    });
+    description.append(summary, reconcile, orderStatus);
+    list.append(term, description);
+  }
+
+  function renderPaymentOrder(summary, order) {
+    const confirmed = Boolean(order.confirmed_at);
+    const refunded = order.refunded_amount;
+    const state = document.createElement('strong');
+    if (refunded > 0) state.textContent = refunded >= order.amount ? '已全額退款' : '已部分退款';
+    else state.textContent = confirmed ? '已確認付款' : '待確認（不視為已付款）';
+    const details = [
+      `方式：${order.method_label || '—'}`,
+      `金額：${order.currency} ${order.amount}`,
+      `退款金額：TWD ${Number.isInteger(refunded) ? refunded : '—'}`,
+      `訂單 UUID：${order.id}`,
+      `交易編號：${order.transaction_id ?? '—'}`,
+      `建立時間：${order.created_at ? formatDate(order.created_at) : '—'}`,
+      `最近對帳時間：${order.last_checked_at ? formatDate(order.last_checked_at) : '—'}`
+    ];
+    if (confirmed) details.push(`確認時間：${formatDate(order.confirmed_at)}`);
+    summary.replaceChildren(state, `｜${details.join('｜')}`);
   }
 
   function requestCloseDialog() {

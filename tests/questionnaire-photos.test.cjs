@@ -161,11 +161,12 @@ test('clear, replace, hide and reset invalidate pending photo work', async () =>
   assert.equal(elements.preview.hidden, true);
 });
 
-function server({ uploadFailure = false, insertFailure = false, paymentMethod = null } = {}) {
+function server({ uploadFailure = false, insertFailure = false, paymentMethod = null, staff = false } = {}) {
   const uploads = [];
   const removals = [];
   const inserts = [];
   const orders = [];
+  const receipts = new Map();
   const bucket = {
     async upload(...args) {
       uploads.push(args);
@@ -177,7 +178,18 @@ function server({ uploadFailure = false, insertFailure = false, paymentMethod = 
   const context = vm.createContext({
     Deno: { env: { get: () => undefined }, serve(callback) { handler = callback; } },
     createClient: (_url, _key, options) => ({
+      auth: { getUser: async () => ({ data: { user: staff ? { id: 'staff-1' } : null } }) },
       async rpc(name, args) {
+        if (name === 'get_questionnaire_submission_receipt') {
+          return { data: receipts.get(args.p_request_id) ?? null, error: null };
+        }
+        if (name === 'submit_questionnaire_idempotent') {
+          assert.equal(args.p_actor_id, 'staff-1');
+          orders.push(args);
+          const receipt = { payment_orders: [], replayed: false };
+          receipts.set(args.p_request_id, { ...receipt, replayed: true });
+          return { data: receipt, error: null };
+        }
         assert.equal(name, 'submit_questionnaire_with_payment_orders');
         orders.push(args);
         return { data: args.p_orders.map(order => ({
@@ -186,6 +198,11 @@ function server({ uploadFailure = false, insertFailure = false, paymentMethod = 
       },
       storage: { from(name) { assert.equal(name, 'screening-test-photos'); return bucket; } },
       from: table => {
+        if (table === 'admin_profiles') {
+          return { select: () => ({ eq: () => ({ maybeSingle: async () => ({
+            data: { approval_status: 'approved', privacy_consent_at: '2026-01-01', account_role: 'screener' }
+          }) }) }) };
+        }
         if (table === 'payment_methods') {
           assert.ok(options.global.headers.Authorization.startsWith('Bearer '));
           const query = {
@@ -207,11 +224,29 @@ function server({ uploadFailure = false, insertFailure = false, paymentMethod = 
     }),
     console: { error() {} }, crypto, File, Uint8Array, Response
   });
+
   const code = fs.readFileSync(path.join(root, 'supabase/functions/submit-questionnaire/index.ts'), 'utf8')
     .replace(/^import[^\n]*\n/, '');
   vm.runInContext(stripTypeScriptTypes(code), context);
   return { handler, uploads, removals, inserts, orders };
 }
+
+test('same staff request retrieves the original receipt without another insert', async () => {
+  const fixture = server({ staff: true });
+  const submission = () => new Request('https://example.test', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: ['Bearer', 'fixture'].join(' ') },
+    body: JSON.stringify({
+      request_id: '46eeff0e-fca5-4e32-97d8-a01311175664',
+      response_data: { screener: 'TEST' }, language: 'zh-TW', schema_version: 1
+    })
+  });
+  assert.equal((await fixture.handler(submission())).status, 201);
+  assert.equal((await fixture.handler(submission())).status, 200);
+  assert.equal(fixture.orders.length, 1);
+  assert.equal(fixture.inserts.length, 0);
+  assert.equal((await server().handler(submission())).status, 403);
+});
 
 function request(secondPhoto = new File([new Uint8Array([255, 216, 255, 0])], 'second.jpg')) {
   const form = new FormData();

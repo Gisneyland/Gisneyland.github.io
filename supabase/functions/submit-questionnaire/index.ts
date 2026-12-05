@@ -59,6 +59,7 @@ Deno.serve(async request => {
   }
 
   const uploadedPaths: string[] = [];
+  let idempotentWriteStarted = false;
   const supabase = createClient(
     Deno.env.get('SUPABASE_URL')!,
     Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
@@ -100,6 +101,34 @@ Deno.serve(async request => {
       JSON.stringify(responseData).length > 100_000
     ) {
       return jsonResponse({ error: 'Invalid questionnaire payload' }, 400);
+    }
+
+    const requestId = payload?.request_id;
+    let actorId: string | undefined;
+    if (requestId !== undefined) {
+      if (status !== 'submitted' || typeof requestId !== 'string' ||
+        !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(requestId)) {
+        return jsonResponse({ error: 'Invalid submission identifier' }, 400);
+      }
+      const [scheme, token, ...extra] = (request.headers.get('authorization') ?? '').split(/\s+/);
+      if (scheme.toLowerCase() !== 'bearer' || !token || extra.length || token.includes(',')) {
+        return jsonResponse({ error: 'Staff login required' }, 403);
+      }
+      const { data: auth, error: authError } = await supabase.auth.getUser(token);
+      if (authError || !auth?.user) return jsonResponse({ error: 'Staff login required' }, 403);
+      const { data: profile, error: profileError } = await supabase.from('admin_profiles')
+        .select('approval_status,privacy_consent_at,account_role').eq('user_id', auth.user.id).maybeSingle();
+      if (profileError) return jsonResponse({ error: 'Unable to verify staff' }, 503);
+      if (profile?.approval_status !== 'approved' || !profile.privacy_consent_at ||
+        !['screener', 'administrator'].includes(profile.account_role)) {
+        return jsonResponse({ error: 'Staff login required' }, 403);
+      }
+      actorId = auth.user.id;
+      const { data: receipt, error } = await supabase.rpc('get_questionnaire_submission_receipt', {
+        p_request_id: requestId, p_actor_id: actorId
+      });
+      if (error) return jsonResponse({ error: 'Unable to retrieve questionnaire receipt' }, 503);
+      if (receipt) return jsonResponse({ message: 'Questionnaire already saved', payment_orders: receipt.payment_orders }, 200);
     }
 
     // 草稿交由篩檢員在後台補完，不接受受檢者端的篩檢結果與照片；陽性轉介聯絡方式為選填，可由受檢者提供。
@@ -227,6 +256,23 @@ Deno.serve(async request => {
       responseData.screening_photos = photoPaths;
     }
 
+    if (actorId) {
+      idempotentWriteStarted = true;
+      const { data: receipt, error } = await supabase.rpc('submit_questionnaire_idempotent', {
+        p_response_data: responseData, p_language: language, p_schema_version: schemaVersion,
+        p_orders: paymentOrders, p_request_id: requestId, p_actor_id: actorId
+      });
+      if (error || !receipt) {
+        // Preserve candidate photos on an ambiguous delivery error: the transaction may have committed.
+        if (/^(22|23)/.test(error?.code ?? '') && uploadedPaths.length) {
+          await supabase.storage.from(photoBucket).remove(uploadedPaths);
+        }
+        return jsonResponse({ error: 'Unable to confirm questionnaire receipt' }, 503);
+      }
+      if (receipt.replayed && uploadedPaths.length) await supabase.storage.from(photoBucket).remove(uploadedPaths);
+      return jsonResponse({ message: 'Questionnaire saved', payment_orders: receipt.payment_orders }, receipt.replayed ? 200 : 201);
+    }
+
     const { data: savedOrders, error } = paymentOrders.length
       ? await supabase.rpc('submit_questionnaire_with_payment_orders', {
         p_response_data: responseData, p_language: language, p_schema_version: schemaVersion, p_orders: paymentOrders
@@ -246,7 +292,7 @@ Deno.serve(async request => {
     }, 201);
   } catch (error) {
     console.error('Request handling failed:', error);
-    if (uploadedPaths.length) await supabase.storage.from(photoBucket).remove(uploadedPaths);
+    if (!idempotentWriteStarted && uploadedPaths.length) await supabase.storage.from(photoBucket).remove(uploadedPaths);
     return jsonResponse({ error: 'Invalid request' }, 400);
   }
 });

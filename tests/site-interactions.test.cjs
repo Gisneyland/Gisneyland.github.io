@@ -534,7 +534,10 @@ test('site initialization and permission-gated admin interactions', {
     await click(`${panel} button`);
     await waitFor(`document.querySelector('${panel} button').hidden`);
     assert.match(await evaluate(`document.querySelector('${panel} [role=status]').textContent`), /已確認付款成功/);
-    assert.deepEqual(await evaluate('paymentCalls'), Array(2).fill(['screening-payments', { order_id: orderId }]));
+    assert.deepEqual(await evaluate('paymentCalls'), [
+      ['screening-payments', { order_id: orderId }],
+      ['screening-payments', { order_id: orderId, action: 'status' }]
+    ]);
   });
 
   await t.test('questionnaire compresses a large noisy image using the actual browser JPEG encoder', async () => {

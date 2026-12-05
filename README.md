@@ -99,12 +99,20 @@ values ('YOUR_AUTH_USER_UUID', 'YOUR_ASSIGNED_SCREENER_NUMBER');
 
 固定收款連結無法自動對帳。若有 LINE Pay Online API 商家資格：
 
-1. 套用 [認證付款 migration](supabase/migrations/202611080004_verified_payments.sql)。
+1. 依序套用 [認證付款 migration](supabase/migrations/202611080004_verified_payments.sql) 和 [付款對帳 migration](supabase/migrations/202611080005_payment_reconciliation.sql)。
 2. 在 Supabase Edge Function secrets 設定 `LINE_PAY_CHANNEL_ID`、`LINE_PAY_CHANNEL_SECRET` 和 `ALLOWED_ORIGIN`（實際網站來源）。測試專案使用 `LINE_PAY_SANDBOX=true` 與沙盒憑證；正式專案使用 `LINE_PAY_SANDBOX=false` 與正式憑證。不要在測試模式使用正式資料。
 3. 重新部署 `submit-questionnaire`，並以 `supabase functions deploy screening-payments --no-verify-jwt` 部署付款函式。建立付款連結時仍須由函式驗證工作人員身分；LINE Pay 回傳入口無須登入，但須經商家 API 確認。網站的 `SUPABASE_FUNCTION_NAME` 必須設定為 `submit-questionnaire`。
 4. 在「設定 → 付款方式」為指定方式選擇 LINE Pay 驗證模式。問卷送出時會儲存篩檢資料並建立待付款訂單，接著才能前往付款。付款平台只會收到隨機訂單編號、金額及一般捐款資訊，不會收到篩檢或受檢者資料。
 
-後台的付款訂單與手動填報的捐款分開。只有 LINE Pay 確認成功才顯示為已收款；取消、失敗或未能查證時仍未入帳。如果付款結果不明，請先在商家平台查核，不要重新送出問卷或重複付款。有付款訂單的問卷不能用批次刪除移除交易對帳關聯。
+後台的付款訂單與手動填報的捐款分開。只有 LINE Pay 證實已收款才會入帳；退款金額另列，不改寫原確認時間。只有已核准且已同意隱私告知的管理員可檢視交易明細及「查詢並對帳」。這個操作不會請款或退款。
+
+在 Supabase Cron 建立每五分鐘執行的 HTTP POST 工作，指向 `<SUPABASE_URL>/functions/v1/screening-payments`，指定 `Content-Type: application/json`，請求內容為 `{"action":"reconcile_batch"}`。在 Edge Function secrets 設定隨機的 `PAYMENT_RECONCILIATION_SECRET`，從 Supabase Vault 讀取同一密鑰填入排程請求的 `x-reconciliation-secret` 標頭。勿把密鑰寫入 SQL、版本庫或日誌。每批最多查詢五筆，單筆排程查詢至少間隔十五分鐘。啟用後監控回應的 `failed` 和 `unresolved` 計數；若有積壓或連續出錯，請由管理員查核。
+
+送出問卷後若未收到回應，請在原頁面重試：若原資料已儲存，重試會取回原訂單，不會覆寫原問卷。關閉或重新整理頁面後則無法重用該次送出。原送出帳號可查詢本站已記錄的付款狀態，不會觸發請款；升級前沒有提交收據的舊訂單須由管理員處理。若付款卡住或結果不明，請先在後台對帳，再以原訂單編號在 LINE Pay 商家平台查核。查無交易不等於原付款連結已失效；本站不會解除原訂單的付款鎖定或重新建立付款。確認原交易未收款、也不再可能付款後，才可由工作人員改用固定連結並人工對帳。
+
+刪除問卷會解除財務訂單與問卷及試劑類別的關聯，不會刪除原帳務紀錄。管理員可在「設定 → 付款訂單查詢」使用完整的付款訂單 UUID（不是交易編號）查閱並對帳，包括已解除關聯的訂單。上線前由資料管理及財務負責人分別核定問卷（含照片）與帳務紀錄的保存期限、刪除程序與稽核方式。不要在帳務備註中保留受檢者身分或篩檢結果。
+
+正式啟用前，請先在沙盒驗證成功、取消、回傳遺失、重複回傳，以及扣款後本站暫時無法寫入時的對帳。沙盒驗證完成前，可維持固定連結並由工作人員人工核對，不把填報金額列為已收款。
 
 ## 活動行事曆與 ICS
 
