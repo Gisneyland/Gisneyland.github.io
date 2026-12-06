@@ -2566,9 +2566,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const nextStep = document.getElementById('records-next-step-text');
     if (nextStep) {
       nextStep.textContent = counts['needs-code'] ? '下一步：點「待填諮詢代碼」，再逐筆「查看詳情」填入代碼。'
-        : counts['needs-upload'] ? '下一步：點「待上傳」，勾選紀錄後用上方匯出按鈕產生串接上傳檔。'
+        : counts['needs-upload'] ? '下一步：點「待上傳」，勾選紀錄後用上方「產生串接上傳檔」按鈕產生檔案。'
         : counts.draft ? '有草稿尚未送出，點「草稿」確認是否需要補完。'
-        : '目前沒有待處理項目。';
+        : '目前沒有待填諮詢代碼、待上傳或草稿項目。';
     }
   }
 
