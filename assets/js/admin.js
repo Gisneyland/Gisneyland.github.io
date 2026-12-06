@@ -845,6 +845,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   document.querySelector('.records-date-link').addEventListener('click', event => {
     event.preventDefault();
+    document.getElementById('filter-more').open = true;
     recordsDateStart.focus();
   });
   nationalitySearch.addEventListener('input', filterNationalityOptions);
@@ -1059,6 +1060,7 @@ document.addEventListener('DOMContentLoaded', () => {
     signOutButton.hidden = false;
     openQuestionnaireButton.hidden = false;
     activeUser = session.user;
+    loadRecordsColumns();
     const pendingEmail = activeUser.new_email || '';
     accountNicknameInput.value = profile.nickname || activeUser.user_metadata?.nickname || '';
     accountEmailInput.value = pendingEmail || activeUser.email || '';
@@ -1801,6 +1803,31 @@ document.addEventListener('DOMContentLoaded', () => {
     renderResponses();
     showStatus(dashboardStatus, `已載入 ${responses.length} 筆資料。`);
   }
+
+  const RECORDS_COLUMNS = { code: 3, status: 4, screener: 5, place: 6, nationality: 7 };
+  const recordsColumnKey = () => `admin-records-columns:${activeUser?.id || ''}`;
+
+  function applyRecordsColumns(hidden) {
+    const table = document.querySelector('.records-table');
+    if (!table) return;
+    table.dataset.hiddenColumns = hidden.join(' ');
+    document.querySelectorAll('[data-records-column]').forEach(box => { box.checked = !hidden.includes(box.dataset.recordsColumn); });
+  }
+
+  function loadRecordsColumns() {
+    let hidden = null;
+    try {
+      const saved = JSON.parse(localStorage.getItem(recordsColumnKey()));
+      if (Array.isArray(saved)) hidden = saved.filter(key => Object.hasOwn(RECORDS_COLUMNS, key));
+    } catch { /* ignore unreadable preference */ }
+    applyRecordsColumns(hidden ?? (window.matchMedia('(max-width: 700px)').matches ? ['code', 'screener', 'nationality'] : []));
+  }
+
+  document.querySelectorAll('[data-records-column]').forEach(box => box.addEventListener('change', () => {
+    const hidden = [...document.querySelectorAll('[data-records-column]')].filter(item => !item.checked).map(item => item.dataset.recordsColumn);
+    applyRecordsColumns(hidden);
+    try { localStorage.setItem(recordsColumnKey(), JSON.stringify(hidden)); } catch { /* storage unavailable */ }
+  }));
 
   function renderResponses() {
     const recordsRange = getRecordsDateRange();

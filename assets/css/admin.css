@@ -3521,7 +3521,7 @@ button.calendar-stream-event { cursor: pointer; }
 
 .records-next-step {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 0.35rem;
   margin: 0.4rem 0;
@@ -3533,7 +3533,17 @@ button.calendar-stream-event { cursor: pointer; }
   line-height: 1.5;
 }
 
+.records-next-step > #records-next-step-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.records-next-step .info-tip {
+  flex: none;
+}
+
 .records-next-step .material-icons {
+  flex: none;
   color: var(--accent-strong);
   font-size: 1.2rem;
 }
@@ -3565,9 +3575,6 @@ button.calendar-stream-event { cursor: pointer; }
     table-layout: fixed;
   }
 
-  .records-table .records-wide-column {
-    display: none;
-  }
 
   .records-table :is(th, td) {
     padding: 0.4rem;
@@ -3588,17 +3595,43 @@ button.calendar-stream-event { cursor: pointer; }
   }
 
   .records-table,
-  .records-table tbody { display: block; }
+  .records-table thead,
+  .records-table tbody { display: block; width: 100%; }
 
   .records-table thead tr {
     display: grid;
+    width: 100%;
+    box-sizing: border-box;
     grid-template-columns: 2.25rem minmax(0, 1fr);
     gap: 0.5rem;
     align-items: end;
   }
 
-  .records-table thead th { display: block; width: auto; }
-  .records-table thead .records-column-filter { grid-column: 1 / -1; }
+  .records-table thead tr {
+    padding: 0.75rem;
+    background: var(--surface-muted);
+    border-bottom: 1px solid var(--border);
+    align-items: center;
+  }
+
+  .records-table thead th {
+    display: block;
+    width: auto;
+    padding: 0;
+    background: transparent;
+    border: 0;
+  }
+
+  .records-table thead .records-column-filter {
+    grid-column: 1 / -1;
+    display: grid;
+    gap: 0.25rem;
+  }
+
+  .records-table thead .records-column-filter label {
+    color: var(--text-muted);
+    font-size: 0.85rem;
+  }
 
   .records-table tbody tr {
     display: grid;
@@ -4188,4 +4221,70 @@ html[data-theme="dark"] .admin-body .consultation-code-status.is-uploaded { colo
   -webkit-line-clamp: 2;
   line-clamp: 2;
   overflow: hidden;
+}
+
+.admin-table .records-details {
+  min-height: 2rem;
+  padding: 0.2rem 0.6rem;
+  font-size: 0.85rem;
+}
+
+/* Touch devices open details by tapping the row; keep the button available to keyboard and screen readers. */
+@media (max-width: 700px) and (pointer: coarse) {
+  .records-table tbody tr { position: relative; }
+
+  .records-table tbody tr::after {
+    content: "chevron_right";
+    position: absolute;
+    top: 0.75rem;
+    right: 0.5rem;
+    color: var(--text-muted);
+    font-family: "Material Icons";
+    font-size: 1.5rem;
+    line-height: 1;
+    pointer-events: none;
+  }
+
+  .records-table tbody td:nth-child(2) { padding-inline-end: 2rem; }
+
+  .records-table .records-details:not(:focus) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+.filter-more-grid > .records-date-filter { grid-column: 1 / -1; }
+
+.records-table[data-hidden-columns~="code"] :is(th, td):nth-child(3) { display: none !important; }
+.records-table[data-hidden-columns~="status"] :is(th, td):nth-child(4) { display: none !important; }
+.records-table[data-hidden-columns~="screener"] :is(th, td):nth-child(5) { display: none !important; }
+.records-table[data-hidden-columns~="place"] :is(th, td):nth-child(6) { display: none !important; }
+.records-table[data-hidden-columns~="nationality"] :is(th, td):nth-child(7) { display: none !important; }
+
+.records-columns-options { grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); }
+.records-columns-options label { display: flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; }
+
+/* Compact mobile layout: less scrolling */
+@media (max-width: 700px) {
+  .admin-subtitle,
+  .questionnaire-heading .admin-muted,
+  .records-quick-filter-help { display: none; }
+
+  .records-table tbody tr { padding: 0.4rem 0; gap: 0.1rem 0.5rem; }
+  .records-table tbody td { font-size: 0.95rem; line-height: 1.35; }
+
+  .records-table .records-place { -webkit-line-clamp: 1; line-clamp: 1; font-size: 0.85rem; color: var(--text-muted); }
+  .records-table .task-chip-list { margin: 0.2rem 0 0; gap: 0.2rem; }
+  .records-table .task-chip { padding: 0.05rem 0.35rem; font-size: 0.75rem; }
+  .records-table .response-status-badge { font-size: 0.8rem; }
+
+  .records-next-step { margin: 0.25rem 0; padding: 0.4rem 0.6rem; font-size: 0.9rem; }
+  .records-quick-filters { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 0.25rem; }
+  .records-quick-filters .admin-button { flex: none; min-height: 2.4rem; padding: 0.3rem 0.6rem; font-size: 0.9rem; }
 }
