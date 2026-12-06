@@ -82,7 +82,31 @@ document.addEventListener('DOMContentLoaded', function() {
 
   const questionnaireForm = document.getElementById('questionnaire-form');
   if (questionnaireForm) {
-    let pendingSubmissionId;
+    let pendingSubmission;
+    let lockedElements = [];
+    const lockSubmissionFields = (submitButton, status) => {
+      const keepActive = [submitButton, status];
+      const lockSiblings = parent => {
+        Array.from(parent.children).forEach(child => {
+          if (keepActive.includes(child)) return;
+          if (keepActive.some(element => child.contains(element))) lockSiblings(child);
+          else {
+            lockedElements.push([child, child.inert]);
+            child.inert = true;
+          }
+        });
+      };
+      lockSiblings(questionnaireForm);
+      const navigation = document.querySelector('.questionnaire-section-nav');
+      if (navigation) {
+        lockedElements.push([navigation, navigation.inert]);
+        navigation.inert = true;
+      }
+    };
+    const unlockSubmissionFields = () => {
+      lockedElements.forEach(([element, inert]) => { element.inert = inert; });
+      lockedElements = [];
+    };
     const screenerNumberReady = initializeScreenerNumber(questionnaireForm, staffSessionReady);
     applyPreferredScreeningPlace(staffSessionReady);
     initializeQuestionnaire(questionnaireForm);
@@ -94,9 +118,9 @@ document.addEventListener('DOMContentLoaded', function() {
       const submitButton = questionnaireForm.querySelector('button[type="submit"]');
       await screenerNumberReady;
       if (submitButton.dataset.submitState === 'sending') return;
-      if (!validateScreenerNumber(questionnaireForm)) return;
-      if (!screeningKitPicker.validate()) return;
-      if (screeningPhotoJobs.size || screeningPhotoErrors.size) {
+      if (!pendingSubmission && !validateScreenerNumber(questionnaireForm)) return;
+      if (!pendingSubmission && !screeningKitPicker.validate()) return;
+      if (!pendingSubmission && (screeningPhotoJobs.size || screeningPhotoErrors.size)) {
         showFormStatus(status, screeningPhotoJobs.size
           ? '照片仍在壓縮中，請稍候再送出。'
           : '照片處理失敗，請重新選擇或移除照片後再送出。', true);
@@ -109,45 +133,53 @@ document.addEventListener('DOMContentLoaded', function() {
         return;
       }
 
-      const invalidContact = referralContactState.validate();
-      if (invalidContact) {
-        invalidContact.focus();
-        invalidContact.reportValidity();
-        return;
-      }
+      if (!pendingSubmission) {
+        const invalidContact = referralContactState.validate();
+        if (invalidContact) {
+          invalidContact.focus();
+          invalidContact.reportValidity();
+          return;
+        }
 
-      if (!questionnaireForm.checkValidity()) {
-        questionnaireForm.reportValidity();
-        return;
+        if (!questionnaireForm.checkValidity()) {
+          questionnaireForm.reportValidity();
+          return;
+        }
       }
 
       setQuestionnaireSubmitState(submitButton, 'sending');
       status.hidden = true;
 
       try {
-        const responseData = collectFormData(questionnaireForm);
-        screeningKitPicker.collect(responseData);
-        const referralContacts = document.getElementById('hiv-positive-referral')?.disabled
-          ? []
-          : referralContactState.collect();
-        if (referralContacts.length) responseData.hiv_positive_contacts = referralContacts;
-        const payload = {
-          response_data: responseData,
-          language: document.documentElement.dataset.contentLanguage || 'zh-TW',
-          schema_version: 1,
-          status: 'submitted'
-        };
-        if (window.SUPABASE_FUNCTION_NAME && (await staffSessionReady).state === 'staff') {
-          pendingSubmissionId ??= crypto.randomUUID();
-          payload.request_id = pendingSubmissionId;
+        let submission = pendingSubmission;
+        if (!submission) {
+          const responseData = collectFormData(questionnaireForm);
+          screeningKitPicker.collect(responseData);
+          const referralContacts = document.getElementById('hiv-positive-referral')?.disabled
+            ? []
+            : referralContactState.collect();
+          if (referralContacts.length) responseData.hiv_positive_contacts = referralContacts;
+          const payload = {
+            response_data: responseData,
+            language: document.documentElement.dataset.contentLanguage || 'zh-TW',
+            schema_version: 1,
+            status: 'submitted'
+          };
+          const photos = Array.from(screeningPhotos, ([kind, { blob }]) => [kind, blob]);
+          lockSubmissionFields(submitButton, status);
+          if (window.SUPABASE_FUNCTION_NAME && (await staffSessionReady).state === 'staff') {
+            payload.request_id = crypto.randomUUID();
+            pendingSubmission = { payload: JSON.stringify(payload), photos };
+          }
+          submission = pendingSubmission || { payload: JSON.stringify(payload), photos };
         }
         let error;
         let receipt;
-        let body = payload;
-        if (screeningPhotos.size) {
+        let body = JSON.parse(submission.payload);
+        if (submission.photos.length) {
           body = new FormData();
-          body.append('payload', JSON.stringify(payload));
-          screeningPhotos.forEach(({ blob }, kind) => body.append(`photo_${kind}`, blob, `${kind}.jpg`));
+          body.append('payload', submission.payload);
+          submission.photos.forEach(([kind, blob]) => body.append(`photo_${kind}`, blob, `${kind}.jpg`));
         }
 
         if (window.SUPABASE_FUNCTION_NAME) {
@@ -158,8 +190,8 @@ document.addEventListener('DOMContentLoaded', function() {
           error = result.error;
           receipt = result.data;
         } else {
-          if (screeningPhotos.size) throw new Error('Photo upload requires the submit function');
-          const result = await SiteData.responses.insert(payload);
+          if (submission.photos.length) throw new Error('Photo upload requires the submit function');
+          const result = await SiteData.responses.insert(body);
           error = result.error;
         }
 
@@ -167,16 +199,19 @@ document.addEventListener('DOMContentLoaded', function() {
           throw error;
         }
 
+        pendingSubmission = undefined;
+        unlockSubmissionFields();
         questionnaireForm.reset();
-        pendingSubmissionId = undefined;
         setQuestionnaireSubmitState(submitButton, 'success');
         renderQuestionnairePaymentOrders(receipt?.payment_orders);
         status.hidden = true;
       } catch (error) {
         console.error('問卷送出失敗:', error);
         setQuestionnaireSubmitState(submitButton, 'error');
-        if (pendingSubmissionId) {
-          showFormStatus(status, '未收到送出確認。請留在此頁重試同一次問卷；若資料已儲存，將取回原訂單。', true);
+        if (pendingSubmission) {
+          showFormStatus(status, '未收到送出確認。問卷暫時鎖定，請留在此頁重試同一次問卷；若資料已儲存，將取回原訂單。', true);
+        } else {
+          unlockSubmissionFields();
         }
       } finally {
         if (submitButton.dataset.submitState === 'sending') {
@@ -222,10 +257,16 @@ function renderQuestionnairePaymentOrders(orders) {
     prepare.addEventListener('click', async () => {
       prepare.disabled = true;
       try {
-        const { data, error } = await window.questionnaireSupabase.functions.invoke('screening-payments', {
+        let { data, error } = await window.questionnaireSupabase.functions.invoke('screening-payments', {
           body: { order_id: order.id, ...(link.hidden ? {} : { action: 'status' }) }
         });
         if (error) throw error;
+        if (link.hidden && data?.status === 'confirmed') {
+          ({ data, error } = await window.questionnaireSupabase.functions.invoke('screening-payments', {
+            body: { order_id: order.id, action: 'status' }
+          }));
+          if (error || data?.status !== 'confirmed') throw error || new Error('Payment status unavailable');
+        }
         if (data?.status === 'confirmed') {
           status.textContent = data.refunded_amount > 0 ? `付款已確認；已退款 NT$${data.refunded_amount}。` : '已確認付款成功。';
           prepare.hidden = link.hidden = true;

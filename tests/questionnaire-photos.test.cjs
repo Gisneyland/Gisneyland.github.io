@@ -248,6 +248,118 @@ test('same staff request retrieves the original receipt without another insert',
   assert.equal((await server().handler(submission())).status, 403);
 });
 
+test('a lost staff submission response locks the form and retries the original answers and photos', async () => {
+  class Element {
+    constructor(children = []) {
+      this.children = children;
+      this.inert = false;
+      this.dataset = {};
+    }
+    contains(element) { return this === element || this.children.some(child => child.contains(element)); }
+  }
+  const answer = new Element();
+  const status = new Element();
+  const button = new Element();
+  const navigation = new Element();
+  const form = new Element([answer, new Element([status, new Element([button])])]);
+  const listeners = {};
+  form.querySelector = () => button;
+  form.addEventListener = (name, callback) => { listeners[name] = callback; };
+  form.checkValidity = () => true;
+  form.reset = () => { form.resetCalled = true; };
+  let answerValue = 'original';
+  const calls = [];
+  const photo = new Blob(['original photo'], { type: 'image/jpeg' });
+  const context = vm.createContext({
+    questionnaireForm: form, staffSessionReady: Promise.resolve({ state: 'staff' }),
+    screeningPhotos: new Map([['hiv', { blob: photo }]]),
+    screeningPhotoJobs: new Map(), screeningPhotoErrors: new Set(),
+    screeningKitPicker: { validate: () => true, collect() {} },
+    referralContactState: { validate: () => null, collect: () => [] },
+    initializeScreenerNumber: () => Promise.resolve(),
+    applyPreferredScreeningPlace() {}, initializeQuestionnaire() {}, initializeAnonymousConsult() {},
+    initializeDraftSubmission() {}, validateScreenerNumber: () => true,
+    collectFormData: () => ({ answer: answerValue }),
+    setQuestionnaireSubmitState: (element, state) => { element.dataset.submitState = state; },
+    showFormStatus: (element, message) => { element.textContent = message; },
+    renderQuestionnairePaymentOrders() {},
+    document: {
+      getElementById: id => id === 'form-status' ? status : null,
+      querySelector: () => navigation,
+      documentElement: { dataset: {} }
+    },
+    window: { SUPABASE_FUNCTION_NAME: 'submit-questionnaire', questionnaireSupabase: {
+      functions: { invoke: async (_name, { body }) => {
+        calls.push({ payload: JSON.parse(body.get('payload')), photo: await body.get('photo_hiv').text() });
+        return calls.length === 1 ? { error: new Error('response lost') } : { data: { payment_orders: [] } };
+      } }
+    } },
+    crypto, FormData, console: { error() {} }
+  });
+  const start = source.indexOf('    let pendingSubmission;');
+  const end = source.indexOf('    const resetSubmitButton =', start);
+  vm.runInContext(source.slice(start, end), context);
+  const submit = () => listeners.submit({ preventDefault() {} });
+  await submit();
+  assert.equal(answer.inert, true);
+  assert.equal(navigation.inert, true);
+  assert.equal(status.inert, false);
+  assert.equal(button.inert, false);
+  assert.match(status.textContent, /鎖定/);
+  answerValue = 'changed';
+  context.screeningPhotos.set('hiv', { blob: new Blob(['replacement']) });
+  await submit();
+  assert.deepEqual(calls[1], calls[0]);
+  assert.equal(calls[0].payload.response_data.answer, 'original');
+  assert.equal(calls[0].photo, 'original photo');
+  assert.ok(calls[0].payload.request_id);
+  assert.equal(answer.inert, false);
+  assert.equal(navigation.inert, false);
+  assert.equal(form.resetCalled, true);
+});
+
+test('a replayed confirmed order reads refund status before showing confirmation', async () => {
+  class Element {
+    constructor() { this.children = []; this.hidden = false; this.listeners = {}; }
+    append(...children) { this.children.push(...children); }
+    replaceChildren(...children) { this.children = children; }
+    setAttribute() {}
+    removeAttribute() {}
+    addEventListener(name, callback) { this.listeners[name] = callback; }
+    focus() {}
+  }
+  const panel = new Element();
+  const list = new Element();
+  const calls = [];
+  let statusFails = true;
+  const context = vm.createContext({
+    document: {
+      getElementById: id => id === 'questionnaire-payment-orders' ? panel : list,
+      createElement: () => new Element()
+    },
+    window: { questionnaireSupabase: { functions: { invoke: async (_name, { body }) => {
+      calls.push(body.action || 'start');
+      if (!body.action) return { data: { status: 'confirmed' } };
+      return statusFails ? { error: new Error('offline') } : { data: { status: 'confirmed', refunded_amount: 80 } };
+    } } } }
+  });
+  const start = source.indexOf('function renderQuestionnairePaymentOrders(');
+  const end = source.indexOf('/* 匿名諮詢網', start);
+  vm.runInContext(source.slice(start, end), context);
+  context.renderQuestionnairePaymentOrders([{ id: 'order', kind: 'hiv', method_label: 'LINE Pay', amount: 200 }]);
+  const [, button, , link, status] = list.children[0].children;
+  await button.listeners.click();
+  assert.equal(button.hidden, false);
+  assert.equal(button.disabled, false);
+  assert.equal(link.hidden, true);
+  assert.match(status.textContent, /無法取得/);
+  statusFails = false;
+  await button.listeners.click();
+  assert.deepEqual(calls, ['start', 'status', 'start', 'status']);
+  assert.equal(button.hidden, true);
+  assert.match(status.textContent, /已退款 NT\$80/);
+});
+
 function request(secondPhoto = new File([new Uint8Array([255, 216, 255, 0])], 'second.jpg')) {
   const form = new FormData();
   form.append('payload', JSON.stringify({

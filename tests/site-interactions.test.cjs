@@ -546,6 +546,20 @@ test('site initialization and permission-gated admin interactions', {
     ]);
   });
 
+  await t.test('screening result choices translate without replacing their inputs', async () => {
+    await open('/hiva/', 'administrator');
+    await evaluate(`setPageLanguage('en')`);
+    await waitFor(`document.documentElement.dataset.contentLanguage === 'en'`);
+    const choices = await evaluate(`Array.from(document.querySelectorAll('#screening-kit-picker input[type=radio]'))
+      .map(input => ({ value: input.value, text: input.parentElement.querySelector('span').textContent }))`);
+    assert.deepEqual(choices, [
+      { value: 'hiv_negative', text: 'HIV negative' },
+      { value: 'hiv_positive', text: 'HIV positive' },
+      { value: 'syphilis_negative', text: 'Syphilis negative' },
+      { value: 'syphilis_positive', text: 'Syphilis positive' }
+    ]);
+  });
+
   await t.test('questionnaire compresses a large noisy image using the actual browser JPEG encoder', async () => {
     await open('/hiva/', 'administrator');
     const result = await evaluate(`(async () => {
