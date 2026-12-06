@@ -99,7 +99,7 @@ values ('YOUR_AUTH_USER_UUID', 'YOUR_ASSIGNED_SCREENER_NUMBER');
 
 #### 試劑庫存與單據關聯
 
-依序套用 [試劑庫存](supabase/migrations/202611080007_kit_inventory.sql) 和 [問卷單據關聯](supabase/migrations/202611080008_screening_document_links.sql) migrations。本版使用獨立的站內庫存，沒有同步試算表或外部系統。若已有庫存帳，先確認切換日期及實際期初數量，避免兩邊重複登記。
+套用 [問卷單據關聯](supabase/migrations/202611080008_screening_document_links.sql) 前，必須先套用 [認證付款 migration](supabase/migrations/202611080004_verified_payments.sql) 和 [付款對帳 migration](supabase/migrations/202611080005_payment_reconciliation.sql)：前者建立付款訂單資料表，後者加入退款欄位。即使不啟用 LINE Pay 自動驗證，這兩個 migration 仍是單據關聯的 schema 前置條件。之後依序套用 [試劑庫存](supabase/migrations/202611080007_kit_inventory.sql) 和問卷單據關聯 migration。本版使用獨立的站內庫存，沒有同步試算表或外部系統。若已有庫存帳，先確認切換日期及實際期初數量，避免兩邊重複登記。
 
 - 管理員可授予「管理試劑庫存與採購單據」權限，不必同時授予問卷權限。從「試劑庫存」登記到貨、批號、數量與既有採購單號及供應商發票號碼；採購端可按批次核對耗用、報廢及更正，不顯示問卷編號或篩檢結果。
 - 庫存頁頂端按試劑顯示目前可用總量。歷史異動可按批號及台北日期查詢，並逐頁往回查看；日期篩選不會改變目前可用總量。
@@ -135,7 +135,7 @@ values ('YOUR_AUTH_USER_UUID', 'YOUR_ASSIGNED_SCREENER_NUMBER');
 
 #### 委派會計權限
 
-依序套用 [會計權限 migration](supabase/migrations/202611080009_accounting_access.sql) 和 [付款清單 migration](supabase/migrations/202611080010_accounting_payment_list.sql)，再發布網站。若尚未部署支援會計權限的 `screening-payments`，請先重新部署該函式。管理員可在工作人員管理為已核准、已同意隱私告知的人員勾選「查看會計資料與查證付款（不含篩檢資料）」。若只負責對帳，不需授予問卷、庫存或員工管理權限。
+依序套用 [會計權限 migration](supabase/migrations/202611080009_accounting_access.sql)、[付款清單 migration](supabase/migrations/202611080010_accounting_payment_list.sql) 和 [現金日結摘要 migration](supabase/migrations/202611080011_accounting_cash_day_total.sql)，再發布網站。若尚未部署支援會計權限的 `screening-payments`，請先重新部署該函式。管理員可在工作人員管理為已核准、已同意隱私告知的人員勾選「查看會計資料與查證付款（不含篩檢資料）」。若只負責對帳，不需授予問卷、庫存或員工管理權限。
 
 在「收款與對帳」可按日查閱現金流水，或依 LINE Pay **訂單建立日期**（台北時間，每次最多 31 天）及狀態查看清單和摘要。摘要反映符合條件的訂單目前的付款與累計退款狀態，不是款項確認日或退款日的入帳報表。仍可用完整的付款訂單 UUID（不是交易編號）精確查找，包括已解除關聯的訂單。會計查詢不回傳問卷編號、試劑類別、篩檢結果、照片或受檢者資料。未同時具備問卷查看權限的會計人員不能登記現金收款；現金更正、退款登記及問卷單據關聯仍限管理員。
 

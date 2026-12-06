@@ -90,6 +90,8 @@ returns void language sql as $body$
   select pg_temp.expect_accounting_error(
     $$select public.list_accounting_cash_events('2026-11-08')$$, '42501');
   select pg_temp.expect_accounting_error(
+    $$select public.get_accounting_cash_day_total('2026-11-08')$$, '42501');
+  select pg_temp.expect_accounting_error(
     $$select public.list_accounting_payment_orders('2026-12-09', '2026-12-09')$$, '42501');
 $body$;
 
@@ -106,6 +108,7 @@ declare
   payment jsonb := public.get_accounting_payment_order('00000000-0000-0000-0000-000000880091');
   first_page jsonb := public.list_accounting_cash_events('2026-11-08');
   second_page jsonb := public.list_accounting_cash_events('2026-11-08', (first_page -> -1 ->> 'id')::bigint);
+  cash_total text := public.get_accounting_cash_day_total('2026-11-08');
 begin
   if payment is distinct from jsonb_build_object(
     'id', '00000000-0000-0000-0000-000000880091', 'amount', 300, 'currency', 'TWD',
@@ -120,7 +123,9 @@ begin
       -> 'donor_receipt_reference') is distinct from 'null'::jsonb then
     raise exception 'Unexpected missing or detached order result';
   end if;
-  if jsonb_array_length(first_page) is distinct from 250
+  if cash_total is distinct from '753'
+    or public.get_accounting_cash_day_total('2026-11-09') is distinct from '3'
+    or jsonb_array_length(first_page) is distinct from 250
     or exists (
       select from jsonb_array_elements(first_page) with ordinality as row(event, n)
       where event is distinct from jsonb_build_object(
@@ -143,6 +148,15 @@ begin
     raise exception 'Accounting-only screener can read raw data';
   end if;
 end $$;
+
+select pg_temp.accounting_actor('b1');
+do $$
+begin
+  if public.get_accounting_cash_day_total('2026-11-08') is distinct from '753' then
+    raise exception 'Administrator cannot read the authoritative cash total';
+  end if;
+end $$;
+select pg_temp.accounting_actor('b2');
 
 do $$
 declare

@@ -54,6 +54,7 @@ function setup(role) {
     auth: { onAuthStateChange(fn) { signOut = () => fn('SIGNED_OUT'); } },
     rpc(name, data) {
       calls.push([name, { ...data }]);
+      if (name === 'get_accounting_cash_day_total') return client.aggregateResult ?? { data: '0', error: null };
       return client.result;
     },
     from(table) {
@@ -103,12 +104,15 @@ test('delegated accounting reads cash pages without actor IDs and cannot adjust 
   const cursor = '9007199254741999';
   client.rpc = (name, args) => {
     calls.push([name, { ...args }]);
+    if (name === 'get_accounting_cash_day_total') return { data: '200', error: null };
     return { data: args.p_after_id === '0' ? Array(250).fill({ ...row, id: cursor }) : [] };
   };
   await review.events.submit(event);
-  assert.deepEqual(calls, ['0', cursor].map(p_after_id => [
-    'list_accounting_cash_events', { p_day: '2026-12-05', p_after_id }
-  ]));
+  assert.deepEqual(calls, [
+    ['get_accounting_cash_day_total', { p_day: '2026-12-05' }],
+    ...['0', cursor].map(p_after_id => ['list_accounting_cash_events', { p_day: '2026-12-05', p_after_id }])
+  ]);
+  assert.match(nodes['cash-ledger-review-status'].textContent, /NT\$200/);
   const list = nodes['cash-ledger-events'];
   assert.match(list.children[0].textContent, /DON-42/);
   assert.doesNotMatch(list.children[0].textContent, /private-actor/);
@@ -196,7 +200,7 @@ test('administrator must look up the exact receipt before adjusting and sees the
   client.result = { error: null };
   rows.push({ action: 'refund', amount: 250 });
   await adjustment.events.submit(event);
-  assert.deepEqual(calls, [['record_cash_ledger_event', {
+  assert.deepEqual(calls.filter(([name]) => name === 'record_cash_ledger_event'), [['record_cash_ledger_event', {
     p_receipt: 'R-123', p_action: 'refund', p_amount: 250, p_request_id: 'id-1'
   }]]);
   assert.match(nodes['cash-ledger-adjustment-status'].textContent, /已登記退款/);
@@ -231,7 +235,7 @@ test('ambiguous adjustment only permits retrying the same receipt, operation, am
   adjustment.elements.amount.valueAsNumber = 0;
   client.result = { error: null };
   await adjustment.events.submit(event);
-  assert.deepEqual(calls, Array(2).fill(['record_cash_ledger_event', {
+  assert.deepEqual(calls.filter(([name]) => name === 'record_cash_ledger_event'), Array(2).fill(['record_cash_ledger_event', {
     p_receipt: 'R-1', p_action: 'correct', p_amount: 0, p_request_id: 'id-1'
   }]));
   assert.equal(lookup.elements.receipt.readOnly, false);
@@ -294,16 +298,21 @@ test('lookup never enables adjustments on missing, incomplete or stale reads', a
   assert.equal(adjustment.hidden, true);
 });
 
-test('administrator daily totals apply signed ledger movements within Taiwan dates and clear on sign-out', async () => {
-  const { nodes, review, client, ranges, signOut } = setup('administrator');
+test('administrator daily totals use the authoritative aggregate within Taiwan dates and clear on sign-out', async () => {
+  const { nodes, review, client, ranges, calls, signOut } = setup('administrator');
   const day = review.elements.date;
   day.value = '2026-12-05';
   client.rows = { data: [
     { receipt: 'R-1', action: 'receive', amount: 200, delta: 200, recorded_at: '2026-12-04T18:00:00Z' },
     { receipt: 'R-1', action: 'refund', amount: 50, delta: -50, recorded_at: '2026-12-05T08:00:00Z' }
   ] };
+  client.rpc = (name, args) => {
+    calls.push([name, { ...args }]);
+    return client.aggregateResult ?? { data: '150', error: null };
+  };
   await review.events.submit(event);
   assert.deepEqual(ranges, ['2026-12-04T16:00:00.000Z', '2026-12-05T16:00:00.000Z']);
+  assert.deepEqual(calls, [['get_accounting_cash_day_total', { p_day: '2026-12-05' }]]);
   assert.match(nodes['cash-ledger-review-status'].textContent, /NT\$150/);
   assert.equal(nodes['cash-ledger-events'].children.length, 2);
   const opening = nodes['cash-ledger-opening'];
@@ -317,7 +326,7 @@ test('administrator daily totals apply signed ledger movements within Taiwan dat
   counted.valueAsNumber = 250;
   counted.events.input();
   assert.match(difference.textContent, /帳實相符/);
-  client.rows = { error: {} };
+  client.aggregateResult = { data: null, error: {} };
   await review.events.submit(event);
   assert.equal(nodes['cash-ledger-count'].hidden, true);
   signOut();

@@ -61,10 +61,10 @@ document.addEventListener('DOMContentLoaded', () => {
       difference.textContent = '請輸入期初零用金及實際盤點金額。';
       return;
     }
-    const expected = start + dayTotal;
-    const delta = actual - expected;
-    difference.textContent = `預期現金 ${nt(expected)}｜${delta === 0 ? '帳實相符'
-      : `${delta > 0 ? '現金多出' : '現金短少'} ${nt(Math.abs(delta))}`}`;
+    const expected = BigInt(start) + dayTotal;
+    const delta = BigInt(actual) - expected;
+    difference.textContent = `預期現金 ${nt(expected)}｜${delta === 0n ? '帳實相符'
+      : `${delta > 0n ? '現金多出' : '現金短少'} ${nt(delta > 0n ? delta : -delta)}`}`;
   }
 
   function clearCount(resetInputs = false) {
@@ -294,10 +294,16 @@ document.addEventListener('DOMContentLoaded', () => {
       show(reviewStatus, '請選擇登記日期。');
       return;
     }
-    const rows = [];
-    let after = '0';
     show(reviewStatus, '正在讀取現金紀錄…');
     try {
+      const { data: aggregate, error: aggregateError } = await client.rpc('get_accounting_cash_day_total', { p_day: day });
+      if (!isCurrent()) return;
+      if (aggregateError || typeof aggregate !== 'string' || !/^-?\d+$/.test(aggregate)) {
+        throw new Error('Cash ledger total unavailable');
+      }
+      const total = BigInt(aggregate);
+      const rows = [];
+      let after = '0';
       for (let offset = 0; ; offset += pageSize) {
         const { data, error } = await (canAdjust ? client.from('cash_ledger_events')
           .select('receipt,action,amount,delta,recorded_at,actor_id')
@@ -315,7 +321,6 @@ document.addEventListener('DOMContentLoaded', () => {
           after = next;
         }
       }
-      const total = rows.reduce((sum, row) => sum + row.delta, 0);
       for (const row of rows) {
         const item = document.createElement('li');
         item.textContent = `${timeFormat.format(new Date(row.recorded_at))}｜${row.receipt}｜${labels[row.action]} NT$${row.amount}｜淨額變動 ${row.delta > 0 ? '+' : ''}${row.delta}`
