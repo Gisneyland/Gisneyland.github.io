@@ -84,6 +84,11 @@ document.addEventListener('DOMContentLoaded', () => {
   const nextPageButton = document.getElementById('next-page');
   const pageStatus = document.getElementById('page-status');
   const searchInput = document.getElementById('search-responses');
+  const recordsDateStart = document.getElementById('records-date-start');
+  const recordsDateEnd = document.getElementById('records-date-end');
+  const recordsDateError = document.getElementById('records-date-error');
+  const recordsColumnFilters = [...document.querySelectorAll('[data-records-column-filter]')];
+  const recordsQuickFilters = [...document.querySelectorAll('[data-records-quick-filter]')];
   const nationalitySearch = document.getElementById('nationality-filter-search');
   const nationalityOptions = document.getElementById('nationality-filter-options');
   const selectedNationalityContainer = document.getElementById('nationality-filter-selected');
@@ -821,9 +826,27 @@ document.addEventListener('DOMContentLoaded', () => {
       nextTab.focus();
     });
   });
+  window.addEventListener('hashchange', () => {
+    const tab = cashShortcutTab();
+    if (tab) selectAdminTab(tab);
+  });
   previousPageButton.addEventListener('click', () => changePage(-1));
   nextPageButton.addEventListener('click', () => changePage(1));
-  searchInput.addEventListener('input', () => { currentPage = 1; renderResponses(); });
+  function updateRecordsFilters() {
+    currentPage = 1;
+    renderResponses();
+  }
+  searchInput.addEventListener('input', updateRecordsFilters);
+  recordsColumnFilters.forEach(input => input.addEventListener('input', updateRecordsFilters));
+  [recordsDateStart, recordsDateEnd].forEach(input => input.addEventListener('change', updateRecordsFilters));
+  document.getElementById('reset-records-date').addEventListener('click', () => {
+    resetRecordsDateRange();
+    updateRecordsFilters();
+  });
+  document.querySelector('.records-date-link').addEventListener('click', event => {
+    event.preventDefault();
+    recordsDateStart.focus();
+  });
   nationalitySearch.addEventListener('input', filterNationalityOptions);
   nationalityOptions.addEventListener('change', event => {
     const checkbox = event.target;
@@ -848,6 +871,11 @@ document.addEventListener('DOMContentLoaded', () => {
   consultationFilter.addEventListener('change', () => { currentPage = 1; loadResponses(); });
   statusFilter?.addEventListener('change', () => { currentPage = 1; renderResponses(); });
   uploadFilter?.addEventListener('change', () => { currentPage = 1; renderResponses(); });
+  recordsQuickFilters.forEach(button => button.addEventListener('click', () => {
+    applyRecordsQuickFilter(button.dataset.recordsQuickFilter);
+    currentPage = 1;
+    renderResponses();
+  }));
   selectAllResponses?.addEventListener('change', () => {
     getFilteredResponses().forEach(response => {
       if (selectAllResponses.checked) selectedResponseIds.add(response.id);
@@ -875,12 +903,11 @@ document.addEventListener('DOMContentLoaded', () => {
   initializeExternalLinkSettings();
   mapModeControls.forEach(control => control.addEventListener('change', () => { currentPage = 1; renderResponses(); }));
   [screeningRangeStart, screeningRangeEnd].forEach(input => {
-    input.addEventListener('change', () => { currentPage = 1; renderResponses(); });
+    input.addEventListener('change', updateRecordsFilters);
   });
   resetScreeningRangeButton.addEventListener('click', () => {
     resetScreeningDateRange();
-    currentPage = 1;
-    renderResponses();
+    updateRecordsFilters();
   });
   taskFilter?.addEventListener('change', () => { currentPage = 1; renderResponses(); });
   document.getElementById('place-filter-clear')?.addEventListener('click', () => selectMapPlace(null));
@@ -921,7 +948,14 @@ document.addEventListener('DOMContentLoaded', () => {
     if (event.target === dialog) requestCloseDialog();
   });
 
+  const setPaymentOrderLookupAccess = initializePaymentOrderLookup();
   window.questionnaireSupabase.auth.onAuthStateChange(event => {
+    if (event === 'SIGNED_OUT') {
+      responseDetails.querySelector(':scope > .payment-reconciliation')?.remove();
+      responseDetails.querySelectorAll(':scope > .response-stock-link, :scope > .response-document-link')
+        .forEach(panel => panel.remove());
+      setPaymentOrderLookupAccess(false);
+    }
     if (event === 'PASSWORD_RECOVERY') {
       showAuthForm(passwordUpdateForm);
       backFromPasswordUpdateButton.hidden = false;
@@ -942,7 +976,13 @@ document.addEventListener('DOMContentLoaded', () => {
     if (selectedTab.id === 'admin-tab-questionnaire') {
       window.requestAnimationFrame(() => screeningMap?.invalidateSize());
     }
+
     if (selectedTab.id === 'admin-tab-settings') refreshScreeningPlanOutlook();
+  }
+
+  function cashShortcutTab() {
+    if (window.location.hash !== '#cash-ledger') return null;
+    return adminTabs.find(tab => tab.id === 'admin-tab-payments' && !tab.hidden && !tab.disabled);
   }
 
   async function loadSession() {
@@ -1001,6 +1041,18 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function showDashboard(session, profile) {
+    const canReconcile = canReconcilePayments(profile);
+    const accountChanged = dashboard.hidden || activeUser?.id !== session.user.id;
+    if (accountChanged || !canReconcile) {
+      responseDetails.querySelector(':scope > .payment-reconciliation')?.remove();
+      responseDetails.querySelector(':scope > .response-document-link')?.remove();
+    }
+    if (accountChanged || !window.StaffAccess.canAccess(profile, 'questionnaire.read')
+      || !window.StaffAccess.canAccess(profile, 'questionnaire.consultation')) {
+      responseDetails.querySelector(':scope > .response-stock-link')?.remove();
+    }
+    const canReadAccounting = window.StaffAccess.canAccess(profile, 'accounting.read');
+    setPaymentOrderLookupAccess(canReadAccounting, accountChanged);
     activeStaffProfile = profile;
     loginPanel.hidden = true;
     dashboard.hidden = false;
@@ -1026,9 +1078,12 @@ document.addEventListener('DOMContentLoaded', () => {
     responseBatch?.setEnabled(canEditResponses);
     const canManageContent = isApproved && hasConsent && window.StaffAccess.canAccess(profile, 'site_content.manage');
     const canManageStaff = isApproved && hasConsent && window.StaffAccess.canAccess(profile, 'staff.manage');
+    const canReceiveCash = isApproved && hasConsent && ['administrator', 'screener'].includes(profile.account_role);
     const access = new Map([
       ['admin-tab-questionnaire', canRead],
       ['admin-tab-content', canManageContent],
+      ['admin-tab-payments', canReceiveCash || canReadAccounting],
+      ['admin-tab-inventory', window.StaffAccess.canAccess(profile, 'inventory.manage')],
       ['admin-tab-settings', isApproved && hasConsent]
     ]);
     adminTabs.forEach(tab => { tab.hidden = !access.get(tab.id); });
@@ -1056,10 +1111,14 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    const selected = adminTabs.find(tab => !tab.hidden && tab.id === 'admin-tab-questionnaire')
+    const selected = (accountChanged ? cashShortcutTab() : null)
+      || (!accountChanged && adminTabs.find(tab => !tab.hidden && tab.getAttribute('aria-selected') === 'true'))
+      || adminTabs.find(tab => !tab.hidden && tab.id === 'admin-tab-questionnaire')
       || adminTabs.find(tab => !tab.hidden);
     if (selected) selectAdminTab(selected);
-    if (!canRead) showStatus(dashboardStatus, canManageStaff ? '你可以從「設定」管理工作人員帳號與權限。' : '帳號已核准，請聯絡管理員設定後台權限。');
+    if (!canRead) showStatus(dashboardStatus, canManageStaff ? '你可以從「設定」管理工作人員帳號與權限。'
+      : canReadAccounting ? '你可以從「收款與對帳」查看現金日結及查證 LINE Pay 訂單。'
+      : canReceiveCash ? '你可以從「收款與對帳」登記現金。' : '帳號已核准，請聯絡管理員設定後台權限。');
   }
 
   async function saveAccountProfile(event) {
@@ -1681,6 +1740,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function showLogin() {
     activeStaffProfile = null;
+    responseDetails.querySelector(':scope > .payment-reconciliation')?.remove();
+    setPaymentOrderLookupAccess(false);
     responseBatch?.setEnabled(false);
     screeningPlanEditable = false;
     document.dispatchEvent(new CustomEvent('screening-plan-calendar-change', { detail: null }));
@@ -1742,8 +1803,15 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function renderResponses() {
-    const filtered = getFilteredResponses();
-    renderScreeningAnalytics(filtered, getFilteredResponses({ ignorePlace: true }));
+    const recordsRange = getRecordsDateRange();
+    recordsDateError.hidden = !recordsRange.invalid;
+    [recordsDateStart, recordsDateEnd].forEach(input => {
+      if (recordsRange.invalid) input.setAttribute('aria-invalid', 'true');
+      else input.removeAttribute('aria-invalid');
+    });
+    const filtered = getFilteredResponses({ recordsRange });
+    renderRecordsQuickFilters(recordsRange);
+    renderScreeningAnalytics(filtered, getFilteredResponses({ forMap: true }));
     renderTaskFilterOptions();
     renderPlaceFilterChip();
     renderActiveFilters();
@@ -1757,7 +1825,7 @@ document.addEventListener('DOMContentLoaded', () => {
     nextPageButton.disabled = currentPage >= totalPages;
 
     responseBody.replaceChildren();
-    emptyState.hidden = filtered.length !== 0;
+    emptyState.hidden = recordsRange.invalid || filtered.length !== 0;
     visibleResponses.forEach(response => {
       const data = response.response_data || {};
       const nationalities = getResponseNationalities(response).map(formatNationalityLabel);
@@ -1773,18 +1841,21 @@ document.addEventListener('DOMContentLoaded', () => {
         : '<span class="consultation-code-badge is-pending">待處理</span>';
       row.innerHTML = `
         <td class="admin-select-cell"><input type="checkbox" data-select-response aria-label="選取 ${escapeHtml(formatDate(response.created_at))} 的資料"${selectedResponseIds.has(response.id) ? ' checked' : ''}></td>
-        <td>${escapeHtml(formatDate(response.created_at))}</td>
-        <td>${consultationCodeCell}</td>
+        <td>${escapeHtml(formatDate(response.created_at))}
+          <button type="button" class="admin-button secondary records-details" aria-label="查看詳情：${escapeHtml(formatDate(response.created_at))}">查看詳情</button>
+        </td>
+        <td class="records-wide-column">${consultationCodeCell}</td>
         <td>${renderUploadStatusCell(response, uploadState)}${renderTaskChips(response)}</td>
-        <td>${escapeHtml(data.screener || '未填寫')}</td>
+        <td class="records-wide-column">${escapeHtml(data.screener || '未填寫')}</td>
         <td>${escapeHtml(data.screening_place || '未填寫')}</td>
-        <td>${escapeHtml(nationalities.join('、') || '未填寫')}</td>
+        <td class="records-wide-column">${escapeHtml(nationalities.join('、') || '未填寫')}</td>
       `;
       let lastPointerType = '';
       const openDetails = () => {
         if (!dialog.open) showResponse(response);
       };
       const selectCell = row.querySelector('.admin-select-cell');
+      row.querySelector('.records-details').addEventListener('click', openDetails);
       ['click', 'dblclick', 'keydown', 'pointerdown'].forEach(type => selectCell.addEventListener(type, event => event.stopPropagation()));
       selectCell.querySelector('input').addEventListener('change', event => {
         if (event.target.checked) selectedResponseIds.add(response.id);
@@ -1797,7 +1868,7 @@ document.addEventListener('DOMContentLoaded', () => {
       });
       row.addEventListener('dblclick', openDetails);
       row.addEventListener('keydown', event => {
-        if (event.key !== 'Enter' && event.key !== ' ') return;
+        if (event.target !== row || (event.key !== 'Enter' && event.key !== ' ')) return;
         event.preventDefault();
         openDetails();
       });
@@ -1821,7 +1892,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const entries = CdcUploadModel.getCodeEntries(response);
     if (!entries.length) return badge;
     const details = entries.map(entry => `<span class="upload-code-entry ${entry.uploaded_at ? 'is-uploaded' : 'is-pending'}" title="${entry.uploaded_at ? `已於 ${escapeHtml(formatDate(entry.uploaded_at))} 上傳` : '尚未上傳'}">${escapeHtml(entry.code)}→${escapeHtml(CdcUploadModel.unitLabel(entry, localBureaus))}${entry.uploaded_at ? ' ✓' : ''}</span>`).join('');
-    return `${badge}<div class="upload-code-list">${details}</div>`;
+    return `${badge}<div class="upload-code-list records-wide-column">${details}</div>`;
   }
 
   function getResponseTasks(response) {
@@ -2458,21 +2529,70 @@ document.addEventListener('DOMContentLoaded', () => {
     return response.status === 'draft';
   }
 
-  function getFilteredResponses({ ignorePlace = false } = {}) {
-    const rangeStart = parseTaipeiDateTime(screeningRangeStart.value, false);
-    const rangeEnd = parseTaipeiDateTime(screeningRangeEnd.value, true);
+  function getRecordsDateRange() {
+    const start = recordsDateStart.value ? Date.parse(`${recordsDateStart.value}T00:00:00+08:00`) : -Infinity;
+    const end = recordsDateEnd.value ? Date.parse(`${recordsDateEnd.value}T23:59:59.999+08:00`) : Infinity;
+    return { start, end, invalid: Number.isNaN(start) || Number.isNaN(end) || end < start };
+  }
+
+  function resetRecordsDateRange() {
+    recordsDateStart.value = '';
+    recordsDateEnd.value = '';
+  }
+
+  function recordsQuickFilterActive(key) {
+    return key === 'draft'
+      ? statusFilter.value === 'draft' && uploadFilter.value === 'all'
+      : statusFilter.value === 'all' && uploadFilter.value === key;
+  }
+
+  function applyRecordsQuickFilter(key) {
+    const active = recordsQuickFilterActive(key);
+    statusFilter.value = !active && key === 'draft' ? 'draft' : 'all';
+    uploadFilter.value = !active && key !== 'draft' ? key : 'all';
+  }
+
+  function renderRecordsQuickFilters(recordsRange) {
+    const counts = { draft: 0, 'needs-code': 0, 'needs-upload': 0 };
+    getFilteredResponses({ recordsRange, ignoreWorkflow: true }).forEach(response => {
+      const key = isDraftResponse(response) ? 'draft' : CdcUploadModel.getUploadState(response).key;
+      if (Object.hasOwn(counts, key)) counts[key]++;
+    });
+    recordsQuickFilters.forEach(button => {
+      const key = button.dataset.recordsQuickFilter;
+      button.querySelector('span').textContent = String(counts[key]);
+      button.setAttribute('aria-pressed', String(recordsQuickFilterActive(key)));
+    });
+  }
+
+  function getFilteredResponses({ forMap = false, recordsRange = forMap ? null : getRecordsDateRange(), ignoreWorkflow = false } = {}) {
     const mapMode = document.querySelector('input[name="screening-map-mode"]:checked')?.value || 'all';
-    const rangeValid = rangeStart !== null && rangeEnd !== null && rangeEnd >= rangeStart;
     const keyword = searchInput.value.trim().toLowerCase();
+    const columnFilters = forMap ? [] : recordsColumnFilters
+      .map(input => [input.dataset.recordsColumnFilter, input.value.trim().toLowerCase()])
+      .filter(([, value]) => value);
+    if (recordsRange?.invalid) return [];
+    const hasRecordsRange = recordsRange && (recordsRange.start !== -Infinity || recordsRange.end !== Infinity);
+    const mapStart = forMap ? null : parseTaipeiDateTime(screeningRangeStart.value, false);
+    const mapEnd = forMap ? null : parseTaipeiDateTime(screeningRangeEnd.value, true);
+    const hasSharedRange = mapStart !== null && mapEnd !== null && mapEnd >= mapStart;
     return responses.filter(response => {
       const data = response.response_data || {};
       const nationalities = getResponseNationalities(response);
       const nationalityNames = nationalities.map(formatNationalityLabel);
-      const searchable = [getConsultationCode(response), data.screener, data.screening_place, ...nationalities, ...nationalityNames]
+      const consultationCode = getConsultationCode(response);
+      const searchable = [consultationCode, data.screener, data.screening_place, ...nationalities, ...nationalityNames]
         .filter(Boolean)
         .join(' ')
         .toLowerCase();
-      const hasConsultCode = Boolean(getConsultationCode(response));
+      const hasConsultCode = Boolean(consultationCode);
+      const columnText = {
+        code: consultationCode || '待處理',
+        screener: data.screener || '未填寫',
+        place: data.screening_place || '未填寫',
+        nationality: [...nationalities, ...nationalityNames].join(' ') || '未填寫'
+      };
+      const matchesColumns = columnFilters.every(([column, value]) => String(columnText[column]).toLowerCase().includes(value));
       const matchesNationality = selectedNationalities.size === 0
         || nationalities.some(country => selectedNationalities.has(country));
       const uploadState = CdcUploadModel.getUploadState(response);
@@ -2482,18 +2602,20 @@ document.addEventListener('DOMContentLoaded', () => {
         || (uploadFilter.value === 'needs-upload' && uploadState.key === 'needs-upload')
         || (/^needs-upload-/.test(uploadFilter.value) && uploadState.key === 'needs-upload'
           && uploadState.pending.some(entry => entry.unit === uploadFilter.value.slice('needs-upload-'.length)));
-      const submittedAt = new Date(response.created_at).getTime();
-      const matchesRange = !rangeValid || (Number.isFinite(submittedAt) && submittedAt >= rangeStart && submittedAt <= rangeEnd);
-      const matchesPlace = ignorePlace || !selectedMapPlace || placeKey(findScreeningPlace(response)) === selectedMapPlace;
+      const submittedAt = hasRecordsRange || hasSharedRange ? Date.parse(response.created_at) : NaN;
+      const matchesRange = !hasRecordsRange || (submittedAt >= recordsRange.start && submittedAt <= recordsRange.end);
+      const matchesSharedRange = !hasSharedRange || (submittedAt >= mapStart && submittedAt <= mapEnd);
+      const matchesPlace = forMap || !selectedMapPlace || placeKey(findScreeningPlace(response)) === selectedMapPlace;
       const matchesTask = matchesTaskFilter(response);
       const matchesMode = matchesScreeningMode(response, mapMode);
       const matchesStatus = !statusFilter || statusFilter.value === 'all'
         || (statusFilter.value === 'draft') === isDraftResponse(response);
       return (!keyword || searchable.includes(keyword))
+        && matchesColumns
         && matchesNationality
-        && matchesStatus
-        && matchesUpload
+        && (ignoreWorkflow || (matchesStatus && matchesUpload))
         && matchesRange
+        && matchesSharedRange
         && matchesPlace
         && matchesTask
         && matchesMode
@@ -2862,9 +2984,22 @@ document.addEventListener('DOMContentLoaded', () => {
       const start = formatTaipeiDateTime(screeningDateBounds.start);
       const end = formatTaipeiDateTime(screeningDateBounds.end);
       if (screeningRangeStart.value !== start || screeningRangeEnd.value !== end) {
-        filters.push({ label: `時間：${screeningRangeStart.value.replace('T', ' ')} ～ ${screeningRangeEnd.value.replace('T', ' ')}`, clear: resetScreeningDateRange });
+        filters.push({
+          label: `共用時間：${screeningRangeStart.value.replace('T', ' ')} ～ ${screeningRangeEnd.value.replace('T', ' ')}`,
+          clear: resetScreeningDateRange
+        });
       }
     }
+    if (recordsDateStart.value || recordsDateEnd.value) {
+      filters.push({
+        label: `送出日期：${recordsDateStart.value || '不限'} ～ ${recordsDateEnd.value || '不限'}`,
+        clear: resetRecordsDateRange
+      });
+    }
+    recordsColumnFilters.forEach(input => {
+      const value = input.value.trim();
+      if (value) filters.push({ label: `${input.labels[0].textContent}：${value}`, clear: () => { input.value = ''; } });
+    });
     const mode = mapModeControls.find(control => control.checked)?.value;
     if (mode && mode !== 'all') {
       filters.push({ label: `篩檢類型：${mode === 'hiv' ? 'HIV' : '梅毒'}`, clear: () => { mapModeControls.find(control => control.value === 'all').checked = true; } });
@@ -3269,6 +3404,24 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     responseDetails.querySelectorAll(':scope > .response-editor').forEach(section => { section.dataset.tab = 'edit'; section.open = true; });
     responseDetails.querySelectorAll(':scope > .consultation-workflow, :scope > .consultation-frame-panel').forEach(section => { section.dataset.tab = 'consult'; });
+    const paymentPanel = buildPaymentReconciliation();
+    if (paymentPanel) responseDetails.append(paymentPanel);
+    const relatedProfile = activeStaffProfile;
+    const relatedUser = activeUser?.id;
+    const relatedCurrent = () => isCurrentDialog(response) && relatedUser === activeUser?.id;
+    const stockPanel = window.KitInventory?.build(response, relatedProfile, () => relatedCurrent()
+      && window.StaffAccess.canAccess(activeStaffProfile, 'questionnaire.read')
+      && window.StaffAccess.canAccess(activeStaffProfile, 'questionnaire.consultation'));
+    const documentPanel = window.ScreeningDocuments?.build(response, relatedProfile, () => relatedCurrent()
+      && canReconcilePayments(activeStaffProfile));
+    if (stockPanel) {
+      stockPanel.classList.add('response-stock-link');
+      responseDetails.append(stockPanel);
+    }
+    if (documentPanel) {
+      documentPanel.classList.add('response-document-link');
+      responseDetails.append(documentPanel);
+    }
     const hasPhotos = Boolean(data.screening_photos && typeof data.screening_photos === 'object' && Object.keys(data.screening_photos).length);
     const canEditPhotos = window.StaffAccess.canAccess(activeStaffProfile, 'questionnaire.consultation');
     if (canEditPhotos) responseDetails.append(buildPhotoUploader(response));
@@ -3276,7 +3429,315 @@ document.addEventListener('DOMContentLoaded', () => {
     updateDialogHeader(response);
     if (!dialog.open) dialog.showModal();
     dialog.scrollTop = 0;
+    if (paymentPanel) loadPaymentReconciliation(response, paymentPanel);
     appendScreeningPhotos(data.screening_photos).catch(() => {});
+  }
+
+  function canReconcilePayments(profile) {
+    return profile?.account_role === 'administrator'
+      && profile.approval_status === 'approved' && Boolean(profile.privacy_consent_at);
+  }
+
+  function paymentOrderQuery() {
+    return window.questionnaireSupabase.from('screening_payment_orders')
+      .select('id,kind,amount,currency,method_label,transaction_id,confirmed_at,refunded_amount,last_checked_at,created_at');
+  }
+
+  function initializePaymentOrderLookup() {
+    const panel = document.getElementById('payment-order-lookup');
+    const form = document.getElementById('payment-order-lookup-form');
+    const input = document.getElementById('payment-order-lookup-id');
+    const status = document.getElementById('payment-order-lookup-status');
+    const list = document.getElementById('payment-order-lookup-result');
+    const browse = initializePaymentOrderBrowse(panel);
+    let generation = 0;
+
+    function clearResult() {
+      generation++;
+      list.replaceChildren();
+      status.textContent = '';
+      status.hidden = true;
+    }
+
+    input.addEventListener('input', clearResult);
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      const userId = activeUser?.id;
+      if (panel.hidden || !userId || !window.StaffAccess.canAccess(activeStaffProfile, 'accounting.read')) return;
+      clearResult();
+      const lookup = generation;
+      const isCurrent = () => lookup === generation && !panel.hidden
+        && userId === activeUser?.id && window.StaffAccess.canAccess(activeStaffProfile, 'accounting.read');
+      const orderId = input.value.trim().toLowerCase();
+      if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(orderId)) {
+        showStatus(status, '請輸入完整的付款訂單 UUID。', true);
+        return;
+      }
+      const readOrder = () => window.questionnaireSupabase.rpc('get_accounting_payment_order', { p_order_id: orderId });
+      showStatus(status, '正在查詢付款訂單。');
+      try {
+        const { data, error } = await readOrder();
+        if (!isCurrent()) return;
+        if (error) throw error;
+        if (!data) {
+          showStatus(status, '查無此付款訂單。請確認輸入的是訂單 UUID，而非交易編號。');
+          return;
+        }
+        appendPaymentOrder(list, data, { isCurrent, readOrder, accounting: true, onUpdated: browse.invalidateSummary });
+        status.hidden = true;
+      } catch {
+        if (isCurrent()) showStatus(status, '無法查詢付款訂單，請稍後再試。', true);
+      }
+    });
+
+    return (allowed, accountChanged = false) => {
+      panel.hidden = !allowed;
+      browse.setAccess(allowed, accountChanged);
+      if (!allowed || accountChanged) {
+        clearResult();
+        input.value = '';
+        panel.open = false;
+      }
+    };
+  }
+
+  function initializePaymentOrderBrowse(panel) {
+    const form = document.getElementById('payment-order-browse-form');
+    const start = document.getElementById('payment-order-browse-start');
+    const end = document.getElementById('payment-order-browse-end');
+    const orderState = document.getElementById('payment-order-browse-state');
+    const status = document.getElementById('payment-order-browse-status');
+    const summary = document.getElementById('payment-order-browse-summary');
+    const list = document.getElementById('payment-order-browse-result');
+    const next = document.getElementById('payment-order-browse-next');
+    let generation = 0;
+    let filters;
+    let cursor;
+    let page = 0;
+
+    function clear() {
+      generation++;
+      filters = cursor = null;
+      page = 0;
+      list.replaceChildren();
+      status.textContent = summary.textContent = '';
+      status.hidden = summary.hidden = next.hidden = true;
+      next.disabled = false;
+    }
+
+    function invalidateSummary() {
+      if ((!page && !next.disabled) || !filters) return;
+      cursor = null;
+      next.hidden = true;
+      summary.hidden = true;
+      // Ignore any pending browse response taken before reconciliation.
+      if (next.disabled) {
+        generation++;
+        next.disabled = false;
+      }
+      showStatus(status, '對帳後，訂單狀態及合計可能已變更。請重新查詢以刷新列表及合計。');
+    }
+
+    async function loadPage() {
+      const userId = activeUser?.id;
+      if (!filters || panel.hidden || !userId || !window.StaffAccess.canAccess(activeStaffProfile, 'accounting.read')) return;
+      const request = ++generation;
+      const isCurrent = () => request === generation && !panel.hidden
+        && userId === activeUser?.id && window.StaffAccess.canAccess(activeStaffProfile, 'accounting.read');
+      list.replaceChildren();
+      summary.hidden = true;
+      next.disabled = true;
+      showStatus(status, '正在查詢 LINE Pay 訂單。');
+      try {
+        const { data, error } = await window.questionnaireSupabase.rpc('list_accounting_payment_orders', {
+          ...filters,
+          p_before_created_at: cursor?.created_at ?? null,
+          p_before_id: cursor?.id ?? null
+        });
+        if (!isCurrent()) return;
+        if (error) throw error;
+        const { orders, summary: totals, next_cursor: nextCursor } = data;
+        summary.textContent = `全部符合條件（不限本頁）：${totals.order_count} 筆｜待確認 ${totals.pending_count} 筆（不計入已收）｜已確認收款 TWD ${totals.confirmed_gross}｜累計退款 TWD ${totals.refunded_total}｜淨額 TWD ${totals.net}`;
+        summary.hidden = false;
+        page++;
+        cursor = nextCursor;
+        next.hidden = !cursor;
+        for (const order of orders) {
+          appendPaymentOrder(list, order, {
+            isCurrent,
+            readOrder: () => window.questionnaireSupabase.rpc('get_accounting_payment_order', { p_order_id: order.id }),
+            accounting: true,
+            onUpdated: invalidateSummary
+          });
+        }
+        showStatus(status, orders.length ? `第 ${page} 頁，顯示 ${orders.length} 筆。`
+          : page === 1 ? '沒有符合條件的訂單。' : '沒有更多符合條件的訂單；資料可能已更新。');
+      } catch {
+        if (isCurrent()) showStatus(status, '無法載入 LINE Pay 訂單，請稍後再試。', true);
+      } finally {
+        if (isCurrent()) next.disabled = false;
+      }
+    }
+
+    form.addEventListener('input', clear);
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      clear();
+      const days = (Date.parse(`${end.value}T00:00:00Z`) - Date.parse(`${start.value}T00:00:00Z`)) / 86400000;
+      if (!Number.isInteger(days) || days < 0 || days > 30) {
+        showStatus(status, '請選擇有效的日期範圍，最多 31 天（含起訖日）。', true);
+        return;
+      }
+      filters = { p_start_day: start.value, p_end_day: end.value, p_status: orderState.value };
+      return loadPage();
+    });
+    next.addEventListener('click', () => {
+      if (cursor && !next.disabled) return loadPage();
+    });
+
+    function setAccess(allowed, accountChanged) {
+      if (!allowed || accountChanged) {
+        clear();
+        start.value = end.value = '';
+        orderState.value = 'all';
+      }
+      if (allowed && !start.value && !end.value) {
+        const { year, month, day } = getTaipeiParts();
+        start.value = end.value = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      }
+    }
+    return { setAccess, invalidateSummary };
+  }
+
+  function buildPaymentReconciliation() {
+    if (!canReconcilePayments(activeStaffProfile)) return null;
+    const panel = document.createElement('details');
+    panel.className = 'response-section payment-reconciliation';
+    panel.dataset.tab = 'overview';
+    panel.open = true;
+    const heading = document.createElement('summary');
+    heading.className = 'response-section-title';
+    heading.textContent = '付款對帳（僅限管理員）';
+    const note = document.createElement('p');
+    note.textContent = '對帳只查詢付款平台並更新紀錄，不會請款或退款。';
+    const status = document.createElement('p');
+    status.className = 'admin-status';
+    status.setAttribute('role', 'status');
+    status.textContent = '正在載入付款紀錄。';
+    const list = document.createElement('dl');
+    list.className = 'response-details';
+    panel.append(heading, note, status, list);
+    return panel;
+  }
+
+  async function loadPaymentReconciliation(response, panel) {
+    const [, , status, list] = panel.children;
+    const userId = activeUser?.id;
+    // The panel identity also changes when the same response is reopened or re-rendered.
+    const isCurrent = () => Boolean(userId) && userId === activeUser?.id
+      && canReconcilePayments(activeStaffProfile) && isCurrentDialog(response) && panel.parentElement === responseDetails;
+    if (!isCurrent()) return;
+    const orderQuery = () => paymentOrderQuery().eq('response_id', response.id);
+    try {
+      // One order per screening kind; only read orders belonging to this response.
+      const { data, error } = await orderQuery().order('created_at', { ascending: false });
+      if (!isCurrent()) return;
+      if (error) throw error;
+      if (!data?.length) {
+        showStatus(status, '沒有可查閱的付款紀錄。問卷中的捐款填報不代表已付款。');
+        return;
+      }
+      data.forEach(order => appendPaymentOrder(list, order, {
+        isCurrent,
+        readOrder: () => orderQuery().eq('id', order.id).single()
+      }));
+      status.hidden = true;
+    } catch {
+      if (isCurrent()) showStatus(status, '無法載入付款紀錄，請確認權限或重新開啟紀錄。', true);
+    }
+  }
+
+  function appendPaymentOrder(list, order, { isCurrent, readOrder, accounting = false, onUpdated }) {
+    const orderId = order.id;
+    const term = document.createElement('dt');
+    const description = document.createElement('dd');
+    const summary = document.createElement('p');
+    const reconcile = document.createElement('button');
+    reconcile.type = 'button';
+    reconcile.className = 'admin-button secondary';
+    reconcile.textContent = '查詢並對帳';
+    function render(current) {
+      term.textContent = accounting ? 'LINE Pay' : current.kind === 'hiv' ? 'HIV' : current.kind === 'syphilis' ? '梅毒' : '已解除問卷關聯';
+      reconcile.setAttribute('aria-label', `查詢並對帳：${accounting ? orderId : term.textContent}`);
+      renderPaymentOrder(summary, current, accounting);
+    }
+    render(order);
+    const orderStatus = document.createElement('p');
+    orderStatus.className = 'admin-status';
+    orderStatus.setAttribute('role', 'status');
+    orderStatus.hidden = true;
+    reconcile.addEventListener('click', async () => {
+      if (!isCurrent() || reconcile.disabled) return;
+      reconcile.disabled = true;
+      showStatus(orderStatus, '正在查詢付款平台。');
+      try {
+        const { data: result, error: invokeError } = await window.questionnaireSupabase.functions.invoke('screening-payments', {
+          method: 'POST',
+          body: { action: 'reconcile', order_id: orderId }
+        });
+        if (!isCurrent()) return;
+        if (invokeError) {
+          showStatus(orderStatus, '無法完成付款對帳，請稍後再查詢。', true);
+          return;
+        }
+        if (!['throttled', 'unstarted'].includes(result?.status)) onUpdated?.();
+        const { data: updated, error: readError } = await readOrder();
+        if (!isCurrent()) return;
+        if (readError || !updated) {
+          showStatus(orderStatus, '已送出對帳查詢，但無法重新載入付款紀錄，請重新查詢此訂單。', true);
+          return;
+        }
+        render(updated);
+        if (result?.status === 'throttled') {
+          showStatus(orderStatus, '此筆付款剛查詢過，請稍後再試。');
+        } else if (result?.status === 'unstarted') {
+          showStatus(orderStatus, '此筆付款尚未開始。');
+        } else if (result?.status === 'unresolved') {
+          showStatus(orderStatus, '付款平台尚未提供可確認的結果；若仍待確認，請勿視為已付款。');
+        } else {
+          showStatus(orderStatus, '已更新對帳結果。');
+        }
+      } catch {
+        if (isCurrent()) showStatus(orderStatus, '無法更新付款對帳結果，請稍後再查詢。', true);
+      } finally {
+        if (isCurrent()) reconcile.disabled = false;
+      }
+    });
+    description.append(summary, reconcile, orderStatus);
+    list.append(term, description);
+  }
+
+  function renderPaymentOrder(summary, order, accounting) {
+    const confirmed = Boolean(order.confirmed_at);
+    const refunded = order.refunded_amount;
+    const displayDate = accounting
+      ? value => `${formatTaipeiDateTime(value).replace('T', ' ')}（台灣時間）`
+      : formatDate;
+    const state = document.createElement('strong');
+    if (refunded > 0) state.textContent = refunded >= order.amount ? '已全額退款' : '已部分退款';
+    else state.textContent = confirmed ? '已確認付款' : '待確認（不視為已付款）';
+    const details = [
+      `方式：${accounting ? 'LINE Pay' : order.method_label || '—'}`,
+      `金額：${order.currency} ${order.amount}`,
+      `退款金額：TWD ${Number.isInteger(refunded) ? refunded : '—'}`,
+      `訂單 UUID：${order.id}`,
+      `交易編號：${order.transaction_id ?? '—'}`,
+      `建立時間：${order.created_at ? displayDate(order.created_at) : '—'}`,
+      `最近對帳時間：${order.last_checked_at ? displayDate(order.last_checked_at) : '—'}`
+    ];
+    if (accounting) details.push(`收據編號：${order.donor_receipt_reference ?? '—'}`);
+    if (confirmed) details.push(`確認時間：${displayDate(order.confirmed_at)}`);
+    summary.replaceChildren(state, `｜${details.join('｜')}`);
   }
 
   function requestCloseDialog() {
@@ -3287,7 +3748,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function refreshDialogMeta(response) {
     updateDialogHeader(response);
-    const overview = responseDetails.querySelector(':scope > [data-tab="overview"]');
+    const overview = responseDetails.querySelector(':scope > .response-overview');
     if (overview) {
       overview.replaceWith(buildOverviewPanel(response));
       applyDialogTab();
@@ -3505,32 +3966,6 @@ document.addEventListener('DOMContentLoaded', () => {
   function createResponseFieldControl(key, value, coordinatesValue) {
     const id = `response-edit-${key}`;
     const optionLabels = { ...(RESPONSE_VALUE_LABELS[key] || {}), ...(RESPONSE_EXTRA_OPTIONS[key] || {}) };
-    if (key === 'screening_interpretation') {
-      const wrapper = document.createElement('div');
-      wrapper.className = 'response-edit-checks';
-      const selected = new Set(Array.isArray(value) ? value : value ? [value] : []);
-      Object.entries(RESPONSE_VALUE_LABELS.screening_interpretation).forEach(([optionValue, label]) => {
-        const item = document.createElement('label');
-        const input = document.createElement('input');
-        input.type = 'checkbox';
-        input.value = optionValue;
-        input.checked = selected.has(optionValue);
-        item.append(input, ` ${label}`);
-        wrapper.append(item);
-      });
-      // A test can't be both positive and negative; checking one clears its counterpart.
-      wrapper.addEventListener('change', event => {
-        const changed = event.target;
-        if (!changed.checked) return;
-        const [test, outcome] = changed.value.split('_');
-        const other = `${test}_${outcome === 'positive' ? 'negative' : 'positive'}`;
-        const counterpart = wrapper.querySelector(`input[value="${other}"]`);
-        if (counterpart) counterpart.checked = false;
-      });
-      wrapper.dataset.editKind = 'checks';
-      wrapper.dataset.editKey = key;
-      return wrapper;
-    }
     if (key === 'screening_place') {
       const picker = window.AdminPlacePicker.create({
         value: value === undefined || value === null ? '' : String(value),
@@ -3583,15 +4018,77 @@ document.addEventListener('DOMContentLoaded', () => {
   function readResponseFieldControl(control) {
     const kind = control.dataset.editKind;
     if (kind === 'place') return control.getValue() || undefined;
-    if (kind === 'checks') {
-      return [...control.querySelectorAll('input:checked')].map(input => input.value);
-    }
     const value = control.value.trim();
     if (value === '') return undefined;
     if (kind === 'boolean') return value === 'true';
     if (kind === 'number') return Number(value);
     if (kind === 'list') return value.split(/[,，、]/).map(item => item.trim()).filter(Boolean);
     return value;
+  }
+
+  function readResponseEditorField(control) {
+    const value = readResponseFieldControl(control);
+    const coordinates = control.dataset.editKey === 'screening_place' && value !== undefined
+      ? control.getCoordinates() : null;
+    return [value, coordinates];
+  }
+
+  function appendEditorPhotoPickers(root, kits) {
+    const fields = Object.entries(SCREENING_PHOTO_LABELS).map(([kind, label]) => {
+      const field = document.createElement('div');
+      field.className = 'photo-uploader-field';
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = 'image/*';
+      input.id = `response-edit-photo-${kind}`;
+      const caption = document.createElement('label');
+      caption.htmlFor = input.id;
+      caption.textContent = label;
+      const status = document.createElement('p');
+      status.className = 'admin-status';
+      status.setAttribute('role', 'status');
+      status.hidden = true;
+      const pick = { kind, field, input, status, request: null, pending: false, blob: null };
+      field.append(caption, input, status);
+      kits.getPanel(kind).append(field);
+      input.addEventListener('change', async () => {
+        const request = {};
+        pick.request = request;
+        pick.blob = null;
+        const file = input.files?.[0];
+        pick.pending = Boolean(file && kits.getResult(kind) === 'positive');
+        status.hidden = true;
+        if (!pick.pending) return;
+        showStatus(status, '正在壓縮照片…');
+        try {
+          const blob = await window.ScreeningPhoto.compress(file);
+          if (pick.request !== request) return;
+          pick.blob = blob;
+          showStatus(status, `已壓縮為 ${Math.ceil(blob.size / 1000)} KB，儲存變更時會上傳。`);
+        } catch (error) {
+          if (pick.request !== request) return;
+          input.value = '';
+          showStatus(status, error.message || '無法處理這張照片，請改選另一張。', true);
+        } finally {
+          if (pick.request === request) pick.pending = false;
+        }
+      });
+      return pick;
+    });
+    const syncVisibility = () => fields.forEach(pick => {
+      const visible = kits.getResult(pick.kind) === 'positive';
+      pick.field.hidden = !visible;
+      pick.input.disabled = !visible;
+      if (visible) return;
+      pick.input.value = '';
+      pick.status.hidden = true;
+      pick.request = null;
+      pick.pending = false;
+      pick.blob = null;
+    });
+    root.addEventListener('change', syncVisibility);
+    syncVisibility();
+    return () => fields.filter(pick => !pick.field.hidden && kits.getResult(pick.kind) === 'positive');
   }
 
   async function lookupOwnScreenerNumber() {
@@ -3614,11 +4111,15 @@ document.addEventListener('DOMContentLoaded', () => {
     form.className = 'response-edit-form';
     const note = document.createElement('p');
     note.className = 'response-edit-note';
-    note.append('修正填答與篩檢結果 ', window.AdminInfoTip.create('可修正受檢者的問卷填答與篩檢結果；空白欄位會移除該筆答案。陽性轉介聯絡方式需由受檢者端送出，此處不會變更；試劑照片請到「照片」分頁上傳。', '編輯說明'));
+    note.append('修正填答與篩檢結果 ', window.AdminInfoTip.create('可修正受檢者的問卷填答與篩檢結果；清空欄位會移除該筆答案。可為陽性結果選擇試劑照片，儲存變更時上傳，並於「照片」分頁查看。陽性轉介聯絡方式需由受檢者端送出，此處不會變更。', '編輯說明'));
     form.append(note);
     form.addEventListener('input', () => markDialogDirty('editor'));
     form.addEventListener('change', () => markDialogDirty('editor'));
 
+    let kits;
+    let getPhotoPicks;
+    const fieldsets = [];
+    const initialFields = new Map();
     const fieldsByGroup = new Map();
     responseEditFields(data).forEach(({ group, key }) => {
       if (!fieldsByGroup.has(group)) fieldsByGroup.set(group, []);
@@ -3626,6 +4127,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     fieldsByGroup.forEach((keys, title) => {
       const fieldset = document.createElement('fieldset');
+      fieldsets.push(fieldset);
       fieldset.className = 'response-edit-group';
       const legend = document.createElement('legend');
       legend.textContent = title;
@@ -3633,14 +4135,27 @@ document.addEventListener('DOMContentLoaded', () => {
       keys.forEach(key => {
         const field = document.createElement('div');
         field.className = 'response-edit-field';
+        if (key === 'screening_interpretation') {
+          const label = document.createElement('span');
+          label.id = 'response-edit-label-screening_interpretation';
+          label.textContent = RESPONSE_FIELD_LABELS[key];
+          const root = document.createElement('div');
+          root.setAttribute('role', 'group');
+          root.setAttribute('aria-labelledby', label.id);
+          field.append(label, root);
+          fieldset.append(field);
+          kits = window.ScreeningKits.mount(root, { data, client: window.questionnaireSupabase });
+          getPhotoPicks = appendEditorPhotoPickers(root, kits);
+          return;
+        }
         const control = createResponseFieldControl(key, data[key], data.screening_place_coordinates);
         const label = document.createElement('label');
         label.textContent = RESPONSE_FIELD_LABELS[key] || humanizeFieldName(key);
         if (control.id) label.htmlFor = control.id;
         else label.id = `response-edit-label-${key}`;
-        if (control.dataset.editKind === 'checks') control.setAttribute('aria-labelledby', label.id);
         field.append(label, control);
         fieldset.append(field);
+        initialFields.set(control, JSON.stringify(readResponseEditorField(control)));
       });
       form.append(fieldset);
     });
@@ -3654,7 +4169,7 @@ document.addEventListener('DOMContentLoaded', () => {
     complete.checked = draft;
     complete.hidden = !draft;
     completeLabel.hidden = !draft;
-    completeLabel.append(complete, ' 儲存後標示為已完成（需有篩檢員編號）');
+    completeLabel.append(complete, ' 儲存後標示為已完成（需有篩檢員編號及至少一項篩檢結果）');
     const save = document.createElement('button');
     save.type = 'submit';
     save.className = 'admin-button';
@@ -3675,31 +4190,50 @@ document.addEventListener('DOMContentLoaded', () => {
 
     form.addEventListener('submit', async event => {
       event.preventDefault();
+      if (save.disabled) return;
       const nextData = { ...response.response_data };
-      form.querySelectorAll('[data-edit-key]').forEach(control => {
+      initialFields.forEach((initialValue, control) => {
         const key = control.dataset.editKey;
-        const value = readResponseFieldControl(control);
+        const [value, coordinates] = readResponseEditorField(control);
+        if (JSON.stringify([value, coordinates]) === initialValue) return;
         if (value === undefined || (Array.isArray(value) && !value.length)) delete nextData[key];
         else nextData[key] = value;
-        if (control.dataset.editKind === 'place' && key === 'screening_place') {
-          const coordinates = value === undefined ? null : control.getCoordinates();
+        if (key === 'screening_place') {
           if (coordinates) nextData.screening_place_coordinates = coordinates.map(item => Number(item.toFixed(6))).join(',');
           else delete nextData.screening_place_coordinates;
         }
       });
       const markComplete = draft && complete.checked;
+      status.hidden = true;
+      if (!kits.validate({ required: markComplete })) return;
       if (markComplete && !hasResponseValue(nextData.screener)) {
         showStatus(status, '標示為已完成前，請先填寫篩檢員編號。', true);
         return;
       }
+      const picks = getPhotoPicks();
+      if (picks.some(pick => pick.pending)) {
+        showStatus(status, '照片正在壓縮，請稍候再儲存。', true);
+        return;
+      }
+      const photoPicks = new Map(picks.filter(pick => pick.blob).map(pick => [pick.kind, pick.blob]));
+      kits.collect(nextData);
       setButtonBusy(save, true, '儲存中');
+      fieldsets.forEach(fieldset => { fieldset.disabled = true; });
+      complete.disabled = true;
       const update = { response_data: nextData };
       if (markComplete) update.status = 'submitted';
-      const { data: updated, error } = await SiteData.responses.update(response.id, update, 'id, status, updated_at');
-      setButtonBusy(save, false, '儲存變更');
-      if (error || !updated) {
-        if (status.isConnected) showStatus(status, '儲存失敗。請確認資料庫已套用最新 migration 且帳號具編輯權限。', true);
+      let updated;
+      try {
+        const result = await updateResponseWithScreeningPhotos(response.id, update, 'id, status, updated_at', photoPicks);
+        if (result.error || !result.data) throw new Error('儲存失敗。請確認資料庫已套用最新 migration 且帳號具編輯權限。');
+        updated = result.data;
+      } catch (error) {
+        if (status.isConnected) showStatus(status, error.message || '儲存失敗。', true);
         return;
+      } finally {
+        setButtonBusy(save, false, '儲存變更');
+        fieldsets.forEach(fieldset => { fieldset.disabled = false; });
+        complete.disabled = false;
       }
       response.response_data = nextData;
       response.status = updated.status || response.status;
@@ -3772,10 +4306,11 @@ document.addEventListener('DOMContentLoaded', () => {
         upload.disabled = true;
         showStatus(status, '上傳中…');
         try {
-          const photos = await uploadScreeningPhotos(response, response.response_data?.screening_photos, new Map([[kind, picked]]));
-          const nextData = { ...response.response_data, screening_photos: photos };
-          const { data: updated, error } = await SiteData.responses.update(response.id, { response_data: nextData }, 'id, updated_at');
-          if (error || !updated) throw new Error('照片已上傳，但無法寫入紀錄。請確認帳號具編輯權限後重試。');
+          const nextData = { ...response.response_data };
+          const { data: updated, error } = await updateResponseWithScreeningPhotos(
+            response.id, { response_data: nextData }, 'id, updated_at', new Map([[kind, picked]])
+          );
+          if (error || !updated) throw new Error('無法儲存照片紀錄。請確認帳號具編輯權限後重試。');
           response.response_data = nextData;
           response.updated_at = updated.updated_at;
           renderResponses();
@@ -3794,22 +4329,46 @@ document.addEventListener('DOMContentLoaded', () => {
     return section;
   }
 
-  async function uploadScreeningPhotos(response, current, photoPicks) {
-    const photos = { ...(current && typeof current === 'object' ? current : {}) };
+  async function updateResponseWithScreeningPhotos(id, update, columns, photoPicks) {
+    if (!photoPicks.size) return SiteData.responses.update(id, update, columns);
+
     const bucket = window.questionnaireSupabase.storage.from(SCREENING_PHOTO_BUCKET);
-    for (const [kind, blob] of photoPicks) {
-      // Record ids are numeric, so use a UUID folder like the questionnaire server does.
-      const folder = crypto.randomUUID();
-      const path = `${folder}/${kind}.jpg`;
-      const { error } = await bucket.upload(path, blob, { contentType: 'image/jpeg', cacheControl: '0', upsert: false });
-      if (error) throw new Error(`${SCREENING_PHOTO_LABELS[kind]}上傳失敗（${error.message || '權限不足'}）。請確認已執行 202611040006 migration 且帳號具編輯權限。`);
-      const previous = photos[kind];
-      if (typeof previous === 'string' && previous !== path && !previous.includes('..')) {
-        await bucket.remove([previous]).catch(() => {});
+    const current = update.response_data.screening_photos;
+    const photos = { ...(current && typeof current === 'object' ? current : {}) };
+    const uploaded = [];
+    const replaced = [];
+    const remove = async paths => {
+      if (!paths.length) return;
+      try { await bucket.remove(paths); } catch { /* Best-effort cleanup. */ }
+    };
+    let result;
+    try {
+      for (const [kind, blob] of photoPicks) {
+        // Record ids are numeric, so use a UUID folder like the questionnaire server does.
+        const path = `${crypto.randomUUID()}/${kind}.jpg`;
+        const { error } = await bucket.upload(path, blob, { contentType: 'image/jpeg', cacheControl: '0', upsert: false });
+        if (error) throw new Error(`${SCREENING_PHOTO_LABELS[kind]}上傳失敗（${error.message || '權限不足'}）。請確認已執行 202611040006 migration 且帳號具編輯權限。`);
+        uploaded.push(path);
+        const previous = photos[kind];
+        if (typeof previous === 'string' && SCREENING_PHOTO_PATH.test(previous) && previous.includes(`/${kind}.`)) {
+          replaced.push(previous);
+        }
+        photos[kind] = path;
       }
-      photos[kind] = path;
+      result = await SiteData.responses.update(id, { ...update, response_data: { ...update.response_data, screening_photos: photos } }, columns);
+    } catch (error) {
+      await remove(uploaded);
+      throw error;
     }
-    return photos;
+    if (result.error || !result.data) {
+      await remove(uploaded);
+    } else {
+      update.response_data.screening_photos = photos;
+      // Keep the recorded photos intact until the new paths are saved.
+      const remaining = new Set(Object.values(photos));
+      await remove(replaced.filter(path => !remaining.has(path)));
+    }
+    return result;
   }
 
   function appendConsultationWorkflow(response) {

@@ -54,18 +54,8 @@
           </div>
 
           <div class="screening-field screening-interpretation-field">
-            <span class="screening-field-label" data-i18n="screening_interpretation_label">篩檢判讀（至少選一項）</span>
-            <div class="screening-interpretation-pairs" role="group" aria-describedby="screening-interpretation-message">
-              <fieldset class="interpretation-pair" data-interpretation-pair="hiv">
-                <legend data-i18n="screening_hiv">HIV</legend>
-                <label><input type="checkbox" name="screening_interpretation[]" value="hiv_positive"><span data-i18n="hiv_positive">HIV 陽性</span></label>
-                <label><input type="checkbox" name="screening_interpretation[]" value="hiv_negative"><span data-i18n="hiv_negative">HIV 陰性</span></label>
-                <div id="hiv-window-period-field" class="screening-hiv-window-period" hidden>
-                  <select name="hiv_window_period" id="hiv_window_period" aria-label="HIV 空窗期" data-i18n-aria-label="hiv_window_period" required>
-                    <option value="3_months" selected data-i18n="three_months">三個月空窗期</option>
-                    <option value="1_month" data-i18n="one_month">一個月空窗期</option>
-                  </select>
-                </div>
+            <span id="screening-kits-label" class="screening-field-label">篩檢試劑與結果</span>
+            <div id="screening-kit-picker" role="group" aria-labelledby="screening-kits-label" data-cash-ledger-url="{{ '/admin/#cash-ledger' | relative_url }}">
                 <div class="screening-photo-field" data-photo-kind="hiv" data-photo-requires="hiv_positive" hidden>
                   <button type="button" class="btn-flat screening-photo-button" data-photo-pick>
                     <i class="material-icons" aria-hidden="true">photo_camera</i>
@@ -78,11 +68,6 @@
                   </div>
                   <p class="screening-photo-status" data-photo-status role="status" aria-live="polite" hidden></p>
                 </div>
-              </fieldset>
-              <fieldset class="interpretation-pair" data-interpretation-pair="syphilis">
-                <legend data-i18n="screening_syphilis">梅毒</legend>
-                <label><input type="checkbox" name="screening_interpretation[]" value="syphilis_positive"><span data-i18n="syphilis_positive">梅毒陽性</span></label>
-                <label><input type="checkbox" name="screening_interpretation[]" value="syphilis_negative"><span data-i18n="syphilis_negative">梅毒陰性</span></label>
                 <div class="screening-photo-field" data-photo-kind="syphilis" data-photo-requires="syphilis_positive" hidden>
                   <button type="button" class="btn-flat screening-photo-button" data-photo-pick>
                     <i class="material-icons" aria-hidden="true">photo_camera</i>
@@ -95,9 +80,7 @@
                   </div>
                   <p class="screening-photo-status" data-photo-status role="status" aria-live="polite" hidden></p>
                 </div>
-              </fieldset>
             </div>
-            <p id="screening-interpretation-message" class="screening-interpretation-message" role="alert" aria-live="polite" hidden></p>
             <fieldset id="hiv-positive-referral" class="hiv-positive-referral" hidden disabled>
               <legend data-i18n="hiv_positive_referral">HIV 陽性轉介（選填）</legend>
               <div class="hiv-positive-referral-fields">
@@ -200,6 +183,11 @@
       <i class="material-icons right notranslate" translate="no" aria-hidden="true">send</i>
     </button>
   </div>
+  <section id="questionnaire-payment-orders" aria-labelledby="questionnaire-payment-title" tabindex="-1" hidden>
+    <h3 id="questionnaire-payment-title">問卷已送出：付款訂單</h3>
+    <p>付款完成後可回到這裡查詢付款狀態，不必重新送出問卷。</p>
+    <ul id="questionnaire-payment-order-list"></ul>
+  </section>
         
     </div>
 </div> 

@@ -9,6 +9,7 @@ let googleMachineTranslationActive = false;
 const screeningPhotos = new Map();
 const screeningPhotoJobs = new Map();
 const screeningPhotoErrors = new Set();
+let screeningKitPicker;
 const noSexAnswer = '一年內沒有發生性行為';
 const noSexDependentNames = new Set([
   'frequency_condom', 'frequency_closed_relationship', 'closed_relationship_aids',
@@ -81,6 +82,31 @@ document.addEventListener('DOMContentLoaded', function() {
 
   const questionnaireForm = document.getElementById('questionnaire-form');
   if (questionnaireForm) {
+    let pendingSubmission;
+    let lockedElements = [];
+    const lockSubmissionFields = (submitButton, status) => {
+      const keepActive = [submitButton, status];
+      const lockSiblings = parent => {
+        Array.from(parent.children).forEach(child => {
+          if (keepActive.includes(child)) return;
+          if (keepActive.some(element => child.contains(element))) lockSiblings(child);
+          else {
+            lockedElements.push([child, child.inert]);
+            child.inert = true;
+          }
+        });
+      };
+      lockSiblings(questionnaireForm);
+      const navigation = document.querySelector('.questionnaire-section-nav');
+      if (navigation) {
+        lockedElements.push([navigation, navigation.inert]);
+        navigation.inert = true;
+      }
+    };
+    const unlockSubmissionFields = () => {
+      lockedElements.forEach(([element, inert]) => { element.inert = inert; });
+      lockedElements = [];
+    };
     const screenerNumberReady = initializeScreenerNumber(questionnaireForm, staffSessionReady);
     applyPreferredScreeningPlace(staffSessionReady);
     initializeQuestionnaire(questionnaireForm);
@@ -91,9 +117,10 @@ document.addEventListener('DOMContentLoaded', function() {
       const status = document.getElementById('form-status');
       const submitButton = questionnaireForm.querySelector('button[type="submit"]');
       await screenerNumberReady;
-      if (!validateScreenerNumber(questionnaireForm)) return;
-      if (!validateScreeningInterpretation(questionnaireForm)) return;
-      if (screeningPhotoJobs.size || screeningPhotoErrors.size) {
+      if (submitButton.dataset.submitState === 'sending') return;
+      if (!pendingSubmission && !validateScreenerNumber(questionnaireForm)) return;
+      if (!pendingSubmission && !screeningKitPicker.validate()) return;
+      if (!pendingSubmission && (screeningPhotoJobs.size || screeningPhotoErrors.size)) {
         showFormStatus(status, screeningPhotoJobs.size
           ? '照片仍在壓縮中，請稍候再送出。'
           : '照片處理失敗，請重新選擇或移除照片後再送出。', true);
@@ -106,39 +133,53 @@ document.addEventListener('DOMContentLoaded', function() {
         return;
       }
 
-      const invalidContact = referralContactState.validate();
-      if (invalidContact) {
-        invalidContact.focus();
-        invalidContact.reportValidity();
-        return;
-      }
+      if (!pendingSubmission) {
+        const invalidContact = referralContactState.validate();
+        if (invalidContact) {
+          invalidContact.focus();
+          invalidContact.reportValidity();
+          return;
+        }
 
-      if (!questionnaireForm.checkValidity()) {
-        questionnaireForm.reportValidity();
-        return;
+        if (!questionnaireForm.checkValidity()) {
+          questionnaireForm.reportValidity();
+          return;
+        }
       }
 
       setQuestionnaireSubmitState(submitButton, 'sending');
       status.hidden = true;
 
       try {
-        const responseData = collectFormData(questionnaireForm);
-        const referralContacts = document.getElementById('hiv-positive-referral')?.disabled
-          ? []
-          : referralContactState.collect();
-        if (referralContacts.length) responseData.hiv_positive_contacts = referralContacts;
-        const payload = {
-          response_data: responseData,
-          language: document.documentElement.dataset.contentLanguage || 'zh-TW',
-          schema_version: 1,
-          status: 'submitted'
-        };
+        let submission = pendingSubmission;
+        if (!submission) {
+          const responseData = collectFormData(questionnaireForm);
+          screeningKitPicker.collect(responseData);
+          const referralContacts = document.getElementById('hiv-positive-referral')?.disabled
+            ? []
+            : referralContactState.collect();
+          if (referralContacts.length) responseData.hiv_positive_contacts = referralContacts;
+          const payload = {
+            response_data: responseData,
+            language: document.documentElement.dataset.contentLanguage || 'zh-TW',
+            schema_version: 1,
+            status: 'submitted'
+          };
+          const photos = Array.from(screeningPhotos, ([kind, { blob }]) => [kind, blob]);
+          lockSubmissionFields(submitButton, status);
+          if (window.SUPABASE_FUNCTION_NAME && (await staffSessionReady).state === 'staff') {
+            payload.request_id = crypto.randomUUID();
+            pendingSubmission = { payload: JSON.stringify(payload), photos };
+          }
+          submission = pendingSubmission || { payload: JSON.stringify(payload), photos };
+        }
         let error;
-        let body = payload;
-        if (screeningPhotos.size) {
+        let receipt;
+        let body = JSON.parse(submission.payload);
+        if (submission.photos.length) {
           body = new FormData();
-          body.append('payload', JSON.stringify(payload));
-          screeningPhotos.forEach(({ blob }, kind) => body.append(`photo_${kind}`, blob, `${kind}.jpg`));
+          body.append('payload', submission.payload);
+          submission.photos.forEach(([kind, blob]) => body.append(`photo_${kind}`, blob, `${kind}.jpg`));
         }
 
         if (window.SUPABASE_FUNCTION_NAME) {
@@ -147,9 +188,10 @@ document.addEventListener('DOMContentLoaded', function() {
             { body }
           );
           error = result.error;
+          receipt = result.data;
         } else {
-          if (screeningPhotos.size) throw new Error('Photo upload requires the submit function');
-          const result = await SiteData.responses.insert(payload);
+          if (submission.photos.length) throw new Error('Photo upload requires the submit function');
+          const result = await SiteData.responses.insert(body);
           error = result.error;
         }
 
@@ -157,13 +199,20 @@ document.addEventListener('DOMContentLoaded', function() {
           throw error;
         }
 
+        pendingSubmission = undefined;
+        unlockSubmissionFields();
         questionnaireForm.reset();
         setQuestionnaireSubmitState(submitButton, 'success');
+        renderQuestionnairePaymentOrders(receipt?.payment_orders);
         status.hidden = true;
       } catch (error) {
         console.error('問卷送出失敗:', error);
         setQuestionnaireSubmitState(submitButton, 'error');
-        status.hidden = true;
+        if (pendingSubmission) {
+          showFormStatus(status, '未收到送出確認。問卷暫時鎖定，請留在此頁重試同一次問卷；若資料已儲存，將取回原訂單。', true);
+        } else {
+          unlockSubmissionFields();
+        }
       } finally {
         if (submitButton.dataset.submitState === 'sending') {
           setQuestionnaireSubmitState(submitButton, 'error');
@@ -179,6 +228,72 @@ document.addEventListener('DOMContentLoaded', function() {
     questionnaireForm.addEventListener('change', resetSubmitButton);
   }
 });
+
+function renderQuestionnairePaymentOrders(orders) {
+  const panel = document.getElementById('questionnaire-payment-orders');
+  const list = document.getElementById('questionnaire-payment-order-list');
+  list.replaceChildren();
+  panel.hidden = !Array.isArray(orders) || !orders.length;
+  if (panel.hidden) return;
+
+  for (const order of orders) {
+    const item = document.createElement('li');
+    const title = document.createElement('p');
+    title.textContent = `${order.kind === 'hiv' ? 'HIV' : '梅毒'}：${order.method_label} NT$${order.amount}`;
+    const status = document.createElement('p');
+    status.setAttribute('role', 'status');
+    status.textContent = '尚未確認付款。';
+    const prepare = document.createElement('button');
+    prepare.type = 'button';
+    prepare.className = 'btn';
+    prepare.textContent = '準備付款';
+    const link = document.createElement('a');
+    link.textContent = '前往 LINE Pay（另開視窗）';
+    link.className = 'screening-kit-payment-link';
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.hidden = true;
+
+    prepare.addEventListener('click', async () => {
+      prepare.disabled = true;
+      try {
+        let { data, error } = await window.questionnaireSupabase.functions.invoke('screening-payments', {
+          body: { order_id: order.id, ...(link.hidden ? {} : { action: 'status' }) }
+        });
+        if (error) throw error;
+        if (link.hidden && data?.status === 'confirmed') {
+          ({ data, error } = await window.questionnaireSupabase.functions.invoke('screening-payments', {
+            body: { order_id: order.id, action: 'status' }
+          }));
+          if (error || data?.status !== 'confirmed') throw error || new Error('Payment status unavailable');
+        }
+        if (data?.status === 'confirmed') {
+          status.textContent = data.refunded_amount > 0 ? `付款已確認；已退款 NT$${data.refunded_amount}。` : '已確認付款成功。';
+          prepare.hidden = link.hidden = true;
+          link.removeAttribute('href');
+          return;
+        }
+        if (!link.hidden && data?.status === 'pending') {
+          status.textContent = '尚未查到收款。若您已付款，請勿重複付款，請由工作人員對帳。';
+          return;
+        }
+        const url = window.PaymentMethods.normalizePaymentUrl(data?.checkout_url);
+        if (!url) throw new Error('Checkout link unavailable');
+        link.href = url;
+        link.hidden = false;
+        prepare.textContent = '查詢付款狀態';
+        status.textContent = '尚未確認付款。請完成付款並依 LINE Pay 畫面指示返回。';
+      } catch {
+        status.textContent = '目前無法取得付款狀態。問卷已儲存；若可能已付款，請勿重複付款，請由工作人員查核。';
+      } finally {
+        prepare.disabled = false;
+      }
+    });
+    item.append(title, prepare, ' ', link, status);
+    list.append(item);
+  }
+  panel.focus();
+}
 
 /* 匿名諮詢網（hiva.cdc.gov.tw）風險評估第一頁的題目對照 */
 function buildAnonymousConsultAnswers(data) {
@@ -235,7 +350,7 @@ function collectFormData(form) {
   const data = {};
 
   Array.from(form.elements).forEach(element => {
-    if (!element.name || element.matches(':disabled')) {
+    if (!element.name || element.matches(':disabled') || element.closest('#screening-kit-picker')) {
       return;
     }
 
@@ -568,32 +683,25 @@ function initializeReferralContacts(listId = 'hiv-contact-list', addId = 'hiv-co
 }
 
 function initializeScreeningInterpretation(resetReferralAddressPicker, resetReferralContacts) {
-  const inputs = Array.from(document.querySelectorAll('input[name="screening_interpretation[]"]'));
-  const message = document.getElementById('screening-interpretation-message');
-  const hivInputs = inputs.filter(input => input.value.startsWith('hiv_'));
-  const hivPositiveInput = inputs.find(input => input.value === 'hiv_positive');
-  const windowPeriodField = document.getElementById('hiv-window-period-field');
-  const windowPeriodSelect = document.querySelector('select[name="hiv_window_period"]');
+  const picker = document.getElementById('screening-kit-picker');
+  if (!picker) return;
+  screeningKitPicker = window.ScreeningKits.mount(picker, { client: window.questionnaireSupabase, showPaymentLinks: true });
+  picker.querySelectorAll('[data-photo-kind]').forEach(field => {
+    screeningKitPicker.getPanel(field.dataset.photoKind).append(field);
+  });
   const referralField = document.getElementById('hiv-positive-referral');
   const referralInputs = referralField
     ? Array.from(referralField.querySelectorAll('input, textarea, select'))
       .filter(input => !input.closest('.hiv-contact-methods'))
     : [];
-  const updateHivWindowPeriod = () => {
-    const showWindowPeriod = hivInputs.some(input => input.checked);
-    if (windowPeriodField) windowPeriodField.hidden = !showWindowPeriod;
-    if (windowPeriodSelect) {
-      windowPeriodSelect.required = showWindowPeriod;
-      if (!showWindowPeriod) windowPeriodSelect.value = '3_months';
-    }
-  };
   const updatePositiveReferral = () => {
-    const showReferral = hivPositiveInput?.checked === true;
+    const showReferral = screeningKitPicker.getResult('hiv') === 'positive';
+    const wasVisible = referralField && !referralField.hidden;
     if (referralField) {
       referralField.hidden = !showReferral;
       referralField.disabled = !showReferral;
     }
-    if (!showReferral) {
+    if (!showReferral && wasVisible) {
       referralInputs.forEach(input => {
         input.value = '';
       });
@@ -602,35 +710,13 @@ function initializeScreeningInterpretation(resetReferralAddressPicker, resetRefe
     }
   };
 
-  inputs.forEach(input => {
-    const updateSelection = () => input.closest('label')?.classList.toggle('is-selected', input.checked);
-    input.addEventListener('change', () => {
-      if (input.checked) {
-        input.closest('[data-interpretation-pair]')?.querySelectorAll('input[type="checkbox"]').forEach(other => {
-          if (other !== input) {
-            other.checked = false;
-            other.closest('label')?.classList.remove('is-selected');
-          }
-        });
-      }
-      updateSelection();
-      updateHivWindowPeriod();
-      updatePositiveReferral();
-      if (inputs.some(option => option.checked) && message) {
-        message.hidden = true;
-        message.textContent = '';
-      }
-    });
-    updateSelection();
-  });
-  updateHivWindowPeriod();
+  picker.addEventListener('change', updatePositiveReferral);
   updatePositiveReferral();
 
   const form = document.getElementById('questionnaire-form');
   form?.addEventListener('reset', () => {
     window.setTimeout(() => {
-      inputs.forEach(input => input.closest('label')?.classList.toggle('is-selected', input.checked));
-      updateHivWindowPeriod();
+      screeningKitPicker.reset();
       updatePositiveReferral();
     }, 0);
   });
@@ -660,8 +746,7 @@ function initializeScreeningPhotos() {
   };
   const syncVisibility = () => {
     fields.forEach(field => {
-      const trigger = form.querySelector(`input[name="screening_interpretation[]"][value="${field.dataset.photoRequires}"]`);
-      const isVisible = trigger?.checked === true;
+      const isVisible = screeningKitPicker.getResult(field.dataset.photoKind) === 'positive';
       field.hidden = !isVisible;
       if (!isVisible) clearPhoto(field);
     });
@@ -703,11 +788,7 @@ function initializeScreeningPhotos() {
     });
   });
 
-  form.addEventListener('change', event => {
-    if (event.target.matches('input[name="screening_interpretation[]"]')) {
-      syncVisibility();
-    }
-  });
+  document.getElementById('screening-kit-picker').addEventListener('change', syncVisibility);
   form.addEventListener('reset', () => {
     fields.forEach(clearPhoto);
     window.setTimeout(() => {
@@ -715,18 +796,6 @@ function initializeScreeningPhotos() {
     }, 0);
   });
   syncVisibility();
-}
-
-function validateScreeningInterpretation(form) {
-  const inputs = Array.from(form.querySelectorAll('input[name="screening_interpretation[]"]'));
-  const message = document.getElementById('screening-interpretation-message');
-  const hasSelection = inputs.some(input => input.checked);
-  if (message) {
-    message.hidden = hasSelection;
-    message.textContent = hasSelection ? '' : '請至少選擇一項篩檢判讀。';
-  }
-  if (!hasSelection) inputs[0]?.focus();
-  return hasSelection;
 }
 
 async function initializeStaffSessionIndicator() {
@@ -2441,7 +2510,7 @@ function applyGoogleTranslation(language, attempts = 20, menuOpened = false) {
 /* 受檢者先送出為草稿，篩檢員之後在後台補完篩檢結果。 */
 const draftScreenerFields = [
   'screener', 'screening_at', 'screening_place', 'screening_place_coordinates', 'screening_interpretation', 'hiv_window_period',
-  'hiv_positive_appointment', 'hiv_positive_address', 'hiv_positive_notes', 'hiv_positive_contact_phone'
+  'screening_donations', 'hiv_positive_appointment', 'hiv_positive_address', 'hiv_positive_notes', 'hiv_positive_contact_phone'
 ];
 
 function initializeDraftSubmission(form) {

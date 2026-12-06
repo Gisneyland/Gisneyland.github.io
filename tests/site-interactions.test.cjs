@@ -107,7 +107,14 @@ test('site initialization and permission-gated admin interactions', {
       const result = {};
       for (const method of ['select', 'eq', 'order', 'range', 'limit', 'is', 'not']) result[method] = () => result;
       result.maybeSingle = async () => ({ data: table.startsWith('site_editor_') ? null : profile, error: null });
-      result.then = resolve => resolve({ data: table === 'admin_profiles' ? [profile] : [], error: null });
+      result.then = resolve => resolve({ data: table === 'admin_profiles' ? [profile] : table === 'payment_methods' ? [
+        { id: 'cash', label: '現金', enabled: true },
+        { id: 'line_pay', label: 'LINE Pay', enabled: true, payment_url: 'https://pay.example.test/checkout?merchant=demo' },
+        { id: 'bank_transfer', label: '銀行轉帳', enabled: true, follow_up_type: 'last_five', follow_up_label: '轉帳帳號末五碼' }
+      ] : table === 'questionnaire_responses' && mode === 'records' ? [{
+        id: 1, status: 'draft', created_at: '2026-12-02T04:00:00Z',
+        response_data: { screening_place: '測試地點', screener: '測試人員', nationality: 'TW' }
+      }] : [], error: null });
       return result;
     }
     window.supabase = { createClient: () => ({
@@ -125,9 +132,9 @@ test('site initialization and permission-gated admin interactions', {
     }) };
     window.fetch = async () => { throw new Error('External requests disabled in regression tests'); };
   ` });
-  const open = async (route, fixture) => {
+  const open = async (route, fixture, hash = '') => {
     errors.length = 0;
-    await send('Page.navigate', { url: `${origin}${route}?fixture=${fixture}` });
+    await send('Page.navigate', { url: `${origin}${route}?fixture=${fixture}${hash}` });
     await waitFor('document.readyState === "complete"');
   };
   const click = selector => evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
@@ -445,16 +452,112 @@ test('site initialization and permission-gated admin interactions', {
     await click('input[name="frequency_sex"][value="yes"]');
     assert.equal(await evaluate(`!document.querySelector('[name="frequency_condom"]').closest('.question-group').hidden`), true);
 
-    await click('input[name="screening_interpretation[]"][value="hiv_positive"]');
+    await click('#screening-kit-picker summary');
+    await click('#screening-kit-picker input[value="hiv_3_months"]');
+    await click('#screening-kit-picker input[value="hiv_positive"]');
     assert.equal(await hidden('hiv-positive-referral'), false);
     assert.equal(await evaluate('document.querySelector(".screening-photo-field[data-photo-kind=hiv]").hidden'), false);
     const contacts = await evaluate('document.getElementById("hiv-contact-list").children.length');
     await click('#hiv-contact-add');
     assert.equal(await evaluate('document.getElementById("hiv-contact-list").children.length'), contacts + 1);
-    await click('input[name="screening_interpretation[]"][value="hiv_negative"]');
+    await click('#screening-kit-picker input[value="hiv_negative"]');
     assert.equal(await hidden('hiv-positive-referral'), true);
     assert.equal(await evaluate('document.querySelector("input[value=hiv_positive]").checked'), false);
+    await click('#screening-kit-picker input[value="hiv_1_month"]');
+    await click('#screening-kit-picker input[value="syphilis_1_month"]');
+    assert.equal(await evaluate('document.querySelector("input[value=hiv_3_months]").checked'), false);
+    assert.equal(await evaluate('screeningKitPicker.getResult("hiv")'), '');
+    await click('#screening-kit-picker input[value="hiv_negative"]');
+    await click('#screening-kit-picker input[value="syphilis_positive"]');
+    assert.equal(await evaluate('document.querySelector(".screening-photo-field[data-photo-kind=syphilis]").hidden'), false);
+    await waitFor('document.querySelector("#screening-kit-picker option[value=bank_transfer]") !== null');
+    const checkout = await evaluate(`(() => {
+      const panel = screeningKitPicker.getPanel('syphilis');
+      const method = panel.querySelector('select');
+      const link = panel.querySelector('.screening-kit-payment-link');
+      method.value = 'line_pay';
+      method.dispatchEvent(new Event('change', { bubbles: true }));
+      const record = {};
+      screeningKitPicker.collect(record);
+      const checkout = { hidden: link.hidden, href: link.href, target: link.target, rel: link.rel,
+        storedUrl: 'payment_url' in record.screening_donations.syphilis };
+      method.value = 'cash';
+      method.dispatchEvent(new Event('change', { bubbles: true }));
+      const cash = panel.querySelector('a[href$="#cash-ledger"]');
+      return { ...checkout, hiddenAfterChange: link.hidden, cleared: !link.hasAttribute('href'),
+        cashHref: cash.getAttribute('href'), cashVisible: !cash.hidden, cashRel: cash.rel };
+    })()`);
+    assert.deepEqual(checkout, {
+      hidden: false, href: 'https://pay.example.test/checkout?merchant=demo', target: '_blank', rel: 'noopener noreferrer',
+      storedUrl: false, hiddenAfterChange: true, cleared: true,
+      cashHref: '/admin/#cash-ledger', cashVisible: true, cashRel: 'noopener noreferrer'
+    });
+    const recorded = await evaluate(`(() => {
+      const panel = screeningKitPicker.getPanel('syphilis');
+      const method = panel.querySelector('select');
+      method.value = 'bank_transfer';
+      method.dispatchEvent(new Event('change', { bubbles: true }));
+      const followUp = panel.querySelector('input[pattern]');
+      followUp.value = '123';
+      if (followUp.checkValidity()) throw new Error('Expected five digit validation');
+      followUp.value = '01234';
+      const record = {};
+      screeningKitPicker.collect(record);
+      return record;
+    })()`);
+    assert.deepEqual(recorded, {
+      screening_interpretation: ['hiv_negative', 'syphilis_positive'], hiv_window_period: '1_month',
+      screening_donations: { syphilis: {
+        amount: 200, method_id: 'bank_transfer', method_label: '銀行轉帳',
+        follow_up_label: '轉帳帳號末五碼', follow_up_type: 'last_five', follow_up_answer: '01234'
+      } }
+    });
+    await click('#screening-kit-picker input[value="syphilis_1_month"]');
+    assert.equal(await evaluate('(() => { const record = {}; screeningKitPicker.collect(record); return "screening_donations" in record; })()'), false);
     assert.deepEqual(errors, []);
+  });
+
+  await t.test('verified checkout stays pending until the server confirms payment', async () => {
+    await open('/hiva/', 'administrator');
+    const orderId = 'b0fcb126-e921-440a-98bd-294d7cb9d42a';
+    const checkoutUrl = 'https://sandbox-web-pay.line.me/web/payment';
+    await evaluate(`(() => {
+      window.paymentCalls = [];
+      window.questionnaireSupabase.functions.invoke = async (name, options) => {
+        paymentCalls.push([name, options.body]);
+        return { data: paymentCalls.length === 1
+          ? { checkout_url: ${JSON.stringify(checkoutUrl)} }
+          : { status: 'confirmed' }, error: null };
+      };
+      renderQuestionnairePaymentOrders([{ id: ${JSON.stringify(orderId)}, kind: 'hiv', method_label: 'LINE Pay', amount: 200 }]);
+    })()`);
+    const panel = '#questionnaire-payment-orders';
+    assert.equal(await hidden('questionnaire-payment-orders'), false);
+    await click(`${panel} button`);
+    await waitFor(`!document.querySelector('${panel} a').hidden`);
+    assert.equal(await evaluate(`document.querySelector('${panel} a').href`), checkoutUrl);
+    assert.match(await evaluate(`document.querySelector('${panel} [role=status]').textContent`), /尚未確認/);
+    await click(`${panel} button`);
+    await waitFor(`document.querySelector('${panel} button').hidden`);
+    assert.match(await evaluate(`document.querySelector('${panel} [role=status]').textContent`), /已確認付款成功/);
+    assert.deepEqual(await evaluate('paymentCalls'), [
+      ['screening-payments', { order_id: orderId }],
+      ['screening-payments', { order_id: orderId, action: 'status' }]
+    ]);
+  });
+
+  await t.test('screening result choices translate without replacing their inputs', async () => {
+    await open('/hiva/', 'administrator');
+    await evaluate(`setPageLanguage('en')`);
+    await waitFor(`document.documentElement.dataset.contentLanguage === 'en'`);
+    const choices = await evaluate(`Array.from(document.querySelectorAll('#screening-kit-picker input[type=radio]'))
+      .map(input => ({ value: input.value, text: input.parentElement.querySelector('span').textContent }))`);
+    assert.deepEqual(choices, [
+      { value: 'hiv_negative', text: 'HIV negative' },
+      { value: 'hiv_positive', text: 'HIV positive' },
+      { value: 'syphilis_negative', text: 'Syphilis negative' },
+      { value: 'syphilis_positive', text: 'Syphilis positive' }
+    ]);
   });
 
   await t.test('questionnaire compresses a large noisy image using the actual browser JPEG encoder', async () => {
@@ -475,7 +578,7 @@ test('site initialization and permission-gated admin interactions', {
       }
       context.putImageData(image, 0, 0);
       const original = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
-      const compressed = await compressScreeningPhoto(original);
+      const compressed = await window.ScreeningPhoto.compress(original);
       const decoded = await createImageBitmap(compressed);
       const result = {
         originalBytes: original.size, bytes: compressed.size, type: compressed.type,
@@ -613,6 +716,63 @@ test('site initialization and permission-gated admin interactions', {
     assert.deepEqual(errors, []);
   });
 
+  await t.test('mobile records show task counts, preserve dates and open details without horizontal scrolling', async () => {
+    await open('/admin/', 'records');
+    await waitFor('document.querySelector("#responses-body .records-details")');
+    await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 700, deviceScaleFactor: 1, mobile: true });
+    try {
+      const result = await evaluate(`(() => {
+        const start = document.getElementById('records-date-start');
+        start.value = '2026-12-02';
+        start.dispatchEvent(new Event('change', { bubbles: true }));
+        const draft = document.querySelector('[data-records-quick-filter="draft"]');
+        draft.click();
+        const table = document.querySelector('.records-table');
+        const wrap = table.parentElement;
+        const details = table.querySelector('.records-details');
+        const visible = details.getBoundingClientRect().right <= wrap.getBoundingClientRect().right;
+        details.click();
+        return { count: draft.querySelector('span').textContent, pressed: draft.getAttribute('aria-pressed'),
+          start: start.value, fits: wrap.scrollWidth <= wrap.clientWidth, visible,
+          wideColumn: getComputedStyle(table.querySelector('.records-wide-column')).display,
+          dialog: document.querySelector('#response-dialog').open };
+      })()`);
+      assert.deepEqual(result, { count: '1', pressed: 'true', start: '2026-12-02',
+        fits: true, visible: true, wideColumn: 'none', dialog: true });
+      assert.deepEqual(errors, []);
+    } finally {
+      await send('Emulation.clearDeviceMetricsOverride');
+    }
+  });
+
+  await t.test('cash shortcut lands in payments without exposing management to screeners', async () => {
+    await open('/admin/', 'reader', '#cash-ledger');
+    await waitFor('!document.getElementById("admin-panel-payments").hidden && !document.getElementById("cash-ledger").hidden');
+    assert.equal(await hidden('cash-ledger-review'), true);
+    assert.equal(await hidden('payment-order-lookup'), true);
+    assert.equal(await hidden('payment-method-settings'), true);
+    assert.equal(await evaluate('document.querySelector("#cash-ledger-entry input[name=amount]").value'), '');
+    await open('/admin/', 'administrator', '#cash-ledger');
+    await waitFor('!document.getElementById("admin-panel-payments").hidden && !document.getElementById("cash-ledger-review").hidden');
+    assert.equal(await hidden('payment-order-lookup'), false);
+    assert.equal(await hidden('admin-panel-settings'), true);
+    await click('#admin-tab-settings');
+    assert.equal(await hidden('admin-panel-payments'), true);
+    assert.equal(await hidden('payment-method-settings'), false);
+    await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 700, deviceScaleFactor: 1, mobile: true });
+    try {
+      assert.equal(await evaluate(`(() => {
+        const tabs = document.querySelector('.admin-tabs');
+        return tabs.clientWidth > 0 && tabs.scrollWidth <= tabs.clientWidth &&
+          getComputedStyle(document.querySelector('#admin-tab-payments .admin-tab-label')).display !== 'none' &&
+          getComputedStyle(document.querySelector('#admin-panel-settings')).gridTemplateColumns.split(' ').length === 1;
+      })()`), true);
+    } finally {
+      await send('Emulation.clearDeviceMetricsOverride');
+    }
+    assert.deepEqual(errors, []);
+  });
+
   await t.test('restricted and pending staff do not gain management access', async () => {
     await open('/admin/', 'reader');
     await waitFor('!document.getElementById("admin-dashboard").hidden');
@@ -620,9 +780,9 @@ test('site initialization and permission-gated admin interactions', {
     assert.equal(await hidden('staff-management'), true);
     assert.equal(await hidden('admin-tab-questionnaire'), false);
     assert.deepEqual(errors, []);
-    await open('/admin/', 'pending');
+    await open('/admin/', 'pending', '#cash-ledger');
     await waitFor('!document.getElementById("staff-access-gate").hidden');
-    for (const id of ['admin-tab-questionnaire', 'admin-tab-content', 'admin-tab-settings', 'staff-management']) {
+    for (const id of ['admin-tab-questionnaire', 'admin-tab-content', 'admin-tab-payments', 'admin-tab-settings', 'staff-management']) {
       assert.equal(await hidden(id), true);
     }
     assert.deepEqual(errors, []);

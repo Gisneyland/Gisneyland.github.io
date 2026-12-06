@@ -25,6 +25,17 @@ test('hasResponseValue and escapeHtml keep their edge cases', () => {
   assert.equal(F.humanizeFieldName('hiv_positive_notes'), 'Hiv Positive Notes');
 });
 
+test('formats screening donations for detail and CSV instead of exposing JSON', () => {
+  assert.match(F.RESPONSE_FIELD_LABELS.screening_donations, /未經付款驗證/);
+  assert.equal(F.formatResponseValue('screening_donations', {
+    hiv: { amount: 200, method_id: 'wire', method_label: '轉帳', follow_up_label: '帳號末五碼', follow_up_answer: '00123' },
+    syphilis: { amount: 300, method_id: 'cash', method_label: '現金' }
+  }), 'HIV（金額：NT$ 200、方式：轉帳、帳號末五碼：00123）；梅毒（金額：NT$ 300、方式：現金）');
+  assert.equal(F.formatResponseValue('screening_donations', { syphilis: { amount: 200, method_id: 'cash' } }),
+    '梅毒（金額：NT$ 200、方式：cash）');
+  assert.equal(F.formatResponseValue('screening_donations', {}), '');
+});
+
 test('every displayed field has a label and conditional children are displayed fields', () => {
   const grouped = new Set(F.RESPONSE_DETAIL_GROUPS.flatMap((group) => group.fields));
   for (const field of grouped) assert.ok(F.RESPONSE_FIELD_LABELS[field], `${field} has no label`);

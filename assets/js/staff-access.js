@@ -3,6 +3,8 @@
     { key: 'questionnaire.read', label: '查看篩檢資料' },
     { key: 'questionnaire.consultation', label: '編輯匿名諮詢與問卷資料' },
     { key: 'site_content.manage', label: '管理網站內容與行事曆' },
+    { key: 'inventory.manage', label: '管理試劑庫存與採購單據' },
+    { key: 'accounting.read', label: '查看會計資料與查證付款（不含篩檢資料）' },
     { key: 'staff.manage', label: '管理工作人員帳號與權限' }
   ]);
 

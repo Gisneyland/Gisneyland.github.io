@@ -45,9 +45,12 @@ jobs:
           version: latest
       - name: Start local Supabase
         run: supabase start -x realtime,studio,imgproxy,edge-runtime,logflare,vector,mailpit,postgres-meta
-      - name: Apply schema and migrations
+      - name: Apply schema snapshot
+        run: psql "$PGURL" -v ON_ERROR_STOP=1 -f supabase/schema.sql
+      - name: Check accounting access in schema snapshot
+        run: psql "$PGURL" -v ON_ERROR_STOP=1 -f tests/supabase/accounting-access.sql
+      - name: Apply migrations
         run: |
-          psql "$PGURL" -v ON_ERROR_STOP=1 -f supabase/schema.sql
           for file in $(ls supabase/migrations/*.sql | sort); do
             echo "Applying $file"
             psql "$PGURL" -v ON_ERROR_STOP=1 -f "$file"
@@ -56,3 +59,19 @@ jobs:
         run: psql "$PGURL" -v ON_ERROR_STOP=1 -f tests/supabase/response-batch.sql
       - name: Check security advisor migration
         run: psql "$PGURL" -v ON_ERROR_STOP=1 -f tests/supabase/security-advisor.sql
+      - name: Check payment method access
+        run: psql "$PGURL" -v ON_ERROR_STOP=1 -f tests/supabase/payment-methods.sql
+      - name: Check verified payment orders
+        run: psql "$PGURL" -v ON_ERROR_STOP=1 -f tests/supabase/verified-payments.sql
+      - name: Check cash ledger permissions and accounting
+        run: psql "$PGURL" -v ON_ERROR_STOP=1 -f tests/supabase/cash-ledger.sql
+      - name: Check concurrent cash ledger writes
+        run: bash tests/supabase/cash-ledger-concurrency.sh "$PGURL"
+      - name: Check screening kit inventory permissions and balances
+        run: psql "$PGURL" -v ON_ERROR_STOP=1 -f tests/supabase/kit-inventory.sql
+      - name: Check concurrent screening kit inventory writes
+        run: bash tests/supabase/kit-inventory-concurrency.sh "$PGURL"
+      - name: Check screening receipt link permissions and deletion
+        run: psql "$PGURL" -v ON_ERROR_STOP=1 -f tests/supabase/screening-document-links.sql
+      - name: Check accounting access after migrations
+        run: psql "$PGURL" -v ON_ERROR_STOP=1 -f tests/supabase/accounting-access.sql

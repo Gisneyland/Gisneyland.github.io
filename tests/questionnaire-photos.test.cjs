@@ -9,7 +9,7 @@ const root = path.resolve(__dirname, '..');
 const source = fs.readFileSync(path.join(root, 'assets/js/main.js'), 'utf8');
 const compressSource = fs.readFileSync(path.join(root, 'assets/js/screening-photo.js'), 'utf8');
 const photoCode = source.slice(source.indexOf('function initializeScreeningPhotos()'),
-  source.indexOf('function validateScreeningInterpretation('));
+  source.indexOf('async function initializeStaffSessionIndicator('));
 
 function client(overrides = {}) {
   const draws = [];
@@ -115,7 +115,6 @@ test('clear, replace, hide and reset invalidate pending photo work', async () =>
   };
   const trigger = { checked: true };
   const form = {
-    querySelector: () => trigger,
     addEventListener(type, callback) { formListeners[type] = callback; }
   };
   const fixture = client({
@@ -124,6 +123,7 @@ test('clear, replace, hide and reset invalidate pending photo work', async () =>
   });
   const completions = [];
   fixture.context.window.ScreeningPhoto.compress = () => new Promise(resolve => completions.push(resolve));
+  fixture.context.screeningKitPicker = { getResult: () => trigger.checked ? 'positive' : '' };
   fixture.context.initializeScreeningPhotos();
   const change = () => listeners['input:change']();
   const count = expression => vm.runInContext(expression, fixture.context);
@@ -141,7 +141,7 @@ test('clear, replace, hide and reset invalidate pending photo work', async () =>
   assert.equal(count('screeningPhotoJobs.size'), 0);
   for (const cancel of [
     () => listeners['clear:click'](),
-    () => { trigger.checked = false; formListeners.change({ target: { matches: () => true } }); },
+    () => { trigger.checked = false; formListeners.change(); },
     () => formListeners.reset()
   ]) {
     const pending = change();
@@ -161,10 +161,12 @@ test('clear, replace, hide and reset invalidate pending photo work', async () =>
   assert.equal(elements.preview.hidden, true);
 });
 
-function server({ uploadFailure = false, insertFailure = false } = {}) {
+function server({ uploadFailure = false, insertFailure = false, paymentMethod = null, staff = false } = {}) {
   const uploads = [];
   const removals = [];
   const inserts = [];
+  const orders = [];
+  const receipts = new Map();
   const bucket = {
     async upload(...args) {
       uploads.push(args);
@@ -175,20 +177,188 @@ function server({ uploadFailure = false, insertFailure = false } = {}) {
   let handler;
   const context = vm.createContext({
     Deno: { env: { get: () => undefined }, serve(callback) { handler = callback; } },
-    createClient: () => ({
+    createClient: (_url, _key, options) => ({
+      auth: { getUser: async () => ({ data: { user: staff ? { id: 'staff-1' } : null } }) },
+      async rpc(name, args) {
+        if (name === 'get_questionnaire_submission_receipt') {
+          return { data: receipts.get(args.p_request_id) ?? null, error: null };
+        }
+        if (name === 'submit_questionnaire_idempotent') {
+          assert.equal(args.p_actor_id, 'staff-1');
+          orders.push(args);
+          const receipt = { payment_orders: [], replayed: false };
+          receipts.set(args.p_request_id, { ...receipt, replayed: true });
+          return { data: receipt, error: null };
+        }
+        assert.equal(name, 'submit_questionnaire_with_payment_orders');
+        orders.push(args);
+        return { data: args.p_orders.map(order => ({
+          id: 'order-id', kind: order.kind, amount: order.amount, method_label: order.method_label
+        })), error: null };
+      },
       storage: { from(name) { assert.equal(name, 'screening-test-photos'); return bucket; } },
-      from: () => ({ async insert(payload) {
-        inserts.push(payload);
-        return { error: insertFailure ? new Error('offline') : null };
-      } })
+      from: table => {
+        if (table === 'admin_profiles') {
+          return { select: () => ({ eq: () => ({ maybeSingle: async () => ({
+            data: { approval_status: 'approved', privacy_consent_at: '2026-01-01', account_role: 'screener' }
+          }) }) }) };
+        }
+        if (table === 'payment_methods') {
+          assert.ok(options.global.headers.Authorization.startsWith('Bearer '));
+          const query = {
+            select: () => query,
+            eq: (key, value) => {
+              if (key === 'id') assert.equal(value, paymentMethod?.id ?? 'bank_transfer');
+              else assert.equal(value, true);
+              return query;
+            },
+            maybeSingle: async () => ({ data: paymentMethod, error: null })
+          };
+          return query;
+        }
+        return { async insert(payload) {
+          inserts.push(payload);
+          return { error: insertFailure ? new Error('offline') : null };
+        } };
+      }
     }),
     console: { error() {} }, crypto, File, Uint8Array, Response
   });
+
   const code = fs.readFileSync(path.join(root, 'supabase/functions/submit-questionnaire/index.ts'), 'utf8')
     .replace(/^import[^\n]*\n/, '');
   vm.runInContext(stripTypeScriptTypes(code), context);
-  return { handler, uploads, removals, inserts };
+  return { handler, uploads, removals, inserts, orders };
 }
+
+test('same staff request retrieves the original receipt without another insert', async () => {
+  const fixture = server({ staff: true });
+  const submission = () => new Request('https://example.test', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: ['Bearer', 'fixture'].join(' ') },
+    body: JSON.stringify({
+      request_id: '46eeff0e-fca5-4e32-97d8-a01311175664',
+      response_data: { screener: 'TEST' }, language: 'zh-TW', schema_version: 1
+    })
+  });
+  assert.equal((await fixture.handler(submission())).status, 201);
+  assert.equal((await fixture.handler(submission())).status, 200);
+  assert.equal(fixture.orders.length, 1);
+  assert.equal(fixture.inserts.length, 0);
+  assert.equal((await server().handler(submission())).status, 403);
+});
+
+test('a lost staff submission response locks the form and retries the original answers and photos', async () => {
+  class Element {
+    constructor(children = []) {
+      this.children = children;
+      this.inert = false;
+      this.dataset = {};
+    }
+    contains(element) { return this === element || this.children.some(child => child.contains(element)); }
+  }
+  const answer = new Element();
+  const status = new Element();
+  const button = new Element();
+  const navigation = new Element();
+  const form = new Element([answer, new Element([status, new Element([button])])]);
+  const listeners = {};
+  form.querySelector = () => button;
+  form.addEventListener = (name, callback) => { listeners[name] = callback; };
+  form.checkValidity = () => true;
+  form.reset = () => { form.resetCalled = true; };
+  let answerValue = 'original';
+  const calls = [];
+  const photo = new Blob(['original photo'], { type: 'image/jpeg' });
+  const context = vm.createContext({
+    questionnaireForm: form, staffSessionReady: Promise.resolve({ state: 'staff' }),
+    screeningPhotos: new Map([['hiv', { blob: photo }]]),
+    screeningPhotoJobs: new Map(), screeningPhotoErrors: new Set(),
+    screeningKitPicker: { validate: () => true, collect() {} },
+    referralContactState: { validate: () => null, collect: () => [] },
+    initializeScreenerNumber: () => Promise.resolve(),
+    applyPreferredScreeningPlace() {}, initializeQuestionnaire() {}, initializeAnonymousConsult() {},
+    initializeDraftSubmission() {}, validateScreenerNumber: () => true,
+    collectFormData: () => ({ answer: answerValue }),
+    setQuestionnaireSubmitState: (element, state) => { element.dataset.submitState = state; },
+    showFormStatus: (element, message) => { element.textContent = message; },
+    renderQuestionnairePaymentOrders() {},
+    document: {
+      getElementById: id => id === 'form-status' ? status : null,
+      querySelector: () => navigation,
+      documentElement: { dataset: {} }
+    },
+    window: { SUPABASE_FUNCTION_NAME: 'submit-questionnaire', questionnaireSupabase: {
+      functions: { invoke: async (_name, { body }) => {
+        calls.push({ payload: JSON.parse(body.get('payload')), photo: await body.get('photo_hiv').text() });
+        return calls.length === 1 ? { error: new Error('response lost') } : { data: { payment_orders: [] } };
+      } }
+    } },
+    crypto, FormData, console: { error() {} }
+  });
+  const start = source.indexOf('    let pendingSubmission;');
+  const end = source.indexOf('    const resetSubmitButton =', start);
+  vm.runInContext(source.slice(start, end), context);
+  const submit = () => listeners.submit({ preventDefault() {} });
+  await submit();
+  assert.equal(answer.inert, true);
+  assert.equal(navigation.inert, true);
+  assert.equal(status.inert, false);
+  assert.equal(button.inert, false);
+  assert.match(status.textContent, /鎖定/);
+  answerValue = 'changed';
+  context.screeningPhotos.set('hiv', { blob: new Blob(['replacement']) });
+  await submit();
+  assert.deepEqual(calls[1], calls[0]);
+  assert.equal(calls[0].payload.response_data.answer, 'original');
+  assert.equal(calls[0].photo, 'original photo');
+  assert.ok(calls[0].payload.request_id);
+  assert.equal(answer.inert, false);
+  assert.equal(navigation.inert, false);
+  assert.equal(form.resetCalled, true);
+});
+
+test('a replayed confirmed order reads refund status before showing confirmation', async () => {
+  class Element {
+    constructor() { this.children = []; this.hidden = false; this.listeners = {}; }
+    append(...children) { this.children.push(...children); }
+    replaceChildren(...children) { this.children = children; }
+    setAttribute() {}
+    removeAttribute() {}
+    addEventListener(name, callback) { this.listeners[name] = callback; }
+    focus() {}
+  }
+  const panel = new Element();
+  const list = new Element();
+  const calls = [];
+  let statusFails = true;
+  const context = vm.createContext({
+    document: {
+      getElementById: id => id === 'questionnaire-payment-orders' ? panel : list,
+      createElement: () => new Element()
+    },
+    window: { questionnaireSupabase: { functions: { invoke: async (_name, { body }) => {
+      calls.push(body.action || 'start');
+      if (!body.action) return { data: { status: 'confirmed' } };
+      return statusFails ? { error: new Error('offline') } : { data: { status: 'confirmed', refunded_amount: 80 } };
+    } } } }
+  });
+  const start = source.indexOf('function renderQuestionnairePaymentOrders(');
+  const end = source.indexOf('/* 匿名諮詢網', start);
+  vm.runInContext(source.slice(start, end), context);
+  context.renderQuestionnairePaymentOrders([{ id: 'order', kind: 'hiv', method_label: 'LINE Pay', amount: 200 }]);
+  const [, button, , link, status] = list.children[0].children;
+  await button.listeners.click();
+  assert.equal(button.hidden, false);
+  assert.equal(button.disabled, false);
+  assert.equal(link.hidden, true);
+  assert.match(status.textContent, /無法取得/);
+  statusFails = false;
+  await button.listeners.click();
+  assert.deepEqual(calls, ['start', 'status', 'start', 'status']);
+  assert.equal(button.hidden, true);
+  assert.match(status.textContent, /已退款 NT\$80/);
+});
 
 function request(secondPhoto = new File([new Uint8Array([255, 216, 255, 0])], 'second.jpg')) {
   const form = new FormData();
@@ -224,20 +394,48 @@ test('successful uploads remain private, non-overwriting, uncached and reference
   assert.equal(fixture.inserts[0].response_data.screening_photos.hiv, fixture.uploads[0][0]);
 });
 
-test('draft submissions cannot supply screening place coordinates', async () => {
+test('draft submissions cannot supply screening place coordinates or donations', async () => {
   const fixture = server();
   const response = await fixture.handler(new Request('https://example.test', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({
-      response_data: { screening_place: '地點', screening_place_coordinates: '120.97,24.8', other: 'kept' },
+      response_data: { screening_place: '地點', screening_place_coordinates: '120.97,24.8', screening_donations: { hiv: {} }, other: 'kept' },
       language: 'zh-TW', schema_version: 1, status: 'draft'
     })
   }));
   assert.equal(response.status, 201);
   assert.equal(fixture.inserts[0].response_data.screening_place, undefined);
   assert.equal(fixture.inserts[0].response_data.screening_place_coordinates, undefined);
+  assert.equal(fixture.inserts[0].response_data.screening_donations, undefined);
   assert.equal(fixture.inserts[0].response_data.other, 'kept');
+});
+
+test('donations require a qualifying result, an available staff payment method and valid follow-up', async () => {
+  const paymentMethod = { id: 'bank_transfer', label: '銀行轉帳', follow_up_label: '末五碼', follow_up_type: 'last_five' };
+  const fixture = server({ paymentMethod });
+  const send = ({ period = '1_month', amount = 200, answer = '01234', auth = true, handler = fixture.handler } = {}) => handler(new Request('https://example.test', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...(auth ? { authorization: ['Bearer', 'fixture'].join(' ') } : {}) },
+    body: JSON.stringify({
+      response_data: {
+        screener: 'TEST', screening_interpretation: ['hiv_negative'], hiv_window_period: period,
+        screening_donations: { hiv: { amount, method_id: 'bank_transfer', method_label: 'untrusted', follow_up_answer: answer } }
+      },
+      language: 'zh-TW', schema_version: 1
+    })
+  }));
+  for (const options of [{ period: '3_months' }, { amount: 0 }, { answer: '1234' }]) {
+    assert.equal((await send(options)).status, 400);
+  }
+  assert.equal((await send({ auth: false })).status, 403);
+  assert.equal((await send({ handler: server().handler })).status, 403);
+  assert.equal((await send()).status, 201);
+  assert.equal(fixture.inserts.length, 1);
+  assert.deepEqual({ ...fixture.inserts[0].response_data.screening_donations.hiv }, {
+    amount: 200, method_id: 'bank_transfer', method_label: '銀行轉帳',
+    follow_up_label: '末五碼', follow_up_type: 'last_five', follow_up_answer: '01234'
+  });
 });
 
 test('upload and database failures clean up previously uploaded objects', async () => {
@@ -247,4 +445,29 @@ test('upload and database failures clean up previously uploaded objects', async 
     assert.deepEqual(fixture.removals[0], fixture.uploads
       .slice(0, options.uploadFailure ? 1 : 2).map(upload => upload[0]));
   }
+});
+
+test('verified checkout stores a pending order atomically, not a paid donation snapshot', async () => {
+  const fixture = server({ paymentMethod: { id: 'line_pay', label: 'LINE Pay', checkout_provider: 'line_pay' } });
+  const response = await fixture.handler(new Request('https://example.test', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: ['Bearer', 'fixture'].join(' ') },
+    body: JSON.stringify({
+      response_data: {
+        screener: 'TEST', screening_interpretation: ['syphilis_negative'],
+        screening_donations: { syphilis: { amount: 200, method_id: 'line_pay', confirmed_at: 'client-claim' } }
+      },
+      language: 'zh-TW', schema_version: 1
+    })
+  }));
+  assert.equal(response.status, 201);
+  assert.equal(fixture.inserts.length, 0);
+  assert.equal(fixture.orders.length, 1);
+  assert.equal(fixture.orders[0].p_response_data.screening_donations, undefined);
+  assert.deepEqual({ ...fixture.orders[0].p_orders[0] }, {
+    kind: 'syphilis', amount: 200, method_id: 'line_pay', method_label: 'LINE Pay'
+  });
+  assert.deepEqual((await response.json()).payment_orders, [
+    { id: 'order-id', kind: 'syphilis', amount: 200, method_label: 'LINE Pay' }
+  ]);
 });

@@ -141,6 +141,12 @@ create table if not exists public.admin_profiles (
 alter table public.admin_profiles
   add column if not exists screener_number text;
 
+-- Staff management adds the remaining profile columns and account workflows.
+alter table public.admin_profiles
+  add column if not exists approval_status text not null default 'pending',
+  add column if not exists account_role text not null default 'screener',
+  add column if not exists privacy_consent_at timestamptz;
+
 do $$
 begin
   if not exists (
@@ -375,3 +381,1339 @@ using (
   )
 );
 
+create table if not exists public.payment_methods (
+  id text primary key default gen_random_uuid()::text check (id ~ '^[a-z0-9_-]{1,80}$'),
+  label text not null check (length(btrim(label)) between 1 and 80),
+  follow_up_label text,
+  follow_up_type text,
+  account_display text check (length(btrim(account_display)) between 1 and 300),
+  payment_url text,
+  enabled boolean not null default true,
+  sort_order integer not null default 100 check (sort_order between 0 and 9999),
+  constraint payment_methods_valid_follow_up check (
+    (follow_up_type is null and follow_up_label is null)
+    or (
+      follow_up_type is not null and follow_up_type in ('text', 'last_five')
+      and follow_up_label is not null and length(btrim(follow_up_label)) between 1 and 80
+    )
+  ),
+  constraint payment_methods_valid_payment_url check (
+    payment_url is null or (
+      length(payment_url) <= 2048
+      and payment_url collate "C" !~ '[^!-~]'
+      and strpos(payment_url, chr(92)) = 0
+      -- Require a dotted DNS host with no userinfo; allow paths, queries, and fragments.
+      and payment_url collate "C" ~* '^https://(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?[.])+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?(?::[0-9]{1,5})?(?:[/?#].*)?$'
+      and coalesce(substring(lower(payment_url collate "C") from '^https://[a-z0-9.-]+:([0-9]{1,5})(?:[/?#]|$)')::integer, 0) <= 65535
+    )
+  )
+);
+
+comment on column public.payment_methods.account_display is
+  'Staff-facing payment instructions, not a place to store passwords, keys, or other credentials.';
+
+alter table public.payment_methods enable row level security;
+revoke all on table public.payment_methods from public, anon, authenticated;
+grant select on table public.payment_methods to authenticated;
+grant insert (label, follow_up_label, follow_up_type, account_display, payment_url, enabled, sort_order),
+      update (label, follow_up_label, follow_up_type, account_display, payment_url, enabled, sort_order)
+  on table public.payment_methods to authenticated;
+
+drop policy if exists "Active staff can read payment methods" on public.payment_methods;
+create policy "Active staff can read payment methods"
+on public.payment_methods for select to authenticated
+using (
+  exists (
+    select 1 from public.admin_profiles as staff
+    where staff.user_id = (select auth.uid())
+      and staff.approval_status = 'approved' and staff.privacy_consent_at is not null
+      and (payment_methods.enabled or staff.account_role = 'administrator')
+  )
+);
+
+drop policy if exists "Administrators can add payment methods" on public.payment_methods;
+create policy "Administrators can add payment methods"
+on public.payment_methods for insert to authenticated
+with check (
+  exists (
+    select 1 from public.admin_profiles as staff
+    where staff.user_id = (select auth.uid()) and staff.account_role = 'administrator'
+      and staff.approval_status = 'approved' and staff.privacy_consent_at is not null
+  )
+);
+
+drop policy if exists "Administrators can update payment methods" on public.payment_methods;
+create policy "Administrators can update payment methods"
+on public.payment_methods for update to authenticated
+using (
+  exists (
+    select 1 from public.admin_profiles as staff
+    where staff.user_id = (select auth.uid()) and staff.account_role = 'administrator'
+      and staff.approval_status = 'approved' and staff.privacy_consent_at is not null
+  )
+);
+
+insert into public.payment_methods (id, label, follow_up_label, follow_up_type, sort_order)
+values
+  ('cash', '現金', null, null, 10),
+  ('line_pay', 'LINE Pay', null, null, 20),
+  ('taiwan_pay', '台灣 Pay', null, null, 30),
+  ('bank_transfer', '銀行轉帳', '轉帳帳號末五碼', 'last_five', 40)
+on conflict (id) do nothing;
+
+drop policy if exists "Anonymous submissions cannot record donations" on public.questionnaire_responses;
+create policy "Anonymous submissions cannot record donations"
+on public.questionnaire_responses as restrictive for insert to anon
+with check (not (response_data ? 'screening_donations'));
+
+begin;
+
+-- Define the staff permission check here for the payment-order policy on a fresh schema.
+-- Keep this in sync with 202610180002_staff_management.sql.
+alter table public.admin_profiles
+  add column if not exists permissions text[] not null default array[]::text[];
+
+create or replace function public.has_admin_permission(required_permission text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = pg_catalog, public
+as $$
+  select exists (
+    select 1
+    from public.admin_profiles as profile
+    where profile.user_id = auth.uid()
+      and profile.approval_status = 'approved'
+      and profile.privacy_consent_at is not null
+      and (
+        profile.account_role = 'administrator'
+        or required_permission = any(coalesce(profile.permissions, array[]::text[]))
+      )
+  );
+$$;
+
+revoke all on function public.has_admin_permission(text) from public, anon;
+grant execute on function public.has_admin_permission(text) to authenticated;
+
+-- Match the staff-management migration before exposing delegated accounting access.
+alter policy "Admins can view questionnaire responses" on public.questionnaire_responses
+using (public.has_admin_permission('questionnaire.read'));
+
+alter policy "Admins can update questionnaire consultation codes" on public.questionnaire_responses
+using (public.has_admin_permission('questionnaire.read') and public.has_admin_permission('questionnaire.consultation'))
+with check (public.has_admin_permission('questionnaire.read') and public.has_admin_permission('questionnaire.consultation'));
+
+alter policy "Admins can view screening test photos" on storage.objects
+using (bucket_id = 'screening-test-photos' and public.has_admin_permission('questionnaire.read'));
+
+alter table public.payment_methods
+  add column if not exists checkout_provider text,
+  drop constraint if exists payment_methods_valid_checkout_provider;
+alter table public.payment_methods
+  add constraint payment_methods_valid_checkout_provider
+  check (checkout_provider is null or checkout_provider = 'line_pay');
+grant insert (checkout_provider), update (checkout_provider)
+  on table public.payment_methods to authenticated;
+grant select on table public.payment_methods to service_role;
+
+create table if not exists public.screening_payment_orders (
+  id uuid primary key default gen_random_uuid(),
+  response_id bigint not null references public.questionnaire_responses(id) on delete restrict,
+  kind text not null check (kind in ('hiv', 'syphilis')),
+  amount integer not null check (amount > 0),
+  currency text not null default 'TWD' check (currency = 'TWD'),
+  provider text not null default 'line_pay' check (provider = 'line_pay'),
+  method_id text not null check (method_id ~ '^[a-z0-9_-]{1,80}$'),
+  method_label text not null check (length(btrim(method_label)) between 1 and 80),
+  transaction_id text unique,
+  confirmed_at timestamptz,
+  checkout_url text,
+  started_at timestamptz,
+  created_at timestamptz not null default now(),
+  unique (response_id, kind)
+);
+
+alter table public.screening_payment_orders
+  add column if not exists refunded_amount integer not null default 0,
+  add column if not exists last_checked_at timestamptz,
+  add column if not exists retryable boolean not null default false,
+  alter column response_id drop not null,
+  alter column kind drop not null,
+  drop constraint if exists screening_payment_orders_response_id_fkey,
+  drop constraint if exists screening_payment_orders_refunded_amount_check,
+  drop constraint if exists screening_payment_orders_kind_link_check;
+
+alter table public.screening_payment_orders
+  add constraint screening_payment_orders_response_id_fkey
+    foreign key (response_id) references public.questionnaire_responses(id) on delete set null,
+  add constraint screening_payment_orders_refunded_amount_check check (refunded_amount between 0 and amount),
+  add constraint screening_payment_orders_kind_link_check check ((response_id is null) = (kind is null));
+
+comment on column public.screening_payment_orders.response_id is
+  'Deleting a questionnaire clears its link and screening kind while retaining the financial audit record.';
+
+create index if not exists screening_payment_orders_reconcile_idx
+  on public.screening_payment_orders (last_checked_at asc nulls first, id)
+  where started_at is not null;
+
+alter table public.screening_payment_orders enable row level security;
+revoke all on table public.screening_payment_orders from public, anon, authenticated, service_role;
+grant select (id, response_id, kind, amount, currency, provider, method_id, method_label,
+              transaction_id, confirmed_at, started_at, created_at, refunded_amount, last_checked_at, retryable)
+  on table public.screening_payment_orders to authenticated;
+grant select, insert, update on table public.screening_payment_orders to service_role;
+
+drop policy if exists "Authorized staff can read screening payment orders" on public.screening_payment_orders;
+drop policy if exists "Administrators can read screening payment orders" on public.screening_payment_orders;
+create policy "Administrators can read screening payment orders"
+on public.screening_payment_orders for select to authenticated
+using (
+  exists (
+    select 1 from public.admin_profiles as staff
+    where staff.user_id = (select auth.uid()) and staff.account_role = 'administrator'
+      and staff.approval_status = 'approved' and staff.privacy_consent_at is not null
+  )
+);
+
+grant insert (response_data, language, schema_version, status), select (id)
+  on table public.questionnaire_responses to service_role;
+
+create table if not exists public.questionnaire_submission_receipts (
+  request_key bytea primary key,
+  response_id bigint unique references public.questionnaire_responses(id) on delete set null,
+  actor_id uuid references auth.users(id) on delete set null
+);
+
+create index if not exists questionnaire_submission_receipts_actor_idx
+  on public.questionnaire_submission_receipts (actor_id) where actor_id is not null;
+
+comment on table public.questionnaire_submission_receipts is
+  'Service-only account-scoped idempotency keys. Deletion keeps only a digest tombstone to prevent recreating deleted questionnaires from retries; no response payload or receipt copy is stored.';
+
+alter table public.questionnaire_submission_receipts enable row level security;
+revoke all on public.questionnaire_submission_receipts from public, anon, authenticated, service_role;
+grant select, insert, update on public.questionnaire_submission_receipts to service_role;
+
+create or replace function public.clear_detached_questionnaire_link()
+returns trigger
+language plpgsql
+set search_path = pg_catalog
+as $$
+begin
+  if tg_table_name = 'screening_payment_orders' then
+    new.kind := null;
+  else
+    new.actor_id := null;
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function public.clear_detached_questionnaire_link() from public, anon, authenticated;
+
+drop trigger if exists clear_detached_questionnaire_link on public.screening_payment_orders;
+create trigger clear_detached_questionnaire_link
+  before update of response_id on public.screening_payment_orders
+  for each row when (old.response_id is not null and new.response_id is null)
+  execute function public.clear_detached_questionnaire_link();
+
+drop trigger if exists clear_detached_questionnaire_link on public.questionnaire_submission_receipts;
+create trigger clear_detached_questionnaire_link
+  before update of response_id on public.questionnaire_submission_receipts
+  for each row when (old.response_id is not null and new.response_id is null)
+  execute function public.clear_detached_questionnaire_link();
+
+create or replace function public.insert_submitted_questionnaire_with_orders(
+  p_response_data jsonb,
+  p_language text,
+  p_schema_version integer,
+  p_orders jsonb
+)
+returns bigint
+language plpgsql
+security invoker
+set search_path = pg_catalog
+as $$
+declare
+  saved_response_id bigint;
+  requested_order jsonb;
+begin
+  if jsonb_typeof(p_orders) is distinct from 'array' then
+    raise exception 'Payment orders must be a JSON array' using errcode = '22023';
+  end if;
+  if jsonb_typeof(p_response_data -> 'screener') is distinct from 'string'
+    or length(btrim(p_response_data ->> 'screener')) = 0 then
+    raise exception 'Screener number is required to submit a questionnaire' using errcode = '22023';
+  end if;
+
+  insert into public.questionnaire_responses (response_data, language, schema_version, status)
+  values (p_response_data, p_language, p_schema_version, 'submitted')
+  returning id into saved_response_id;
+
+  for requested_order in select value from jsonb_array_elements(p_orders) loop
+    if jsonb_typeof(requested_order) is distinct from 'object'
+      or jsonb_typeof(requested_order -> 'kind') is distinct from 'string'
+      or jsonb_typeof(requested_order -> 'amount') is distinct from 'number'
+      or jsonb_typeof(requested_order -> 'method_id') is distinct from 'string'
+      or jsonb_typeof(requested_order -> 'method_label') is distinct from 'string' then
+      raise exception 'Invalid payment order entry' using errcode = '22023';
+    end if;
+    if not exists (
+      select 1 from public.payment_methods as method
+      where method.id = requested_order ->> 'method_id'
+        and method.enabled and method.checkout_provider = 'line_pay'
+    ) then
+      raise exception 'Payment method is not enabled for LINE Pay checkout' using errcode = '22023';
+    end if;
+
+    insert into public.screening_payment_orders (response_id, kind, amount, method_id, method_label)
+    values (saved_response_id, requested_order ->> 'kind', (requested_order ->> 'amount')::integer,
+            requested_order ->> 'method_id', requested_order ->> 'method_label');
+  end loop;
+  return saved_response_id;
+end;
+$$;
+
+create or replace function public.submit_questionnaire_with_payment_orders(
+  p_response_data jsonb,
+  p_language text,
+  p_schema_version integer,
+  p_orders jsonb
+)
+returns jsonb
+language plpgsql
+security invoker
+set search_path = pg_catalog
+as $$
+declare
+  saved_response_id bigint := public.insert_submitted_questionnaire_with_orders(
+    p_response_data, p_language, p_schema_version, p_orders);
+begin
+  return (
+    select coalesce(jsonb_agg(jsonb_build_object('id', payment.id, 'kind', payment.kind,
+      'amount', payment.amount, 'method_label', payment.method_label) order by requested.position), '[]'::jsonb)
+    from jsonb_array_elements(p_orders) with ordinality as requested(entry, position)
+    join public.screening_payment_orders as payment
+      on payment.response_id = saved_response_id and payment.kind = requested.entry ->> 'kind'
+  );
+end;
+$$;
+
+create or replace function public.get_questionnaire_submission_receipt(p_request_id uuid, p_actor_id uuid)
+returns jsonb
+language sql
+stable
+security invoker
+set search_path = pg_catalog
+as $$
+  select jsonb_build_object('replayed', true, 'payment_orders', coalesce((
+    select jsonb_agg(jsonb_build_object('id', payment.id, 'kind', payment.kind,
+      'amount', payment.amount, 'method_label', payment.method_label) order by payment.kind)
+    from public.screening_payment_orders as payment
+    where payment.response_id = receipt.response_id
+  ), '[]'::jsonb))
+  from public.questionnaire_submission_receipts as receipt
+  where receipt.request_key = sha256(uuid_send(p_actor_id) || uuid_send(p_request_id));
+$$;
+
+create or replace function public.submit_questionnaire_idempotent(
+  p_response_data jsonb,
+  p_language text,
+  p_schema_version integer,
+  p_orders jsonb,
+  p_request_id uuid,
+  p_actor_id uuid
+)
+returns jsonb
+language plpgsql
+security invoker
+set search_path = pg_catalog
+as $$
+declare
+  submission_key bytea;
+  saved_response_id bigint;
+begin
+  if p_request_id is null or p_actor_id is null then
+    raise exception 'Submission request and actor are required' using errcode = '22023';
+  end if;
+  submission_key := sha256(uuid_send(p_actor_id) || uuid_send(p_request_id));
+
+  -- A concurrent duplicate waits for the winning transaction before reading its receipt.
+  insert into public.questionnaire_submission_receipts (request_key)
+    values (submission_key) on conflict do nothing;
+  if not found then
+    return public.get_questionnaire_submission_receipt(p_request_id, p_actor_id);
+  end if;
+
+  saved_response_id := public.insert_submitted_questionnaire_with_orders(
+    p_response_data, p_language, p_schema_version, p_orders);
+  update public.questionnaire_submission_receipts
+    set response_id = saved_response_id, actor_id = p_actor_id
+    where request_key = submission_key;
+  return public.get_questionnaire_submission_receipt(p_request_id, p_actor_id)
+    || '{"replayed":false}'::jsonb;
+end;
+$$;
+
+revoke all on function public.insert_submitted_questionnaire_with_orders(jsonb, text, integer, jsonb),
+  public.submit_questionnaire_with_payment_orders(jsonb, text, integer, jsonb),
+  public.get_questionnaire_submission_receipt(uuid, uuid),
+  public.submit_questionnaire_idempotent(jsonb, text, integer, jsonb, uuid, uuid)
+  from public, anon, authenticated;
+grant execute on function public.insert_submitted_questionnaire_with_orders(jsonb, text, integer, jsonb),
+  public.submit_questionnaire_with_payment_orders(jsonb, text, integer, jsonb),
+  public.get_questionnaire_submission_receipt(uuid, uuid),
+  public.submit_questionnaire_idempotent(jsonb, text, integer, jsonb, uuid, uuid)
+  to service_role;
+
+commit;
+
+begin;
+
+-- This private balance row serializes corrections and refunds for a receipt.
+create table if not exists public.cash_ledger_receipts (
+  receipt text collate "C" primary key check (receipt ~ '^[A-Z0-9-]{1,40}$'),
+  gross integer not null check (gross between 0 and 9999999),
+  refunded integer not null default 0 check (refunded between 0 and gross)
+);
+
+create table if not exists public.cash_ledger_events (
+  id bigint generated always as identity primary key,
+  receipt text collate "C" not null references public.cash_ledger_receipts(receipt),
+  action text not null,
+  amount integer not null,
+  delta integer not null,
+  recorded_at timestamptz not null default clock_timestamp(),
+  actor_id uuid not null,
+  constraint cash_ledger_event_check check (
+    (action = 'receive' and amount between 1 and 9999999 and delta = amount)
+    or (action = 'refund' and amount between 1 and 9999999 and delta = -amount)
+    or (action = 'correct' and amount between 0 and 9999999 and delta between amount - 9999999 and amount)
+  )
+);
+
+create index if not exists cash_ledger_events_receipt_idx on public.cash_ledger_events (receipt, id);
+create index if not exists cash_ledger_events_recorded_at_idx on public.cash_ledger_events (recorded_at);
+
+-- Request UUIDs are not exposed in the audit feed. Actor IDs are snapshots, so
+-- account deletion does not remove or rewrite financial history.
+create table if not exists public.cash_ledger_requests (
+  actor_id uuid not null,
+  request_id uuid not null,
+  event_id bigint unique references public.cash_ledger_events(id),
+  primary key (actor_id, request_id)
+);
+
+alter table public.cash_ledger_receipts enable row level security;
+alter table public.cash_ledger_events enable row level security;
+alter table public.cash_ledger_requests enable row level security;
+
+revoke all on public.cash_ledger_receipts, public.cash_ledger_events, public.cash_ledger_requests
+  from public, anon, authenticated, service_role;
+revoke all on sequence public.cash_ledger_events_id_seq from public, anon, authenticated, service_role;
+grant select on public.cash_ledger_events to authenticated;
+
+drop policy if exists "Administrators can read cash ledger events" on public.cash_ledger_events;
+create policy "Administrators can read cash ledger events"
+on public.cash_ledger_events for select to authenticated
+using (
+  exists (
+    select 1 from public.admin_profiles as staff
+    where staff.user_id = (select auth.uid()) and staff.account_role = 'administrator'
+      and staff.approval_status = 'approved' and staff.privacy_consent_at is not null
+  )
+);
+
+create or replace function public.record_cash_ledger_event(
+  p_receipt text, p_action text, p_amount integer, p_request_id uuid
+)
+returns void
+language plpgsql
+security definer
+set search_path = pg_catalog
+as $$
+declare
+  actor uuid := auth.uid();
+  staff_role text;
+  normalized_receipt text := upper(btrim(p_receipt, E' \t\n\r\f\x0b') collate "C");
+  existing_event public.cash_ledger_events%rowtype;
+  balance public.cash_ledger_receipts%rowtype;
+  movement integer;
+  new_event_id bigint;
+begin
+  select staff.account_role into staff_role
+  from public.admin_profiles as staff
+  where staff.user_id = actor and staff.approval_status = 'approved'
+    and staff.privacy_consent_at is not null;
+  if staff_role is null or staff_role not in ('screener', 'administrator') then
+    raise exception 'Approved staff with privacy consent required' using errcode = '42501';
+  end if;
+  -- Preserve screening cash intake, but never treat a delegated accounting-only
+  -- assignment as a cash write role.
+  if staff_role = 'screener' and public.has_admin_permission('accounting.read')
+      and not public.has_admin_permission('questionnaire.read') then
+    raise exception 'Accounting access is read-only' using errcode = '42501';
+  end if;
+  if p_action in ('correct', 'refund') and staff_role <> 'administrator' then
+    raise exception 'Administrator required' using errcode = '42501';
+  end if;
+  if p_request_id is null or normalized_receipt is null
+      or normalized_receipt collate "C" !~ '^[A-Z0-9-]{1,40}$'
+      or p_action is null or p_action not in ('receive', 'correct', 'refund')
+      or p_amount is null or p_amount not between 0 and 9999999
+      or (p_action <> 'correct' and p_amount = 0) then
+    raise exception 'Invalid cash ledger event' using errcode = '22023';
+  end if;
+
+  -- Claim the account-scoped request before touching balances. A concurrent
+  -- retry waits for the original transaction, and failures roll back the claim.
+  insert into public.cash_ledger_requests (actor_id, request_id) values (actor, p_request_id)
+    on conflict (actor_id, request_id) do nothing;
+  if not found then
+    select event.* into strict existing_event
+    from public.cash_ledger_requests as request
+    join public.cash_ledger_events as event on event.id = request.event_id
+    where request.actor_id = actor and request.request_id = p_request_id;
+    if existing_event.receipt <> normalized_receipt or existing_event.action <> p_action
+        or existing_event.amount <> p_amount then
+      raise exception 'Cash ledger request already used with different input' using errcode = '22023';
+    end if;
+    return;
+  end if;
+
+  if p_action = 'receive' then
+    insert into public.cash_ledger_receipts (receipt, gross) values (normalized_receipt, p_amount)
+      on conflict (receipt) do nothing;
+    if not found then
+      raise exception 'Cash receipt already exists' using errcode = '23505';
+    end if;
+    movement := p_amount;
+  else
+    select receipt.* into balance from public.cash_ledger_receipts as receipt
+      where receipt.receipt = normalized_receipt for update;
+    if not found then
+      raise exception 'Cash receipt does not exist' using errcode = 'P0002';
+    end if;
+
+    if p_action = 'correct' then
+      if p_amount < balance.refunded then
+        raise exception 'Corrected gross cannot be below cumulative refunds' using errcode = '22023';
+      end if;
+      movement := p_amount - balance.gross;
+      update public.cash_ledger_receipts set gross = p_amount where receipt = normalized_receipt;
+    else
+      if p_amount > balance.gross - balance.refunded then
+        raise exception 'Refund cannot exceed the remaining balance' using errcode = '22023';
+      end if;
+      movement := -p_amount;
+      update public.cash_ledger_receipts set refunded = balance.refunded + p_amount where receipt = normalized_receipt;
+    end if;
+  end if;
+
+  insert into public.cash_ledger_events (receipt, action, amount, delta, actor_id)
+    values (normalized_receipt, p_action, p_amount, movement, actor) returning id into new_event_id;
+  update public.cash_ledger_requests set event_id = new_event_id
+    where actor_id = actor and request_id = p_request_id;
+end;
+$$;
+
+revoke all on function public.record_cash_ledger_event(text, text, integer, uuid)
+  from public, anon, authenticated, service_role;
+grant execute on function public.record_cash_ledger_event(text, text, integer, uuid) to authenticated;
+
+commit;
+
+begin;
+
+create table if not exists public.screening_stock_lots (
+  id uuid primary key default gen_random_uuid(),
+  kit text not null check (kit in ('hiv_1_month', 'hiv_3_months', 'syphilis_1_month')),
+  lot text not null check (char_length(lot) between 1 and 64 and lot = btrim(lot) and lot !~ '[[:cntrl:]]'),
+  available integer not null default 0 check (available >= 0),
+  purchase_order text check (char_length(purchase_order) between 1 and 100 and purchase_order = btrim(purchase_order) and purchase_order !~ '[[:cntrl:]]'),
+  supplier_invoice text check (char_length(supplier_invoice) between 1 and 100 and supplier_invoice = btrim(supplier_invoice) and supplier_invoice !~ '[[:cntrl:]]'),
+  unique (kit, lot)
+);
+
+create table if not exists public.screening_stock_movements (
+  id uuid primary key default gen_random_uuid(),
+  lot_id uuid not null references public.screening_stock_lots(id),
+  delta integer not null check (delta between -9999999 and 9999999),
+  action text not null,
+  created_at timestamptz not null default clock_timestamp(),
+  actor_id uuid not null,
+  check ((action = 'receive' and delta > 0)
+    or (action in ('use', 'additional_use', 'waste') and delta < 0)
+    or (action = 'correction' and delta <> 0))
+);
+
+create index if not exists screening_stock_movements_lot_idx on public.screening_stock_movements (lot_id, created_at desc);
+create index if not exists screening_stock_movements_created_idx on public.screening_stock_movements (created_at desc);
+
+-- Only this private table holds questionnaire identifiers. Deleting a
+-- response removes its association, not its stock movement or audit history.
+create table if not exists public.screening_stock_response_links (
+  movement_id uuid primary key references public.screening_stock_movements(id),
+  response_id bigint not null references public.questionnaire_responses(id) on delete cascade,
+  screening_kind text not null check (screening_kind in ('hiv', 'syphilis')),
+  initial_use boolean not null
+);
+
+create index if not exists screening_stock_response_links_response_idx on public.screening_stock_response_links (response_id);
+create unique index if not exists screening_stock_response_links_initial_idx
+  on public.screening_stock_response_links (response_id, screening_kind) where initial_use;
+
+create table if not exists public.screening_stock_requests (
+  actor_id uuid not null,
+  request_id uuid not null,
+  movement_id uuid unique references public.screening_stock_movements(id),
+  primary key (actor_id, request_id)
+);
+
+alter table public.screening_stock_lots enable row level security;
+alter table public.screening_stock_movements enable row level security;
+alter table public.screening_stock_response_links enable row level security;
+alter table public.screening_stock_requests enable row level security;
+
+revoke all on public.screening_stock_lots, public.screening_stock_movements,
+  public.screening_stock_response_links, public.screening_stock_requests
+  from public, anon, authenticated, service_role;
+grant select on public.screening_stock_lots, public.screening_stock_movements to authenticated;
+
+drop policy if exists "Procurement reads stock lots" on public.screening_stock_lots;
+create policy "Procurement reads stock lots"
+  on public.screening_stock_lots for select to authenticated
+  using ((select public.has_admin_permission('inventory.manage')));
+
+drop policy if exists "Procurement reads stock movements" on public.screening_stock_movements;
+create policy "Procurement reads stock movements"
+  on public.screening_stock_movements for select to authenticated
+  using ((select public.has_admin_permission('inventory.manage')));
+
+create or replace function public.claim_screening_stock_request(actor uuid, request uuid)
+returns uuid
+language plpgsql
+set search_path = pg_catalog
+as $$
+declare
+  previous_movement uuid;
+begin
+  -- A concurrent retry waits for the original write; an unsuccessful write
+  -- rolls back its claim, so the caller can retry it.
+  insert into public.screening_stock_requests (actor_id, request_id) values (actor, request)
+    on conflict (actor_id, request_id) do nothing;
+  if found then
+    return null;
+  end if;
+  select movement_id into strict previous_movement
+  from public.screening_stock_requests
+  where actor_id = actor and request_id = request;
+  return previous_movement;
+end;
+$$;
+
+create or replace function public.receive_screening_stock(
+  p_kit text, p_lot text, p_quantity integer, p_purchase_order text, p_supplier_invoice text, p_request_id uuid
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = pg_catalog
+as $$
+declare
+  actor uuid := auth.uid();
+  lot_label text := btrim(p_lot);
+  po_ref text := nullif(btrim(p_purchase_order), '');
+  invoice_ref text := nullif(btrim(p_supplier_invoice), '');
+  stock public.screening_stock_lots%rowtype;
+  existing public.screening_stock_movements%rowtype;
+  movement uuid;
+begin
+  if not public.has_admin_permission('inventory.manage') then
+    raise exception 'Inventory management permission required' using errcode = '42501';
+  end if;
+  if p_request_id is null or p_kit is null or p_kit not in ('hiv_1_month', 'hiv_3_months', 'syphilis_1_month')
+      or p_quantity is null or p_quantity not between 1 and 9999999
+      or lot_label is null or char_length(lot_label) not between 1 and 64 or lot_label ~ '[[:cntrl:]]'
+      or char_length(po_ref) > 100 or po_ref ~ '[[:cntrl:]]'
+      or char_length(invoice_ref) > 100 or invoice_ref ~ '[[:cntrl:]]' then
+    raise exception 'Invalid stock receipt' using errcode = '22023';
+  end if;
+
+  movement := public.claim_screening_stock_request(actor, p_request_id);
+  if movement is not null then
+    select * into strict existing from public.screening_stock_movements where id = movement;
+    select * into strict stock from public.screening_stock_lots where id = existing.lot_id;
+    if existing.action <> 'receive' or existing.delta <> p_quantity
+      or stock.kit <> p_kit or stock.lot <> lot_label
+      or stock.purchase_order is distinct from po_ref or stock.supplier_invoice is distinct from invoice_ref then
+      raise exception 'Stock request already used with different input' using errcode = '22023';
+    end if;
+    return jsonb_build_object('movement_id', movement, 'lot_id', stock.id);
+  end if;
+
+  insert into public.screening_stock_lots (kit, lot, purchase_order, supplier_invoice)
+    values (p_kit, lot_label, po_ref, invoice_ref) on conflict (kit, lot) do nothing;
+  select * into strict stock from public.screening_stock_lots
+    where kit = p_kit and lot = lot_label for update;
+  if stock.purchase_order is distinct from po_ref or stock.supplier_invoice is distinct from invoice_ref then
+    raise exception 'Stock lot already has different purchasing references' using errcode = '23505';
+  end if;
+  if stock.available::bigint + p_quantity > 2147483647 then
+    raise exception 'Stock balance exceeds the supported range' using errcode = '22023';
+  end if;
+  update public.screening_stock_lots set available = available + p_quantity where id = stock.id;
+  insert into public.screening_stock_movements (lot_id, delta, action, actor_id)
+    values (stock.id, p_quantity, 'receive', actor) returning id into movement;
+  update public.screening_stock_requests set movement_id = movement
+    where actor_id = actor and request_id = p_request_id;
+  return jsonb_build_object('movement_id', movement, 'lot_id', stock.id);
+end;
+$$;
+
+create or replace function public.record_screening_stock(
+  p_lot_id uuid, p_action text, p_quantity integer, p_response_id bigint, p_request_id uuid
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = pg_catalog
+as $$
+declare
+  actor uuid := auth.uid();
+  linked boolean := p_action in ('use', 'additional_use');
+  stock public.screening_stock_lots%rowtype;
+  existing public.screening_stock_movements%rowtype;
+  response public.questionnaire_responses%rowtype;
+  results jsonb;
+  kind text;
+  movement uuid;
+  quantity_delta integer;
+  balance bigint;
+  previous_response bigint;
+  had_initial_use boolean;
+begin
+  if linked then
+    if not (public.has_admin_permission('questionnaire.read')
+      and public.has_admin_permission('questionnaire.consultation')) then
+      raise exception 'Questionnaire consultation permission required' using errcode = '42501';
+    end if;
+  elsif not public.has_admin_permission('inventory.manage') then
+    raise exception 'Inventory management permission required' using errcode = '42501';
+  end if;
+  if p_action is null or p_action not in ('use', 'additional_use', 'waste', 'correction')
+      or p_lot_id is null or p_request_id is null
+      or p_quantity is null or p_quantity not between -9999999 and 9999999 or p_quantity = 0
+      or (p_action <> 'correction' and p_quantity < 0)
+      or (linked <> (p_response_id is not null)) then
+    raise exception 'Invalid stock movement' using errcode = '22023';
+  end if;
+  quantity_delta := case when p_action = 'correction' then p_quantity else -p_quantity end;
+
+  movement := public.claim_screening_stock_request(actor, p_request_id);
+  if movement is not null then
+    select * into strict existing from public.screening_stock_movements where id = movement;
+    if linked then
+      select response_id into previous_response from public.screening_stock_response_links where movement_id = movement;
+    end if;
+    if existing.lot_id <> p_lot_id or existing.delta <> quantity_delta or existing.action <> p_action
+      or previous_response is distinct from p_response_id then
+      raise exception 'Stock request already used with different input or its response link was removed'
+        using errcode = '22023';
+    end if;
+    return jsonb_build_object('movement_id', movement, 'lot_id', p_lot_id);
+  end if;
+
+  if linked then
+    -- Serialize use across lots of the same kind, and lock out concurrent edits
+    -- or deletion while validating the result and inserting the private link.
+    select * into response from public.questionnaire_responses as r
+      where r.id = p_response_id and r.status = 'submitted' for no key update;
+    if not found then
+      raise exception 'Submitted questionnaire required' using errcode = 'P0002';
+    end if;
+  end if;
+  select * into stock from public.screening_stock_lots where id = p_lot_id for update;
+  if not found then
+    raise exception 'Stock lot does not exist' using errcode = 'P0002';
+  end if;
+
+  if linked then
+    kind := case when stock.kit = 'syphilis_1_month' then 'syphilis' else 'hiv' end;
+    results := response.response_data -> 'screening_interpretation';
+    if jsonb_typeof(results) is distinct from 'array' then
+      results := jsonb_build_array(results);
+    end if;
+    if (results ? (kind || '_positive')) = (results ? (kind || '_negative'))
+      or (kind = 'hiv' and response.response_data ->> 'hiv_window_period' is distinct from
+        case stock.kit when 'hiv_1_month' then '1_month' else '3_months' end) then
+      raise exception 'Questionnaire result does not match this kit' using errcode = '22023';
+    end if;
+    select exists (
+      select 1 from public.screening_stock_response_links as link
+      where link.response_id = p_response_id and link.screening_kind = kind and link.initial_use
+    ) into had_initial_use;
+    if p_action = 'use' and had_initial_use then
+      raise exception 'Initial stock use is already recorded for this screening' using errcode = '23505';
+    end if;
+    if p_action = 'additional_use' and not had_initial_use then
+      raise exception 'Initial stock use must be recorded first' using errcode = '22023';
+    end if;
+  end if;
+
+  balance := stock.available::bigint + quantity_delta;
+  if balance not between 0 and 2147483647 then
+    raise exception 'Stock balance would be outside the supported range' using errcode = '22023';
+  end if;
+  update public.screening_stock_lots set available = balance where id = stock.id;
+  insert into public.screening_stock_movements (lot_id, delta, action, actor_id)
+    values (stock.id, quantity_delta, p_action, actor) returning id into movement;
+  if linked then
+    insert into public.screening_stock_response_links (movement_id, response_id, screening_kind, initial_use)
+      values (movement, p_response_id, kind, p_action = 'use');
+  end if;
+  update public.screening_stock_requests set movement_id = movement
+    where actor_id = actor and request_id = p_request_id;
+  return jsonb_build_object('movement_id', movement, 'lot_id', stock.id);
+end;
+$$;
+
+create or replace function public.get_screening_stock_usage(p_response_id bigint)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = pg_catalog
+as $$
+begin
+  if not (public.has_admin_permission('questionnaire.read')
+    and public.has_admin_permission('questionnaire.consultation')) then
+    raise exception 'Questionnaire consultation permission required' using errcode = '42501';
+  end if;
+  return (
+    select coalesce(jsonb_agg(jsonb_build_object(
+      'id', movement.id, 'lot_id', stock.id, 'kit', stock.kit, 'lot', stock.lot,
+      'delta', movement.delta, 'action', movement.action, 'created_at', movement.created_at
+    ) order by movement.created_at, movement.id), '[]'::jsonb)
+    from public.screening_stock_response_links as link
+    join public.screening_stock_movements as movement on movement.id = link.movement_id
+    join public.screening_stock_lots as stock on stock.id = movement.lot_id
+    where link.response_id = p_response_id
+  );
+end;
+$$;
+
+create or replace function public.list_screening_stock_lots()
+returns table (id uuid, kit text, lot text, available integer)
+language plpgsql
+stable
+security definer
+set search_path = pg_catalog
+as $$
+begin
+  if not (public.has_admin_permission('questionnaire.read')
+    and public.has_admin_permission('questionnaire.consultation')) then
+    raise exception 'Questionnaire consultation permission required' using errcode = '42501';
+  end if;
+  return query select stock.id, stock.kit, stock.lot, stock.available
+    from public.screening_stock_lots as stock where stock.available > 0 order by stock.kit, stock.lot, stock.id;
+end;
+$$;
+
+revoke all on function public.claim_screening_stock_request(uuid, uuid),
+  public.receive_screening_stock(text, text, integer, text, text, uuid),
+  public.record_screening_stock(uuid, text, integer, bigint, uuid),
+  public.get_screening_stock_usage(bigint), public.list_screening_stock_lots()
+  from public, anon, authenticated, service_role;
+grant execute on function public.receive_screening_stock(text, text, integer, text, text, uuid),
+  public.record_screening_stock(uuid, text, integer, bigint, uuid),
+  public.get_screening_stock_usage(bigint), public.list_screening_stock_lots()
+  to authenticated;
+
+alter table public.admin_profiles
+  add column if not exists reviewed_at timestamptz,
+  add column if not exists reviewed_by uuid references auth.users(id) on delete set null,
+  add column if not exists updated_at timestamptz not null default now();
+
+create or replace function public.admin_update_staff_profile(
+  target_user_id uuid,
+  target_status text,
+  target_role text,
+  target_permissions text[],
+  target_screener_number text
+)
+returns void
+language plpgsql
+security definer
+set search_path = pg_catalog, public
+as $$
+declare
+  current_profile public.admin_profiles%rowtype;
+  keeps_staff_access boolean;
+begin
+  if auth.uid() is null or not public.has_admin_permission('staff.manage') then
+    raise exception 'Staff management permission required';
+  end if;
+  if target_status is null or target_status not in ('pending', 'approved', 'rejected', 'suspended') then
+    raise exception 'Invalid application status';
+  end if;
+  if target_role is null or target_role not in ('screener', 'administrator') then
+    raise exception 'Invalid account role';
+  end if;
+  if exists (
+    select 1
+    from unnest(coalesce(target_permissions, array[]::text[])) as supplied(permission)
+    where supplied.permission is null or supplied.permission not in (
+      'questionnaire.read',
+      'questionnaire.consultation',
+      'inventory.manage',
+      'site_content.manage',
+      'accounting.read',
+      'staff.manage'
+    )
+  ) then
+    raise exception 'Invalid permission';
+  end if;
+
+  select * into current_profile
+  from public.admin_profiles
+  where user_id = target_user_id
+  for update;
+  if not found then
+    raise exception 'Account application not found';
+  end if;
+  if target_status = 'approved' and current_profile.privacy_consent_at is null then
+    raise exception 'Current privacy consent is required before approval';
+  end if;
+
+  keeps_staff_access := target_status = 'approved'
+    and (target_role = 'administrator' or 'staff.manage' = any(coalesce(target_permissions, array[]::text[])));
+
+  if target_user_id = auth.uid() and not keeps_staff_access then
+    raise exception 'You cannot remove your own staff management access';
+  end if;
+  if current_profile.approval_status = 'approved'
+    and (current_profile.account_role = 'administrator' or 'staff.manage' = any(current_profile.permissions))
+    and not keeps_staff_access
+    and not exists (
+      select 1
+      from public.admin_profiles as other_profile
+      where other_profile.user_id <> target_user_id
+        and other_profile.approval_status = 'approved'
+        and other_profile.privacy_consent_at is not null
+        and (
+          other_profile.account_role = 'administrator'
+          or 'staff.manage' = any(coalesce(other_profile.permissions, array[]::text[]))
+        )
+    ) then
+    raise exception 'At least one active staff manager must remain';
+  end if;
+
+  update public.admin_profiles
+  set approval_status = target_status,
+      account_role = target_role,
+      permissions = coalesce(target_permissions, array[]::text[]),
+      screener_number = nullif(btrim(target_screener_number), ''),
+      reviewed_at = case when current_profile.approval_status <> target_status then now() else reviewed_at end,
+      reviewed_by = case when current_profile.approval_status <> target_status then auth.uid() else reviewed_by end,
+      updated_at = now()
+  where user_id = target_user_id;
+end;
+$$;
+
+revoke all on function public.admin_update_staff_profile(uuid, text, text, text[], text) from public, anon;
+grant execute on function public.admin_update_staff_profile(uuid, text, text, text[], text) to authenticated;
+
+commit;
+
+begin;
+
+create table if not exists public.screening_cash_document_links (
+  response_id bigint primary key references public.questionnaire_responses(id) on delete cascade,
+  cash_receipt text collate "C" not null unique references public.cash_ledger_receipts(receipt),
+  donor_receipt_reference text collate "C" check (donor_receipt_reference ~ '^[A-Za-z0-9][A-Za-z0-9-]{0,39}$')
+);
+
+create table if not exists public.screening_line_pay_donor_receipt_links (
+  order_id uuid primary key references public.screening_payment_orders(id) on delete cascade,
+  response_id bigint not null references public.questionnaire_responses(id) on delete cascade,
+  donor_receipt_reference text collate "C" not null check (donor_receipt_reference ~ '^[A-Za-z0-9][A-Za-z0-9-]{0,39}$')
+);
+
+create index if not exists screening_line_pay_donor_receipt_links_response_idx
+  on public.screening_line_pay_donor_receipt_links (response_id);
+
+comment on table public.screening_cash_document_links is
+  'Private questionnaire link to an existing cash ledger receipt. Deleting the questionnaire removes the link and its optional donor receipt reference without altering the ledger.';
+comment on table public.screening_line_pay_donor_receipt_links is
+  'Private references to existing donor receipts, not supplier invoices or evidence of payment. Deleting the questionnaire removes these references without altering the orders.';
+
+alter table public.screening_cash_document_links enable row level security;
+alter table public.screening_line_pay_donor_receipt_links enable row level security;
+revoke all on public.screening_cash_document_links, public.screening_line_pay_donor_receipt_links
+  from public, anon, authenticated, service_role;
+
+create or replace function public.require_screening_document_admin()
+returns void
+language plpgsql
+stable
+security definer
+set search_path = pg_catalog
+as $$
+begin
+  if not exists (
+    select 1 from public.admin_profiles as staff
+    where staff.user_id = (select auth.uid())
+      and staff.account_role = 'administrator' and staff.approval_status = 'approved'
+      and staff.privacy_consent_at is not null
+  ) then
+    raise exception 'Approved administrator with privacy consent required' using errcode = '42501';
+  end if;
+end;
+$$;
+
+create or replace function public.get_screening_document_links(p_response_id bigint)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = pg_catalog
+as $$
+begin
+  perform public.require_screening_document_admin();
+  if not exists (select 1 from public.questionnaire_responses where id = p_response_id) then
+    raise exception 'Questionnaire not found' using errcode = 'P0002';
+  end if;
+
+  return jsonb_build_object(
+    'cash', (
+      select jsonb_build_object(
+        'receipt', receipt.receipt, 'gross', receipt.gross, 'refunded', receipt.refunded,
+        'donor_receipt_reference', link.donor_receipt_reference
+      )
+      from public.screening_cash_document_links as link
+      join public.cash_ledger_receipts as receipt on receipt.receipt = link.cash_receipt
+      where link.response_id = p_response_id
+    ),
+    'line_pay', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'id', payment.id, 'kind', payment.kind, 'amount', payment.amount,
+        'confirmed_at', payment.confirmed_at, 'refunded_amount', payment.refunded_amount,
+        'donor_receipt_reference', link.donor_receipt_reference
+      ) order by payment.kind)
+      from public.screening_payment_orders as payment
+      left join public.screening_line_pay_donor_receipt_links as link
+        on link.order_id = payment.id and link.response_id = payment.response_id
+      where payment.response_id = p_response_id and payment.provider = 'line_pay'
+    ), '[]'::jsonb)
+  );
+end;
+$$;
+
+create or replace function public.set_screening_cash_document_link(
+  p_response_id bigint, p_expected_receipt text, p_cash_receipt text
+)
+returns void
+language plpgsql
+security definer
+set search_path = pg_catalog
+as $$
+declare
+  current_receipt text;
+  normalized_receipt text := upper(btrim(p_cash_receipt, E' \t\n\r\f\x0b') collate "C");
+begin
+  perform public.require_screening_document_admin();
+  if normalized_receipt is not null and normalized_receipt collate "C" !~ '^[A-Z0-9-]{1,40}$' then
+    raise exception 'Invalid cash receipt number' using errcode = '22023';
+  end if;
+
+  -- Serialize link and donor reference changes with each other and questionnaire deletion.
+  perform 1 from public.questionnaire_responses where id = p_response_id for update;
+  if not found then
+    raise exception 'Questionnaire not found' using errcode = 'P0002';
+  end if;
+  select cash_receipt into current_receipt
+    from public.screening_cash_document_links where response_id = p_response_id;
+  if current_receipt is not distinct from normalized_receipt then
+    return;
+  end if;
+  if current_receipt is distinct from p_expected_receipt or
+      (current_receipt is not null and normalized_receipt is not null) then
+    raise exception 'Cash receipt link has changed or must first be removed' using errcode = '55000';
+  end if;
+  if normalized_receipt is null then
+    delete from public.screening_cash_document_links where response_id = p_response_id;
+    return;
+  end if;
+  if not exists (select 1 from public.cash_ledger_receipts where receipt = normalized_receipt) then
+    raise exception 'Existing cash receipt required' using errcode = 'P0002';
+  end if;
+
+  insert into public.screening_cash_document_links (response_id, cash_receipt)
+    values (p_response_id, normalized_receipt);
+end;
+$$;
+
+create or replace function public.set_screening_donor_receipt_reference(
+  p_response_id bigint, p_cash_receipt text, p_order_id uuid, p_reference text
+)
+returns void
+language plpgsql
+security definer
+set search_path = pg_catalog
+as $$
+declare
+  normalized_reference text := btrim(p_reference, E' \t\n\r\f\x0b');
+begin
+  perform public.require_screening_document_admin();
+  if (p_cash_receipt is null) = (p_order_id is null) or
+      (normalized_reference is not null and normalized_reference collate "C" !~ '^[A-Za-z0-9][A-Za-z0-9-]{0,39}$') then
+    raise exception 'Invalid donor reference or payment target' using errcode = '22023';
+  end if;
+
+  perform 1 from public.questionnaire_responses where id = p_response_id for update;
+  if not found then
+    raise exception 'Questionnaire not found' using errcode = 'P0002';
+  end if;
+  if p_cash_receipt is not null then
+    update public.screening_cash_document_links set donor_receipt_reference = normalized_reference
+      where response_id = p_response_id and cash_receipt = p_cash_receipt;
+    if not found then
+      raise exception 'Cash receipt is not linked to this questionnaire' using errcode = 'P0002';
+    end if;
+    return;
+  end if;
+
+  perform 1 from public.screening_payment_orders
+    where id = p_order_id and response_id = p_response_id and provider = 'line_pay' for share;
+  if not found then
+    raise exception 'LINE Pay order is not linked to this questionnaire' using errcode = 'P0002';
+  end if;
+  if normalized_reference is null then
+    delete from public.screening_line_pay_donor_receipt_links
+      where order_id = p_order_id and response_id = p_response_id;
+  else
+    insert into public.screening_line_pay_donor_receipt_links (order_id, response_id, donor_receipt_reference)
+      values (p_order_id, p_response_id, normalized_reference)
+    on conflict (order_id) do update
+      set donor_receipt_reference = excluded.donor_receipt_reference
+      where screening_line_pay_donor_receipt_links.response_id = excluded.response_id;
+    if not found then
+      raise exception 'LINE Pay order is not linked to this questionnaire' using errcode = 'P0002';
+    end if;
+  end if;
+end;
+$$;
+
+revoke all on function public.require_screening_document_admin(), public.get_screening_document_links(bigint),
+  public.set_screening_cash_document_link(bigint, text, text),
+  public.set_screening_donor_receipt_reference(bigint, text, uuid, text)
+  from public, anon, authenticated, service_role;
+grant execute on function public.get_screening_document_links(bigint),
+  public.set_screening_cash_document_link(bigint, text, text),
+  public.set_screening_donor_receipt_reference(bigint, text, uuid, text)
+  to authenticated;
+
+create or replace function public.get_accounting_payment_order(p_order_id uuid)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = pg_catalog
+as $$
+begin
+  if not public.has_admin_permission('accounting.read') then
+    raise exception 'Accounting read permission required' using errcode = '42501';
+  end if;
+
+  return (
+    select jsonb_build_object(
+      'id', payment.id, 'amount', payment.amount, 'currency', payment.currency,
+      'transaction_id', payment.transaction_id, 'confirmed_at', payment.confirmed_at,
+      'refunded_amount', payment.refunded_amount, 'last_checked_at', payment.last_checked_at,
+      'created_at', payment.created_at, 'donor_receipt_reference', link.donor_receipt_reference
+    )
+    from public.screening_payment_orders as payment
+    left join public.screening_line_pay_donor_receipt_links as link
+      on link.order_id = payment.id and link.response_id = payment.response_id
+    where payment.id = p_order_id
+  );
+end;
+$$;
+
+create or replace function public.list_accounting_cash_events(p_day date, p_after_id bigint default 0)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = pg_catalog
+as $$
+begin
+  if not public.has_admin_permission('accounting.read') then
+    raise exception 'Accounting read permission required' using errcode = '42501';
+  end if;
+  if p_day is null or not isfinite(p_day) or p_after_id is null or p_after_id < 0 then
+    raise exception 'A finite accounting day and nonnegative cursor are required' using errcode = '22023';
+  end if;
+
+  return (
+    select coalesce(jsonb_agg(jsonb_build_object(
+      'id', event.id::text, 'receipt', event.receipt, 'action', event.action,
+      'amount', event.amount, 'delta', event.delta, 'recorded_at', event.recorded_at,
+      'donor_receipt_reference', link.donor_receipt_reference
+    ) order by event.id), '[]'::jsonb)
+    from (
+      select id, receipt, action, amount, delta, recorded_at
+      from public.cash_ledger_events
+      where id > p_after_id
+        and recorded_at >= (p_day::timestamp at time zone 'Asia/Taipei')
+        and recorded_at < ((p_day::timestamp + interval '1 day') at time zone 'Asia/Taipei')
+      order by id
+      limit 250
+    ) as event
+    left join public.screening_cash_document_links as link on link.cash_receipt = event.receipt
+  );
+end;
+$$;
+
+revoke all on function public.get_accounting_payment_order(uuid), public.list_accounting_cash_events(date, bigint)
+  from public, anon, authenticated, service_role;
+grant execute on function public.get_accounting_payment_order(uuid), public.list_accounting_cash_events(date, bigint)
+  to authenticated;
+
+create or replace function public.get_accounting_cash_day_total(p_day date)
+returns text
+language plpgsql
+stable
+security definer
+set search_path = pg_catalog
+as $$
+declare
+  from_time timestamptz;
+  until_time timestamptz;
+begin
+  if not public.has_admin_permission('accounting.read') then
+    raise exception 'Accounting read permission required' using errcode = '42501';
+  end if;
+  if p_day is null or not isfinite(p_day) or p_day < date '0001-01-01' or p_day > date '9999-12-31' then
+    raise exception 'A valid accounting day is required' using errcode = '22023';
+  end if;
+
+  from_time := p_day::timestamp at time zone 'Asia/Taipei';
+  until_time := (p_day::timestamp + interval '1 day') at time zone 'Asia/Taipei';
+
+  return (
+    select coalesce(sum(event.delta), 0)::text
+    from public.cash_ledger_events as event
+    where event.recorded_at >= from_time and event.recorded_at < until_time
+  );
+end;
+$$;
+
+revoke all on function public.get_accounting_cash_day_total(date)
+  from public, anon, authenticated, service_role;
+grant execute on function public.get_accounting_cash_day_total(date) to authenticated;
+
+commit;
+
+begin;
+
+create index if not exists screening_payment_orders_accounting_created_idx
+  on public.screening_payment_orders (created_at desc, id desc);
+
+create or replace function public.list_accounting_payment_orders(
+  p_start_day date, p_end_day date, p_status text default 'all',
+  p_before_created_at timestamptz default null, p_before_id uuid default null
+)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = pg_catalog
+as $$
+declare
+  from_time timestamptz;
+  until_time timestamptz;
+begin
+  if not public.has_admin_permission('accounting.read') then
+    raise exception 'Accounting read permission required' using errcode = '42501';
+  end if;
+  if p_start_day is null or p_end_day is null or p_start_day < date '0001-01-01'
+      or p_end_day > date '9999-12-31' or p_end_day < p_start_day then
+    raise exception 'A valid accounting date range is required' using errcode = '22023';
+  end if;
+  if p_end_day - p_start_day > 30 or p_status is null
+      or p_status not in ('all', 'pending', 'confirmed', 'partially_refunded', 'refunded') then
+    raise exception 'A range of up to 31 days and a valid status are required' using errcode = '22023';
+  end if;
+
+  from_time := p_start_day::timestamp at time zone 'Asia/Taipei';
+  until_time := (p_end_day::timestamp + interval '1 day') at time zone 'Asia/Taipei';
+  if (p_before_created_at is null) <> (p_before_id is null)
+      or p_before_created_at < from_time or p_before_created_at >= until_time then
+    raise exception 'An in-range timestamp and UUID cursor must be supplied together' using errcode = '22023';
+  end if;
+
+  return (
+    with matches as not materialized (
+      select payment.id, payment.amount, payment.currency, payment.transaction_id,
+        payment.confirmed_at, payment.refunded_amount, payment.last_checked_at,
+        payment.created_at, payment.response_id
+      from public.screening_payment_orders as payment
+      where payment.created_at >= from_time and payment.created_at < until_time
+        and (p_status = 'all' or p_status = case
+          when payment.refunded_amount = payment.amount then 'refunded'
+          when payment.refunded_amount > 0 then 'partially_refunded'
+          when payment.confirmed_at is not null then 'confirmed'
+          else 'pending'
+        end)
+    ), totals as (
+      select count(*) as order_count,
+        count(*) filter (where confirmed_at is null and refunded_amount = 0) as pending_count,
+        coalesce(sum(amount) filter (where confirmed_at is not null), 0) as confirmed_gross,
+        coalesce(sum(refunded_amount), 0) as refunded_total
+      from matches
+    ), candidates as (
+      select *
+      from matches
+      where p_before_created_at is null or (created_at, id) < (p_before_created_at, p_before_id)
+      order by created_at desc, id desc
+      limit 51
+    ), page as (
+      select * from candidates order by created_at desc, id desc limit 50
+    )
+    select jsonb_build_object(
+      'summary', jsonb_build_object(
+        'order_count', totals.order_count, 'pending_count', totals.pending_count, 'confirmed_gross', totals.confirmed_gross,
+        'refunded_total', totals.refunded_total, 'net', totals.confirmed_gross - totals.refunded_total
+      ),
+      'orders', (
+        select coalesce(jsonb_agg(jsonb_build_object(
+          'id', payment.id, 'amount', payment.amount, 'currency', payment.currency,
+          'transaction_id', payment.transaction_id, 'confirmed_at', payment.confirmed_at,
+          'refunded_amount', payment.refunded_amount, 'last_checked_at', payment.last_checked_at,
+          'created_at', payment.created_at, 'donor_receipt_reference', link.donor_receipt_reference
+        ) order by payment.created_at desc, payment.id desc), '[]'::jsonb)
+        from page as payment
+        left join public.screening_line_pay_donor_receipt_links as link
+          on link.order_id = payment.id and link.response_id = payment.response_id
+      ),
+      'next_cursor', (
+        select jsonb_build_object('created_at', created_at, 'id', id)
+        from page
+        where (select count(*) from candidates) > 50
+        order by created_at asc, id asc limit 1
+      )
+    )
+    from totals
+  );
+end;
+$$;
+
+revoke all on function public.list_accounting_payment_orders(date, date, text, timestamptz, uuid)
+  from public, anon, authenticated, service_role;
+grant execute on function public.list_accounting_payment_orders(date, date, text, timestamptz, uuid)
+  to authenticated;
+
+commit;

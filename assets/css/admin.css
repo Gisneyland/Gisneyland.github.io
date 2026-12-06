@@ -89,7 +89,7 @@ html[data-theme="dark"] .admin-body :is(
 
 html[data-theme="dark"] .admin-body :is(.content-delete-button, .staff-consent-missing) { color: #ffb8bf; }
 html[data-theme="dark"] .admin-body .staff-consent-ok { color: #b7e9c8; }
-html[data-theme="dark"] .admin-body .map-range-controls input[aria-invalid="true"] { border-color: #ffb8bf; }
+html[data-theme="dark"] .admin-body :is(.map-range-controls, .records-date-controls) input[aria-invalid="true"] { border-color: #ffb8bf; }
 html[data-theme="dark"] .admin-body .calendar-past-overlay { background: rgba(12, 20, 30, 0.35); }
 html[data-theme="dark"] .admin-body .site-content-calendar.fc .fc-timegrid-event.is-past {
   background: var(--surface-muted);
@@ -268,7 +268,10 @@ html[data-theme="dark"] .admin-body .content-switch-track::after { background: v
   font-size: 0.82rem;
 }
 
-.map-range-controls input {
+.map-range-controls input,
+.records-date-controls input,
+.records-column-filter :is(input, select) {
+  box-sizing: border-box;
   width: 100%;
   min-width: 0;
   min-height: 2.7rem;
@@ -281,7 +284,8 @@ html[data-theme="dark"] .admin-body .content-switch-track::after { background: v
   font-size: 0.85rem;
 }
 
-.map-range-controls input[aria-invalid="true"] {
+.map-range-controls input[aria-invalid="true"],
+.records-date-controls input[aria-invalid="true"] {
   border-color: #b63b46;
 }
 
@@ -416,7 +420,42 @@ html[data-theme="dark"] .admin-body .content-switch-track::after { background: v
   align-items: start;
 }
 
-.account-settings h2 {
+.settings-group {
+  display: grid;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.settings-group:not(:has(> .admin-panel:not([hidden]))) {
+  display: none;
+}
+
+.settings-group-title, .payments-panel > h2 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.cash-register {
+  max-width: 34rem;
+}
+
+.cash-register .cash-register-money input,
+.cash-register-display {
+  font-size: clamp(1.35rem, 3vw, 2rem);
+  font-variant-numeric: tabular-nums;
+}
+
+.cash-register-display {
+  display: block;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.cash-register .admin-button {
+  min-height: 3rem;
+}
+
+.account-settings h3 {
   margin: 0 0 0.4rem;
   font-size: 1.1rem;
 }
@@ -627,7 +666,7 @@ html[data-theme="dark"] .admin-body .content-switch-track::after { background: v
   min-width: 0;
 }
 
-.admin-disclosure-summary h2 {
+.admin-disclosure-summary :is(h2, h3) {
   margin: 0 0 0.2rem;
   font-size: 1.05rem;
 }
@@ -1348,7 +1387,7 @@ html[data-theme="dark"] .admin-body .content-switch-track::after { background: v
 
 .admin-filters {
   display: grid;
-  grid-template-columns: minmax(12rem, 1fr) repeat(2, minmax(9rem, 0.35fr));
+  grid-template-columns: minmax(12rem, 1fr) minmax(9rem, 0.35fr);
   gap: 0.75rem;
   align-items: center;
   padding: 0.9rem 1rem;
@@ -1471,6 +1510,25 @@ html[data-theme="dark"] .admin-body .content-switch-track::after { background: v
   color: var(--text-muted);
   background: var(--surface-muted);
   font-size: 0.85rem;
+}
+
+.records-column-filter label {
+  display: block;
+  margin-bottom: 0.35rem;
+}
+
+.records-column-filter :is(input, select) {
+  min-width: 7rem;
+}
+
+.records-date-link {
+  color: var(--accent-strong);
+  white-space: nowrap;
+}
+
+.records-date-link .material-icons {
+  font-size: 1em;
+  vertical-align: middle;
 }
 
 .admin-table tbody tr {
@@ -3401,15 +3459,101 @@ button.calendar-stream-event { cursor: pointer; }
   gap: 0.4rem;
 }
 
-.filter-range {
+.records-date-filter {
   grid-column: 1 / -1;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
-.filter-range-title {
+.records-date-filter legend {
+  margin-bottom: 0.35rem;
+  padding: 0;
   font-weight: 700;
 }
 
+.records-date-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  align-items: end;
+  gap: 0.65rem;
+}
+
+.records-date-controls button {
+  justify-self: start;
+}
+
+.records-date-error {
+  margin: 0.35rem 0 0;
+  color: var(--text);
+  font-size: 0.85rem;
+}
+
+.records-quick-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.records-quick-filters button[aria-pressed="true"] {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: -2px;
+}
+
+.records-quick-filters button[aria-pressed="true"] span {
+  text-decoration: underline;
+}
+
+.records-quick-filter-help {
+  margin: 0.4rem 0;
+}
+
+.records-details {
+  display: block;
+  margin-top: 0.35rem;
+  padding: 0.35rem 0.5rem;
+}
+
+@media (max-width: 700px) {
+  .records-table {
+    min-width: 0;
+    table-layout: fixed;
+  }
+
+  .records-table .records-wide-column {
+    display: none;
+  }
+
+  .records-table :is(th, td) {
+    padding: 0.4rem;
+    overflow-wrap: anywhere;
+  }
+
+  .records-table th.admin-select-cell {
+    width: 2.25rem;
+  }
+
+  .records-table :is(.records-date-link, .response-status-badge) {
+    white-space: normal;
+  }
+
+  .records-table .records-column-filter :is(input, select) {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+  }
+}
+
+@media (max-width: 480px) {
+  .records-date-controls,
+  .map-range-controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .place-filter-chip {
+  grid-column: 1 / -1;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -3918,7 +4062,7 @@ html[data-theme="dark"] .admin-body .consultation-code-status.is-uploaded { colo
   .admin-nav .admin-tabs { flex-direction: row; gap: 0.25rem; padding-block: 0.35rem; }
   .admin-nav .admin-tab {
     flex: 1 1 0; flex-direction: column; justify-content: center; gap: 0.15rem; min-height: 3.6rem; padding: 0.35rem 0.25rem;
-    font-size: 0.78rem; white-space: normal; text-align: center;
+    min-width: 0; font-size: 0.78rem; white-space: normal; text-align: center;
   }
   .admin-nav-toggle { justify-content: center; width: auto; min-height: 1.75rem; margin: 0 auto; padding: 0 1rem; border: 0; gap: 0.25rem; font-size: 0.8rem; }
   .admin-nav.is-collapsed .admin-tabs { display: none; }

@@ -9,7 +9,7 @@
     { title: '性行為風險', fields: ['frequency_sex', 'frequency_condom', 'frequency_closed_relationship', 'closed_relationship_aids', 'frequency_online_dating', 'frequency_public_dating', 'frequency_sex_service', 'frequency_sex_consumption'] },
     { title: '物質使用', fields: ['frequency_alcohol', 'frequency_drug', 'usage_drug', 'drug_amphetamine', 'drug_amphetamine_inhalant', 'drug_amphetamine_injection', 'drug_amphetamine_oral', 'drug_ghb', 'drug_mdma', 'drug_ketamine', 'drug_rush', 'drug_mephedrone', 'drug_heroin', 'drug_weed', 'drug_other_choice', 'drug_others', 'frequency_drug_now'] },
     { title: '性病與預防措施', fields: ['frequency_std', 'std_aids', 'std_aids_reason', 'std_genital_warts', 'std_syphilis', 'std_chlamydia', 'std_gonorrhea', 'std_genital_herpes', 'std_hepatitis_a', 'std_hepatitis_c', 'std_other_choice', 'std_others', 'frequency_pep', 'frequency_pep_willingness', 'frequency_prep', 'frequency_prep_willingness'] },
-    { title: '篩檢結果與陽性轉介', fields: ['screener', 'screening_at', 'screening_place', 'screening_place_coordinates', 'screening_interpretation', 'hiv_window_period', 'anonymous_consult_code', 'hiv_positive_contacts', 'hiv_positive_contact_phone', 'hiv_positive_appointment', 'hiv_positive_address', 'hiv_positive_notes', 'screening_photos'] }
+    { title: '篩檢結果與陽性轉介', fields: ['screener', 'screening_at', 'screening_place', 'screening_place_coordinates', 'screening_interpretation', 'hiv_window_period', 'screening_donations', 'anonymous_consult_code', 'hiv_positive_contacts', 'hiv_positive_contact_phone', 'hiv_positive_appointment', 'hiv_positive_address', 'hiv_positive_notes', 'screening_photos'] }
   ];
 
   const RESPONSE_FIELD_LABELS = {
@@ -38,7 +38,7 @@
     frequency_pep_willingness: '有意願使用 PEP', frequency_prep: '聽過 PrEP',
     frequency_prep_willingness: '有意願使用 PrEP', screener: '篩檢員編號',
     screening_at: '篩檢日期', screening_place: '篩檢地點', screening_place_coordinates: '篩檢地點座標（經度,緯度）', screening_interpretation: '篩檢判讀',
-    hiv_window_period: 'HIV 空窗期', anonymous_consult_code: '匿名諮詢代碼', hiv_positive_contacts: '陽性轉介聯絡方式', hiv_positive_contact_phone: '陽性轉介聯絡電話',
+    hiv_window_period: 'HIV 空窗期', screening_donations: '篩檢捐款（未經付款驗證）', anonymous_consult_code: '匿名諮詢代碼', hiv_positive_contacts: '陽性轉介聯絡方式', hiv_positive_contact_phone: '陽性轉介聯絡電話',
     hiv_positive_appointment: '預約門診', hiv_positive_address: '就診地址', hiv_positive_notes: '陽性轉介備註',
     screening_photos: '陽性試劑照片'
   };
@@ -109,7 +109,7 @@
     }
   ];
 
-  const RESPONSE_EDIT_SKIP_FIELDS = new Set(['screening_place_coordinates', 'screening_photos', 'hiv_positive_contacts', 'anonymous_consult_code']);
+  const RESPONSE_EDIT_SKIP_FIELDS = new Set(['screening_place_coordinates', 'hiv_window_period', 'screening_donations', 'screening_photos', 'hiv_positive_contacts', 'anonymous_consult_code']);
   const RESPONSE_EDIT_INPUT_TYPES = {
     screening_at: 'date', last_screening_at: 'month', hiv_positive_appointment: 'datetime-local', birth: 'number'
   };
@@ -139,6 +139,7 @@
     if (key === 'screening_photos' && value && typeof value === 'object') {
       return Object.keys(value).map(kind => SCREENING_PHOTO_LABELS[kind] || kind).join('、');
     }
+    if (key === 'screening_donations') return formatScreeningDonations(value);
     if (Array.isArray(value)) {
       return value.map(item => formatResponseScalar(key, item)).join('、');
     }
@@ -146,6 +147,23 @@
       return value ? '是' : '否';
     }
     return formatResponseScalar(key, value);
+  }
+
+  function formatScreeningDonations(value) {
+    return Object.entries({ hiv: 'HIV', syphilis: '梅毒' }).map(([kind, label]) => {
+      const donation = value?.[kind];
+      if (!donation || typeof donation !== 'object') return '';
+      const method = donation.method_label || donation.method_id;
+      const answer = donation.follow_up_answer;
+      const parts = [
+        hasResponseValue(donation.amount) ? `金額：NT$ ${donation.amount}` : '',
+        method ? `方式：${method}` : '',
+        hasResponseValue(answer)
+          ? `${donation.follow_up_label || '補充資料'}：${typeof answer === 'boolean' ? (answer ? '是' : '否') : answer}`
+          : ''
+      ].filter(Boolean);
+      return parts.length ? `${label}（${parts.join('、')}）` : '';
+    }).filter(Boolean).join('；');
   }
 
   function formatReferralContact(contact) {
