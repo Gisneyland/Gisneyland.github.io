@@ -2514,6 +2514,10 @@ const draftScreenerFields = [
 ];
 
 function initializeDraftSubmission(form) {
+  document.addEventListener('click', event => {
+    const menu = document.getElementById('profile-handoff-menu');
+    if (menu?.open && !menu.contains(event.target)) menu.open = false;
+  });
   const button = document.getElementById('draft-submit-button');
   const status = document.getElementById('draft-status');
   const handoffButton = document.getElementById('handoff-screening-button');

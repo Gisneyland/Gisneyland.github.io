@@ -51,6 +51,61 @@ function addDays(value: string, amount: number) {
   return date.toISOString().slice(0, 10);
 }
 
+function matchesRecurrence(record: Record<string, any>, date: string) {
+  const day = new Date(`${date}T00:00:00Z`);
+  const weekday = day.getUTCDay();
+  if (record.recurrence_frequency === 'weekly') return (record.recurrence_weekdays || []).map(Number).includes(weekday);
+  if (Number(record.recurrence_weekday) !== weekday) return false;
+  const dayOfMonth = day.getUTCDate();
+  const monthEnd = new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth() + 1, 0)).getUTCDate();
+  return Number(record.recurrence_ordinal) === -1
+    ? dayOfMonth + 7 > monthEnd
+    : Math.floor((dayOfMonth - 1) / 7) + 1 === Number(record.recurrence_ordinal);
+}
+
+// Start dates of an event's occurrences; recurring events repeat until recurrence_until or `limit`.
+function occurrenceDates(record: Record<string, any>, limit: string) {
+  const first = String(record.event_start).slice(0, 10);
+  if (record.recurrence_frequency !== 'weekly' && record.recurrence_frequency !== 'monthly') return [first];
+  const last = record.recurrence_until && record.recurrence_until < limit ? record.recurrence_until : limit;
+  const dates = [first];
+  for (let date = addDays(first, 1); date <= last && dates.length < 500; date = addDays(date, 1)) {
+    if (matchesRecurrence(record, date)) dates.push(date);
+  }
+  return dates;
+}
+
+function dayDifference(from: string, to: string) {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000);
+}
+
+// Recurring events are announced one quarter at a time; the next quarter opens 30 days before the current one ends.
+function announcementLimit(today: string) {
+  const year = Number(today.slice(0, 4));
+  const quarter = Math.floor((Number(today.slice(5, 7)) - 1) / 3);
+  const quarterEnd = (endYear: number, endQuarter: number) => new Date(Date.UTC(endYear, endQuarter * 3 + 3, 0)).toISOString().slice(0, 10);
+  const current = quarterEnd(year, quarter);
+  if (dayDifference(today, current) > 30) return current;
+  return quarter === 3 ? quarterEnd(year + 1, 0) : quarterEnd(year, quarter + 1);
+}
+
+const overrideKeys = ['title', 'category', 'summary', 'body', 'body_format', 'url', 'discussion_urls', 'location',
+  'location_latitude', 'location_longitude', 'is_all_day', 'event_start', 'event_end', 'event_start_at', 'event_end_at'];
+
+function occurrenceRecord(record: Record<string, any>, date: string, override?: Record<string, any>) {
+  const shift = dayDifference(String(record.event_start).slice(0, 10), date) * 86400000;
+  const move = (value: string | null) => (value ? new Date(Date.parse(value) + shift).toISOString() : null);
+  const instance: Record<string, any> = {
+    ...record, event_start: date,
+    event_end: record.event_end ? addDays(String(record.event_end).slice(0, 10), shift / 86400000) : null,
+    event_start_at: move(record.event_start_at), event_end_at: move(record.event_end_at)
+  };
+  for (const key of overrideKeys) {
+    if (override && Object.hasOwn(override.fields || {}, key)) instance[key] = override.fields[key];
+  }
+  return instance;
+}
+
 function nextScreeningSlot(preferences: unknown, now = new Date()) {
   const rules = (preferences as { rules?: Array<Record<string, unknown>> } | null)?.rules;
   if (!Array.isArray(rules)) return null;
@@ -133,7 +188,7 @@ Deno.serve(async request => {
   const records = [];
   for (let offset = 0; ; offset += 500) {
     const { data, error } = await client.from('site_content')
-      .select('id,content_type,title,summary,body,published_at,created_at,updated_at,event_start,event_end,is_all_day,event_start_at,event_end_at,location,url,location_latitude,location_longitude')
+      .select('id,content_type,title,summary,body,published_at,created_at,updated_at,event_start,event_end,is_all_day,event_start_at,event_end_at,recurrence_frequency,recurrence_weekdays,recurrence_ordinal,recurrence_weekday,recurrence_until,location,url,location_latitude,location_longitude')
       .eq('is_published', true).in('content_type', ['event', 'news'])
       .order('created_at', { ascending: true }).range(offset, offset + 499);
     if (error) return response(503, 'Calendar feed temporarily unavailable');
@@ -141,26 +196,45 @@ Deno.serve(async request => {
     if (!data || data.length < 500) break;
   }
 
+  const overrides: Array<Record<string, any>> = [];
+  for (let offset = 0; ; offset += 500) {
+    const { data, error } = await client.from('site_content_occurrences').select('*')
+      .order('series_id').order('occurrence_date').range(offset, offset + 499);
+    if (error) break;
+    overrides.push(...(data || []));
+    if (!data || data.length < 500) break;
+  }
+
   const today = dateKey(new Date());
   const until = addDays(today, 366);
+  const announceUntil = announcementLimit(today);
   const events: string[][] = [];
   for (const record of records || []) {
     if (record.content_type === 'event' && record.event_start) {
-      const timed = record.is_all_day === false && record.event_start_at && record.event_end_at;
-      const startDate = String(record.event_start).slice(0, 10);
-      const endDate = addDays(String(record.event_end || startDate).slice(0, 10), 1);
-      if (endDate <= today || startDate >= until) continue;
-      const properties = timed
-        ? [`DTSTART:${utcStamp(record.event_start_at)}`, `DTEND:${utcStamp(record.event_end_at)}`]
-        : [`DTSTART;VALUE=DATE:${startDate.replaceAll('-', '')}`, `DTEND;VALUE=DATE:${endDate.replaceAll('-', '')}`];
-      properties.push('CATEGORIES:風城部屋活動', 'STATUS:CONFIRMED');
-      if (record.summary || record.body) properties.push(`DESCRIPTION:${escapeText([record.summary, record.body].filter(Boolean).join('\n'))}`);
-      if (record.location) properties.push(`LOCATION:${escapeText(record.location)}`);
-      if (record.url) properties.push(`URL:${escapeText(record.url)}`);
-      if (Number.isFinite(Number(record.location_latitude)) && Number.isFinite(Number(record.location_longitude))) {
-        properties.push(`GEO:${record.location_latitude};${record.location_longitude}`);
+      const seriesOverrides = new Map(overrides.filter(item => item.series_id === record.id)
+        .map(item => [String(item.occurrence_date).slice(0, 10), item]));
+      const recurring = record.recurrence_frequency === 'weekly' || record.recurrence_frequency === 'monthly';
+      const firstDate = String(record.event_start).slice(0, 10);
+      for (const occurrence of occurrenceDates(record, recurring ? announceUntil : until)) {
+        const override = seriesOverrides.get(occurrence);
+        const instance = recurring ? occurrenceRecord(record, occurrence, override) : record;
+        const timed = instance.is_all_day === false && instance.event_start_at && instance.event_end_at;
+        const startDate = String(instance.event_start).slice(0, 10);
+        const endDate = addDays(String(instance.event_end || startDate).slice(0, 10), 1);
+        if (endDate <= today || startDate >= until) continue;
+        const properties = timed
+          ? [`DTSTART:${utcStamp(instance.event_start_at)}`, `DTEND:${utcStamp(instance.event_end_at)}`]
+          : [`DTSTART;VALUE=DATE:${startDate.replaceAll('-', '')}`, `DTEND;VALUE=DATE:${endDate.replaceAll('-', '')}`];
+        properties.push('CATEGORIES:風城部屋活動', override?.is_cancelled ? 'STATUS:CANCELLED' : 'STATUS:CONFIRMED');
+        if (instance.summary || instance.body) properties.push(`DESCRIPTION:${escapeText([instance.summary, instance.body].filter(Boolean).join('\n'))}`);
+        if (instance.location) properties.push(`LOCATION:${escapeText(instance.location)}`);
+        if (instance.url) properties.push(`URL:${escapeText(instance.url)}`);
+        if (Number.isFinite(Number(instance.location_latitude)) && Number.isFinite(Number(instance.location_longitude))) {
+          properties.push(`GEO:${instance.location_latitude};${instance.location_longitude}`);
+        }
+        const uid = occurrence === firstDate ? `activity-${record.id}` : `activity-${record.id}-${occurrence}`;
+        events.push(eventLines(uid, instance.title, properties, override?.updated_at || record.updated_at || record.published_at || record.created_at));
       }
-      events.push(eventLines(`activity-${record.id}`, record.title, properties, record.updated_at || record.published_at || record.created_at));
     } else if (record.content_type === 'news' && (record.published_at || record.created_at)) {
       const date = dateKey(new Date(record.published_at || record.created_at));
       if (date < today || date >= until) continue;
@@ -196,4 +270,4 @@ Deno.serve(async request => {
   const headers = { ...cacheHeaders, ETag: etag, 'Content-Disposition': 'inline; filename="gisneyland-staff-calendar.ics"' };
   if (request.headers.get('if-none-match') === etag) return new Response(null, { status: 304, headers });
   return new Response(request.method === 'HEAD' ? null : calendar, { headers });
-});
+});

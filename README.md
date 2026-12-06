@@ -147,6 +147,10 @@ values ('YOUR_AUTH_USER_UUID', 'YOUR_ASSIGNED_SCREENER_NUMBER');
 
 活動頁的「匯出 .ics」會下載從當日至目前可取得年度範圍的開放時段、國定假日、補班日，以及已上架活動；時間採用 `Asia/Taipei`。若要新增或編輯活動，需先完成上方 Supabase `site_content` migration，並由授權工作人員在 `/admin/` 上架。
 
+公開訂閱：部署 `public-calendar-feed`（`supabase functions deploy public-calendar-feed --no-verify-jwt`）後，活動頁會顯示「訂閱活動與外展篩檢」及複製網址。訂閱內容為已上架活動（重複活動僅預告當季，單場取消標示 `STATUS:CANCELLED`），並整合所有已核准篩檢員的外展規劃（`screening_preferences`）；外展只公開日期、時間與地點，相同時段與地點自動合併，不含篩檢員、暱稱或規劃名稱，並附連回活動頁行事曆的連結，供臨時取消時查證。更新由行事曆軟體定期輪詢，並非即時推送。
+
+外展異動：套用 [202611080014_outreach_slot_changes.sql](supabase/migrations/202611080014_outreach_slot_changes.sql) 後，具「內容管理」權限者（含管理員）可在後台「新聞與活動」行事曆點選外展時段，代篩檢員取消（例如天候不佳）、調整時間或加註公開備註，並可「恢復原定」。異動只依原定日期、時間與地點對應，不記錄也不公開篩檢員；網站行事曆會顯示外展時段與取消／調整狀態（`public-calendar-feed?format=json`，快取約 1 分鐘），訂閱行事曆則標示 `STATUS:CANCELLED` 或新時間，實際更新時間仍取決於行事曆軟體。
+
 後台另提供全球地名搜尋、瀏覽器授權定位、七日天氣、農曆節氣，以及月相、行星方位與天象計算；顯示時間一律採台北時間 UTC+8。全球災害區分 USGS 地震事件、GDACS 衝擊評估與 NOAA 海嘯公告，不等同全球完整即時預警。GDACS／NOAA 須另外部署只讀代理函式，詳見 [environment-feeds 部署與資料來源說明](supabase/functions/environment-feeds/README.md)。未連線或過期時顯示無法確認，不代表沒有警報；應以當地政府避難指示為準。
 
 後台「新聞與活動」以共用工具列篩選全部／新聞／活動，並可切換行事曆或內容管理工作區。行事曆保留月、週、日、列表模式；內容管理提供編輯、發布開關與更多選單中的刪除操作。新增與編輯在原生對話框進行，手機為全螢幕，關閉或 Esc 會確認未儲存變更。天氣、農曆、天文及災害內容收納在環境資訊抽屜，收合後仍保留地點、今日天氣及災害來源連線摘要。所有資料寫入權限及刪除確認維持不變。
@@ -221,6 +225,10 @@ psql "$DISPOSABLE_DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/site-editor-componen
 串接上傳檔預設為快篩。「篩檢地點類別」依設定頁「機構內篩檢地點」清單判斷（機構名稱或別名包含於問卷篩檢地點即為 1，否則為 7），機構搬遷或新增分點時可直接在設定頁調整；使用前請執行 [202611040003_screening_institutions.sql](supabase/migrations/202611040003_screening_institutions.sql)（預設含財團法人台灣紅絲帶基金會、風城部屋、紅樓部屋、桃園部屋、諸羅部屋）。
 
 機構設定亦可填寫地址、聯絡方式與工作人員；問卷篩檢地點包含機構名稱、別名或地址（或為該地址的一部分、至少 6 字）時，串接上傳檔的地點類別填 1。使用前請執行 [202611040004_institution_details.sql](supabase/migrations/202611040004_institution_details.sql)。
+
+機構的工作人員欄可直接輸入，也可從工作人員帳號挑選暱稱加入（透過 [202611080016_staff_name_picker.sql](supabase/migrations/202611080016_staff_name_picker.sql) 的 `list_staff_nicknames()`，只回傳暱稱，不含姓名與電話）；工作人員可在「帳號設定」自行修改暱稱、姓名與電話。
+
+機構地址使用與問卷相同的地圖選擇器，可存下座標（[202611080015_institution_coordinates.sql](supabase/migrations/202611080015_institution_coordinates.sql)）：有座標的機構會出現在後台所有地點選擇器的候選清單，問卷座標落在機構 150 公尺內時，地點類別也填 1。
 
 ## 待辦連結與地圖／紀錄共用篩選
 

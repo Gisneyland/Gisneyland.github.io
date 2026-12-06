@@ -33,6 +33,7 @@ function handler({ feed, profile, user, records }) {
           return { data: null, error: null };
         },
         async range() {
+          if (table === 'site_content_occurrences') return { data: [], error: null };
           const published = filters.is_published;
           return { data: records.filter(record => published === undefined || record.is_published === published), error: null };
         }
@@ -101,4 +102,4 @@ test('invalid or revoked feed tokens do not disclose calendar content', async ()
   assert.equal((await serve(new Request('https://project.example/functions/v1/staff-calendar-feed?token=short'))).status, 404);
   assert.equal((await serve(new Request(`https://project.example/functions/v1/staff-calendar-feed?token=${token}`))).status, 404);
   assert.equal((await serve(new Request('https://project.example/functions/v1/staff-calendar-feed', { method: 'POST' }))).status, 405);
-});
+});

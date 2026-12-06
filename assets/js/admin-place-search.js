@@ -1,9 +1,23 @@
 (function (root) {
   let nextNominatimRequest = 0;
 
+  // Drops the country, postal codes and Latin-only duplicates of Chinese place names.
+  function shortLabel(value) {
+    const text = String(value || '').trim();
+    const parts = text.split(/[、,，]/).map(part => part.trim()).filter(Boolean);
+    const hasHan = parts.some(part => /\p{Script=Han}/u.test(part));
+    const kept = [];
+    for (const part of parts) {
+      if (/^(taiwan|republic of china|臺灣省?|台灣省?|中華民國)$/i.test(part) || /^\d{3,6}$/.test(part)) continue;
+      if (hasHan && /^[\p{Script=Latin}\s.'’-]+$/u.test(part)) continue;
+      if (!kept.includes(part)) kept.push(part);
+    }
+    return kept.join('、') || text;
+  }
+
   function label(feature) {
     const properties = feature?.properties || {};
-    return (properties.display_name || [...new Set([
+    return shortLabel(properties.display_name || [...new Set([
       properties.name, properties.housenumber, properties.street, properties.district,
       properties.city, properties.county, properties.state, properties.country
     ].filter(Boolean))].join('、')).slice(0, 180);
@@ -103,5 +117,5 @@
     );
   }
 
-  root.AdminPlaceSearch = { search, reverse, label };
+  root.AdminPlaceSearch = { search, reverse, label, shortLabel };
 })(typeof window === 'undefined' ? globalThis : window);

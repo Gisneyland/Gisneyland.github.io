@@ -44,6 +44,121 @@
     return { id: String(record.id), title: record.title, start: dateKey(timestamp), allDay: true, extendedProps: { record } };
   }
 
+  function isRecurring(record) {
+    return record.content_type === 'event' && (record.recurrence_frequency === 'weekly' || record.recurrence_frequency === 'monthly');
+  }
+
+  function matchesRecurrence(record, date) {
+    const day = new Date(`${date}T00:00:00Z`);
+    const weekday = day.getUTCDay();
+    if (record.recurrence_frequency === 'weekly') return (record.recurrence_weekdays || []).map(Number).includes(weekday);
+    if (Number(record.recurrence_weekday) !== weekday) return false;
+    const dayOfMonth = day.getUTCDate();
+    const monthEnd = new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth() + 1, 0)).getUTCDate();
+    return Number(record.recurrence_ordinal) === -1
+      ? dayOfMonth + 7 > monthEnd
+      : Math.floor((dayOfMonth - 1) / 7) + 1 === Number(record.recurrence_ordinal);
+  }
+
+  // Occurrence start dates run from the first event date to the cutoff (or `limit`), capped at 500.
+  function occurrenceDates(record, limit) {
+    const first = String(record.event_start).slice(0, 10);
+    if (!isRecurring(record)) return [first];
+    const last = record.recurrence_until && record.recurrence_until < limit ? record.recurrence_until : limit;
+    const dates = [first];
+    for (let date = addDays(first, 1); date <= last && dates.length < 500; date = addDays(date, 1)) {
+      if (matchesRecurrence(record, date)) dates.push(date);
+    }
+    return dates;
+  }
+
+  function dayDifference(from, to) {
+    return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000);
+  }
+
+  // Recurring events are announced one quarter at a time; the next quarter opens shortly before the current one ends.
+  const ANNOUNCE_LEAD_DAYS = 30;
+  const OVERRIDE_KEYS = ['title', 'category', 'summary', 'body', 'body_format', 'url', 'discussion_urls', 'location',
+    'location_latitude', 'location_longitude', 'is_all_day', 'event_start', 'event_end', 'event_start_at', 'event_end_at'];
+
+  function announcementLimit(now = new Date()) {
+    const today = dateKey(now);
+    const year = Number(today.slice(0, 4));
+    const quarter = Math.floor((Number(today.slice(5, 7)) - 1) / 3);
+    const quarterEnd = date => new Date(Date.UTC(date.year, date.quarter * 3 + 3, 0)).toISOString().slice(0, 10);
+    const current = quarterEnd({ year, quarter });
+    if (dayDifference(today, current) > ANNOUNCE_LEAD_DAYS) return current;
+    return quarter === 3 ? quarterEnd({ year: year + 1, quarter: 0 }) : quarterEnd({ year, quarter: quarter + 1 });
+  }
+
+  function instanceRecord(record, date, override) {
+    const shift = dayDifference(String(record.event_start).slice(0, 10), date);
+    const move = value => (value ? new Date(Date.parse(value) + shift * 86400000).toISOString() : null);
+    const instance = {
+      ...record, series_id: record.id, occurrence_date: date, event_start: date,
+      event_end: record.event_end ? addDays(record.event_end, shift) : null,
+      event_start_at: move(record.event_start_at), event_end_at: move(record.event_end_at),
+      is_cancelled: Boolean(override?.is_cancelled), has_override: Boolean(override)
+    };
+    delete instance.occurrence_overrides;
+    OVERRIDE_KEYS.forEach(key => {
+      if (override && Object.hasOwn(override.fields || {}, key)) instance[key] = override.fields[key];
+    });
+    return instance;
+  }
+
+  function recordEvents(record, now = new Date()) {
+    const base = recordEvent(record);
+    if (!base || !isRecurring(record)) return base ? [base] : [];
+    const overrides = new Map((record.occurrence_overrides || []).map(item => [String(item.occurrence_date).slice(0, 10), item]));
+    return occurrenceDates(record, announcementLimit(now)).flatMap(date => {
+      const instance = instanceRecord(record, date, overrides.get(date));
+      const event = recordEvent(instance);
+      if (!event) return [];
+      return [{
+        ...event, id: `${record.id}@${date}`,
+        title: instance.is_cancelled ? `已取消：${instance.title}` : instance.title,
+        extendedProps: { record: instance, series: record, occurrenceDate: date, cancelled: instance.is_cancelled }
+      }];
+    });
+  }
+
+  // Calendar events for public outreach slots; `record` lets existing detail views render them like activities.
+  function outreachEvents(slots) {
+    return (slots || []).map(slot => {
+      const startTime = slot.newStartTime || slot.startTime;
+      const endTime = slot.newEndTime || slot.endTime;
+      const title = `外展篩檢・${slot.place.label}`;
+      const notes = [
+        slot.cancelled ? '此場外展篩檢已取消' : slot.newStartTime ? `時間已調整，原定 ${slot.startTime}–${slot.endTime}` : '',
+        slot.note
+      ].filter(Boolean);
+      const id = `outreach-${slot.date}-${slot.startTime}-${slot.endTime}-${slot.place.label}`;
+      const record = {
+        id, content_type: 'event', title, is_cancelled: Boolean(slot.cancelled), location: slot.place.label,
+        summary: notes.join('；'), event_start: slot.date, event_end: slot.date, is_all_day: false,
+        event_start_at: new Date(`${slot.date}T${startTime}:00+08:00`).toISOString(),
+        event_end_at: new Date(`${slot.date}T${endTime}:00+08:00`).toISOString(),
+        outreach_slot: slot
+      };
+      return {
+        id, title: slot.cancelled ? `已取消：${title}` : title, allDay: false,
+        start: `${slot.date}T${startTime}:00`, end: `${slot.date}T${endTime}:00`,
+        classNames: ['outreach-event', ...(slot.cancelled ? ['is-cancelled'] : [])],
+        extendedProps: { kind: 'outreach', record, cancelled: Boolean(slot.cancelled) }
+      };
+    });
+  }
+
+  function recurrenceLabel(record) {
+    if (!isRecurring(record)) return '';
+    const names = ['日', '一', '二', '三', '四', '五', '六'];
+    const rule = record.recurrence_frequency === 'weekly'
+      ? `每週${[...(record.recurrence_weekdays || [])].map(Number).sort((a, b) => a - b).map(day => names[day]).join('、')}`
+      : `每月${Number(record.recurrence_ordinal) === -1 ? '最後一個' : `第${record.recurrence_ordinal}個`}星期${names[Number(record.recurrence_weekday)]}`;
+    return `${rule}，${record.recurrence_until ? `至 ${record.recurrence_until} 止` : '無截止日'}`;
+  }
+
   function timedPayload(startDate, startTime, endDate, endTime) {
     const start = new Date(`${startDate}T${startTime}:00+08:00`);
     const end = new Date(`${endDate}T${endTime}:00+08:00`);
@@ -90,5 +205,5 @@
     return `${event.start.slice(0, 10) < date ? '00:00' : event.start.slice(11, 16)}–${event.end?.slice(0, 10) > date ? '24:00' : event.end?.slice(11, 16) || ''}`;
   }
 
-  return { dateKey, localDateTime, addDays, recordEvent, timedPayload, openingForDate, calendarWeek, navigationLabels, icsTimestamp, eventsForDate, eventTimeLabel };
+  return { dateKey, localDateTime, addDays, recordEvent, recordEvents, outreachEvents, instanceRecord, announcementLimit, OVERRIDE_KEYS, occurrenceDates, isRecurring, recurrenceLabel, timedPayload, openingForDate, calendarWeek, navigationLabels, icsTimestamp, eventsForDate, eventTimeLabel };
 });

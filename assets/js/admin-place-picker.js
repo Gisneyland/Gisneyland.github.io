@@ -89,7 +89,14 @@
         button.type = 'button';
         button.className = 'screening-plan-place-option';
         button.setAttribute('role', 'option');
-        button.textContent = place.label;
+        const shown = place.name && place.name !== place.label ? place.name : root.AdminPlaceSearch?.shortLabel?.(place.label) || place.label;
+        button.textContent = shown;
+        button.title = place.label;
+        if (shown !== place.label) {
+          const detail = document.createElement('small');
+          detail.textContent = place.label;
+          button.append(document.createElement('br'), detail);
+        }
         button.addEventListener('pointerdown', event => event.preventDefault());
         button.addEventListener('click', () => setPlace(place));
         options.append(button);
@@ -254,6 +261,20 @@
       );
     });
 
+    element.setPlace = (nextValue, nextCoordinates) => {
+      state.revision += 1;
+      state.search?.abort();
+      state.reverse?.abort();
+      state.coordinates = validCoordinates(nextCoordinates) ? nextCoordinates.map(Number) : null;
+      input.value = nextValue || '';
+      closeOptions();
+      if (state.coordinates && state.map) moveMarker(state.coordinates[1], state.coordinates[0]);
+      else if (!state.coordinates && state.marker) {
+        state.marker.remove();
+        state.marker = null;
+      }
+      say(state.coordinates ? '已有定位座標，可展開地圖調整位置。' : '');
+    };
     element.getValue = () => input.value.trim();
     element.getCoordinates = () => state.coordinates;
     if (state.coordinates) say('已有定位座標，可展開地圖調整位置。');

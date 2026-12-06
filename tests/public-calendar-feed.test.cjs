@@ -1,0 +1,91 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const test = require('node:test');
+const vm = require('node:vm');
+const { stripTypeScriptTypes } = require('node:module');
+const { webcrypto } = require('node:crypto');
+
+const source = fs.readFileSync(path.join(__dirname, '../supabase/functions/public-calendar-feed/index.ts'), 'utf8')
+  .replace(/^import[^\n]*\n/, '');
+
+function handler({ users, records, changes = [] }) {
+  let serve;
+  const mockClient = {
+    auth: { admin: { async getUserById(id) { return { data: { user: users[id] }, error: null }; } } },
+    from(table) {
+      const filters = {};
+      const query = {
+        select() { return this; },
+        eq(key, value) { filters[key] = value; return this; },
+        in() { return this; }, not() { return this; }, order() { return this; },
+        async gte() { return { data: changes, error: null }; },
+        then(resolve) {
+          resolve({ data: Object.keys(users).map(user_id => ({ user_id })), error: null });
+        },
+        async range() {
+          if (table === 'site_content_occurrences') return { data: [], error: null };
+          return { data: records.filter(record => record.is_published === filters.is_published), error: null };
+        }
+      };
+      return query;
+    }
+  };
+  const context = vm.createContext({
+    Deno: { env: { get: key => ({ SUPABASE_URL: 'https://project.example', SUPABASE_SERVICE_ROLE_KEY: 'test' })[key] }, serve(callback) { serve = callback; } },
+    createClient: () => mockClient,
+    crypto: webcrypto, TextEncoder, Response, Request, Headers, URL, Intl, Date, console
+  });
+  vm.runInContext(stripTypeScriptTypes(source), context);
+  return serve;
+}
+
+const plan = name => ({ screening_preferences: { rules: [
+  { frequency: 'weekly', weekdays: [0, 1, 2, 3, 4, 5, 6], name, startTime: '09:00', endTime: '10:00', place: { label: '風城部屋', coordinates: [120.97, 24.8] } }
+] } });
+
+test('the public feed merges outreach slots without screener identity and links to the site calendar', async () => {
+  const serve = handler({
+    users: {
+      a: { user_metadata: { nickname: '林小明', ...plan('林的私人安排') } },
+      b: { user_metadata: { nickname: '王小華', ...plan('王的私人安排') } }
+    },
+    records: [{ id: 3, title: '公開活動', event_start: '2099-01-01', event_end: '2099-01-01', is_all_day: true, is_published: true }]
+  });
+  const response = await serve(new Request('https://project.example/functions/v1/public-calendar-feed'));
+  const calendar = (await response.text()).replace(/\r\n /g, '');
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('cache-control'), /public/);
+  assert.match(calendar, /SUMMARY:外展篩檢・風城部屋/);
+  assert.match(calendar, /URL:https:\/\/gisneyland\.github\.io\/activity\//);
+  assert.match(calendar, /GEO:24\.8;120\.97/);
+  assert.doesNotMatch(calendar, /林|王|私人安排/);
+  const slots = calendar.match(/SUMMARY:外展篩檢/g) || [];
+  const dates = new Set(calendar.match(/UID:outreach-[0-9a-f]+/g));
+  assert.equal(slots.length, dates.size);
+  assert.ok(slots.length > 20);
+});
+
+test('public changes cancel or move a slot in both the calendar feed and the JSON list', async () => {
+  const users = { a: { user_metadata: plan('私人') } };
+  const probe = await handler({ users, records: [] })(new Request('https://project.example/x?format=json'));
+  const [first, second] = (await probe.json()).outreach;
+  assert.equal(probe.headers.get('content-type').startsWith('application/json'), true);
+  const changes = [
+    { slot_date: first.date, start_time: '09:00:00', end_time: '10:00:00', place_label: '風城部屋', is_cancelled: true, note: '天候不佳', updated_at: '2026-12-06T00:00:00Z' },
+    { slot_date: second.date, start_time: '09:00:00', end_time: '10:00:00', place_label: '風城部屋', is_cancelled: false, new_start_time: '13:00:00', new_end_time: '15:00:00', note: null, updated_at: '2026-12-06T00:00:00Z' }
+  ];
+  const serve = handler({ users, records: [], changes });
+  const list = (await (await serve(new Request('https://project.example/x?format=json'))).json()).outreach;
+  assert.equal(list[0].cancelled, true);
+  assert.equal(list[0].note, '天候不佳');
+  assert.equal(list[1].newStartTime, '13:00');
+  assert.equal(list[2].cancelled, false);
+  assert.doesNotMatch(JSON.stringify(list), /私人/);
+
+  const calendar = (await (await serve(new Request('https://project.example/x'))).text()).replace(/\r\n /g, '');
+  assert.match(calendar, /SUMMARY:已取消：外展篩檢・風城部屋/);
+  assert.match(calendar, /STATUS:CANCELLED/);
+  assert.match(calendar, /時間已調整，原定 09:00–10:00/);
+  assert.match(calendar, /DTSTART:\d{8}T050000Z/);
+});

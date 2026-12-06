@@ -123,3 +123,10 @@ test('Nominatim fallback requests are spaced at least one second apart', async (
   await search.search('竹南');
   assert.deepEqual(delays, [1100]);
 });
+
+test('short labels drop the country, postal code and Latin duplicates of Chinese names', () => {
+  const search = setup(async () => json({ features: [] }));
+  assert.equal(search.shortLabel('東元電機、Fengshan Village、Hukou、Hsinchu County、303、Taiwan'), '東元電機');
+  assert.equal(search.shortLabel('風城部屋, 民族路, 25, 東區, 新竹市, 台灣'), '風城部屋、民族路、25、東區、新竹市');
+  assert.equal(search.shortLabel('Taipei Main Station'), 'Taipei Main Station');
+});

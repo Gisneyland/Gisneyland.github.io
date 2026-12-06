@@ -591,6 +591,28 @@ a {
   border-color: var(--button-hover);
 }
 
+.calendar-subscribe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.calendar-subscribe p {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 0.8rem;
+}
+
+#activity-calendar .fc-event.is-cancelled {
+  opacity: 0.6;
+  text-decoration: line-through;
+}
+
+a.calendar-export-button {
+  text-decoration: none;
+}
+
 .calendar-export-button:disabled {
   cursor: wait;
   opacity: 0.65;
@@ -806,6 +828,8 @@ input[type="text"],
 input[type="search"],
 input[type="date"],
 input[type="month"],
+input[type="datetime-local"],
+input[type="time"],
 select,
 textarea {
   width: 100%;
@@ -824,6 +848,8 @@ input[type="text"]:focus,
 input[type="search"]:focus,
 input[type="date"]:focus,
 input[type="month"]:focus,
+input[type="datetime-local"]:focus,
+input[type="time"]:focus,
 select:focus,
 textarea:focus {
   border-color: var(--accent);
@@ -1875,9 +1901,83 @@ textarea:focus {
 .profile-confirmation-actions {
   display: flex;
   flex-wrap: wrap;
-  justify-content: flex-end;
+  justify-content: flex-start;
   gap: 0.5rem;
-  margin-top: 1rem;
+  margin-top: 0.5rem;
+}
+
+/* 預設為「先送出」；「確認並交給篩檢員」收在旁邊的下拉選單 */
+.profile-handoff-options {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.profile-handoff-options .profile-draft-contact {
+  padding: 0;
+  border: 0;
+}
+
+.profile-handoff-options .hiv-contact-hint {
+  margin: 0 0 0.35rem;
+  font-size: 0.9rem;
+  font-weight: 400;
+}
+
+.profile-submit-split {
+  display: flex;
+  gap: 0.5rem;
+  align-items: stretch;
+}
+
+.profile-submit-split > .btn {
+  flex: 1 1 auto;
+  min-height: 2.75rem;
+}
+
+.profile-handoff-menu {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.profile-handoff-menu summary {
+  display: inline-flex;
+  align-items: center;
+  height: 100%;
+  min-height: 2.75rem;
+  padding: 0 0.6rem;
+  border: 1px solid var(--accent-strong);
+  border-radius: 0.3rem;
+  color: var(--accent-strong);
+  cursor: pointer;
+  list-style: none;
+  white-space: nowrap;
+}
+
+.profile-handoff-menu summary::-webkit-details-marker {
+  display: none;
+}
+
+.profile-handoff-menu[open] .material-icons {
+  transform: rotate(180deg);
+}
+
+.profile-handoff-menu-panel {
+  position: absolute;
+  z-index: 5;
+  right: 0;
+  bottom: calc(100% + 0.35rem);
+  min-width: 14rem;
+  padding: 0.35rem;
+  background: var(--surface, #222);
+  border: 1px solid var(--glass-border);
+  border-radius: 0.4rem;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.35);
+}
+
+.profile-handoff-menu-panel .btn {
+  width: 100%;
+  min-height: 2.5rem;
 }
 
 .profile-confirmation-actions button {

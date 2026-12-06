@@ -80,10 +80,27 @@
     return String(value || '').normalize('NFKC').toLocaleLowerCase().replace(/[\s,，、]+/g, '');
   }
 
-  function siteCategory(place, institutions) {
+  function kilometersBetween(left, right) {
+    const radians = degrees => degrees * Math.PI / 180;
+    const a = Math.sin(radians(right[1] - left[1]) / 2) ** 2
+      + Math.cos(radians(left[1])) * Math.cos(radians(right[1])) * Math.sin(radians(right[0] - left[0]) / 2) ** 2;
+    return 12742 * Math.asin(Math.sqrt(a));
+  }
+
+  function coordinatesOf(value) {
+    const parts = Array.isArray(value) ? value : String(value ?? '').split(',');
+    const point = parts.length === 2 && parts.every(part => String(part).trim() !== '') ? parts.map(Number) : null;
+    return point && point.every(Number.isFinite) ? point : null;
+  }
+
+  // coordinates（[經度, 緯度]）在機構座標 150 公尺內時也視為機構內
+  function siteCategory(place, institutions, coordinates) {
     const text = normalizePlace(place);
     if (!text) return 7;
+    const point = coordinatesOf(coordinates);
     const matched = (institutions || []).some(institution => {
+      const origin = coordinatesOf(institution.coordinates);
+      if (point && origin && kilometersBetween(point, origin) <= 0.15) return true;
       if ([institution.name, ...(institution.aliases || [])].map(normalizePlace).some(name => name && text.includes(name))) return true;
       const address = normalizePlace(institution.address);
       // 地點文字含完整地址，或問卷地點是地址的一部分（至少 6 字，避免誤判）
@@ -139,7 +156,7 @@
           cells: {
             A: code,
             B: options.screeningUnitCode,
-            C: String(siteCategory(data.screening_place, options.institutions)),
+            C: String(siteCategory(data.screening_place, options.institutions, data.screening_place_coordinates)),
             D: cleanText(data.screening_place),
             E: serial,
             F: rapid ? '1' : '2',
