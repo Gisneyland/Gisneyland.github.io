@@ -23,7 +23,7 @@ const response = (id, created_at, data = {}, extras = {}) => ({
 function harness(responses) {
   const columns = [column('code', '諮詢代碼'), column('screener', '篩檢員'), column('place', '地點'), column('nationality', '國籍')];
   const state = vm.createContext({
-    responses, document: { querySelector: () => ({ value: 'all' }) }, mapModeControls: [],
+    responses, document: { querySelector: () => ({ value: 'all' }), getElementById: () => ({}) }, mapModeControls: [],
     recordsDateStart: control(), recordsDateEnd: control(), recordsColumnFilters: columns,
     screeningRangeStart: control(), screeningRangeEnd: control(),
     screeningDateBounds: null, screeningMapSummary: {}, parseTaipeiDateTime,

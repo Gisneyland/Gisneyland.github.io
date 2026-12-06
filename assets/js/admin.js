@@ -1847,7 +1847,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <td class="records-wide-column">${consultationCodeCell}</td>
         <td>${renderUploadStatusCell(response, uploadState)}${renderTaskChips(response)}</td>
         <td class="records-wide-column">${escapeHtml(data.screener || '未填寫')}</td>
-        <td>${escapeHtml(data.screening_place || '未填寫')}</td>
+        <td><span class="records-place" title="${escapeHtml(data.screening_place || '')}">${escapeHtml(data.screening_place || '未填寫')}</span></td>
         <td class="records-wide-column">${escapeHtml(nationalities.join('、') || '未填寫')}</td>
       `;
       let lastPointerType = '';
@@ -2560,9 +2560,16 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     recordsQuickFilters.forEach(button => {
       const key = button.dataset.recordsQuickFilter;
-      button.querySelector('span').textContent = String(counts[key]);
+      button.querySelector('.filter-count-badge').textContent = String(counts[key]);
       button.setAttribute('aria-pressed', String(recordsQuickFilterActive(key)));
     });
+    const nextStep = document.getElementById('records-next-step-text');
+    if (nextStep) {
+      nextStep.textContent = counts['needs-code'] ? '下一步：點「待填諮詢代碼」，再逐筆「查看詳情」填入代碼。'
+        : counts['needs-upload'] ? '下一步：點「待上傳」，勾選紀錄後用上方匯出按鈕產生串接上傳檔。'
+        : counts.draft ? '有草稿尚未送出，點「草稿」確認是否需要補完。'
+        : '目前沒有待處理項目。';
+    }
   }
 
   function getFilteredResponses({ forMap = false, recordsRange = forMap ? null : getRecordsDateRange(), ignoreWorkflow = false } = {}) {
