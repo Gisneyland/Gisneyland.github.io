@@ -221,21 +221,6 @@ permalink: /admin/
         </div>
       </div>
       <div class="admin-filters">
-        <fieldset class="records-date-filter">
-          <legend>僅篩選紀錄日期（台北時間）</legend>
-          <div class="records-date-controls">
-            <div class="filter-field">
-              <label for="records-date-start">開始日期</label>
-              <input id="records-date-start" type="date" aria-describedby="records-date-error">
-            </div>
-            <div class="filter-field">
-              <label for="records-date-end">結束日期</label>
-              <input id="records-date-end" type="date" aria-describedby="records-date-error">
-            </div>
-            <button id="reset-records-date" class="admin-button secondary" type="button"><span class="material-icons notranslate" translate="no" aria-hidden="true">event_busy</span>清除日期</button>
-          </div>
-          <p id="records-date-error" class="records-date-error" role="status" hidden>結束日期不可早於開始日期。</p>
-        </fieldset>
         <div id="place-filter-chip" class="filter-field place-filter-chip" hidden>
           <span>地點：<strong id="place-filter-name"></strong></span>
           <button id="place-filter-clear" class="admin-button secondary" type="button"><span class="material-icons notranslate" translate="no" aria-hidden="true">location_off</span>清除地點</button>
@@ -255,6 +240,21 @@ permalink: /admin/
         <details id="filter-more" class="filter-more">
           <summary>更多篩選<span id="filter-more-count" class="filter-count" hidden></span></summary>
           <div class="filter-more-grid">
+        <fieldset class="records-date-filter">
+          <legend>僅篩選紀錄日期（台北時間）</legend>
+          <div class="records-date-controls">
+            <div class="filter-field">
+              <label for="records-date-start">開始日期</label>
+              <input id="records-date-start" type="date" aria-describedby="records-date-error">
+            </div>
+            <div class="filter-field">
+              <label for="records-date-end">結束日期</label>
+              <input id="records-date-end" type="date" aria-describedby="records-date-error">
+            </div>
+            <button id="reset-records-date" class="admin-button secondary" type="button"><span class="material-icons notranslate" translate="no" aria-hidden="true">event_busy</span>清除日期</button>
+          </div>
+          <p id="records-date-error" class="records-date-error" role="status" hidden>結束日期不可早於開始日期。</p>
+        </fieldset>
         <div class="filter-field nationality-filter-field">
           <label for="nationality-filter-search">國籍篩選</label>
           <input id="nationality-filter-search" type="search" autocomplete="off" placeholder="搜尋國家或地區">
@@ -277,6 +277,16 @@ permalink: /admin/
             <option value="done">待辦已全部完成</option>
           </select>
         </div>
+          </div>
+        </details>
+        <details id="records-columns" class="filter-more records-columns">
+          <summary>顯示欄位</summary>
+          <div class="filter-more-grid records-columns-options" role="group" aria-label="選擇紀錄表格顯示的欄位">
+            <label><input type="checkbox" data-records-column="code" checked> 諮詢代碼</label>
+            <label><input type="checkbox" data-records-column="status" checked> 下一步／串接狀態</label>
+            <label><input type="checkbox" data-records-column="screener" checked> 篩檢員</label>
+            <label><input type="checkbox" data-records-column="place" checked> 地點</label>
+            <label><input type="checkbox" data-records-column="nationality" checked> 國籍</label>
           </div>
         </details>
       </div>
