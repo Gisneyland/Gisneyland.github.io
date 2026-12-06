@@ -732,7 +732,7 @@ test('site initialization and permission-gated admin interactions', {
         const details = table.querySelector('.records-details');
         const visible = details.getBoundingClientRect().right <= wrap.getBoundingClientRect().right;
         details.click();
-        return { count: draft.querySelector('span').textContent, pressed: draft.getAttribute('aria-pressed'),
+        return { count: draft.querySelector('.filter-count-badge').textContent, pressed: draft.getAttribute('aria-pressed'),
           start: start.value, fits: wrap.scrollWidth <= wrap.clientWidth, visible,
           wideColumn: getComputedStyle(table.querySelector('.records-wide-column')).display,
           dialog: document.querySelector('#response-dialog').open };

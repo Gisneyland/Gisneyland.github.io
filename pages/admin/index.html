@@ -44,7 +44,7 @@ permalink: /admin/
       <div id="admin-login-otp-field" hidden>
         <label for="admin-login-otp">電子郵件驗證碼</label>
         <input id="admin-login-otp" name="otp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="輸入 6 位數驗證碼">
-        <button id="admin-login-otp-resend" class="admin-button secondary" type="button" hidden>重新寄送驗證碼</button>
+        <button id="admin-login-otp-resend" class="admin-button secondary" type="button" hidden><span class="material-icons notranslate" translate="no" aria-hidden="true">refresh</span>重新寄送驗證碼</button>
       </div>
       <button class="admin-button" type="submit">
         <span class="material-icons notranslate" translate="no" aria-hidden="true">login</span>
@@ -52,8 +52,8 @@ permalink: /admin/
       </button>
     </form>
     <div class="admin-auth-links">
-      <button id="show-signup" class="admin-button secondary" type="button">申請帳號</button>
-      <button id="show-password-reset" class="admin-button secondary" type="button">忘記密碼</button>
+      <button id="show-signup" class="admin-button secondary" type="button"><span class="material-icons notranslate" translate="no" aria-hidden="true">person_add</span>申請帳號</button>
+      <button id="show-password-reset" class="admin-button secondary" type="button"><span class="material-icons notranslate" translate="no" aria-hidden="true">help_outline</span>忘記密碼</button>
     </div>
     <form id="signup-form" class="admin-form" hidden>
       <h3>申請管理員帳號</h3>
@@ -75,15 +75,15 @@ permalink: /admin/
         <a href="{{ '/privacy/' | relative_url }}" target="_blank" rel="noopener noreferrer">閱讀隱私與資料使用政策</a>
       </div>
       <label class="staff-consent-checkbox"><input id="signup-privacy-consent" name="privacy-consent" type="checkbox" required>我已閱讀並同意上述員工帳號個資告知。</label>
-      <button class="admin-button" type="submit">送出帳號申請</button>
-      <button class="admin-button secondary" type="button" data-back-to-login>返回登入</button>
+      <button class="admin-button" type="submit"><span class="material-icons notranslate" translate="no" aria-hidden="true">send</span>送出帳號申請</button>
+      <button class="admin-button secondary" type="button" data-back-to-login><span class="material-icons notranslate" translate="no" aria-hidden="true">arrow_back</span>返回登入</button>
     </form>
     <form id="password-reset-form" class="admin-form" hidden>
       <h3>重設密碼</h3>
       <label for="reset-email">電子郵件</label>
       <input id="reset-email" name="email" type="email" autocomplete="email" required>
-      <button class="admin-button" type="submit">寄送重設連結</button>
-      <button class="admin-button secondary" type="button" data-back-to-login>返回登入</button>
+      <button class="admin-button" type="submit"><span class="material-icons notranslate" translate="no" aria-hidden="true">mail</span>寄送重設連結</button>
+      <button class="admin-button secondary" type="button" data-back-to-login><span class="material-icons notranslate" translate="no" aria-hidden="true">arrow_back</span>返回登入</button>
     </form>
     <form id="password-update-form" class="admin-form" hidden>
       <h3>設定新密碼</h3>
@@ -91,9 +91,9 @@ permalink: /admin/
       <input id="new-password" name="password" type="password" autocomplete="new-password" minlength="8" required>
       <label for="new-password-confirm">確認新密碼</label>
       <input id="new-password-confirm" name="password-confirm" type="password" autocomplete="new-password" minlength="8" required>
-      <button class="admin-button" type="submit">更新密碼</button>
+      <button class="admin-button" type="submit"><span class="material-icons notranslate" translate="no" aria-hidden="true">lock_reset</span>更新密碼</button>
     </form>
-    <button id="back-from-password-update" class="admin-button secondary" type="button" hidden>返回登入</button>
+    <button id="back-from-password-update" class="admin-button secondary" type="button" hidden><span class="material-icons notranslate" translate="no" aria-hidden="true">arrow_back</span>返回登入</button>
     <p id="login-status" class="admin-status" role="status" hidden></p>
   </section>
 
@@ -101,7 +101,7 @@ permalink: /admin/
     <section id="staff-access-gate" class="admin-panel staff-access-gate" role="status" hidden>
       <h2 id="staff-gate-title"></h2>
       <p id="staff-gate-message"></p>
-      <button id="accept-staff-privacy" class="admin-button" type="button" hidden>同意並繼續</button>
+      <button id="accept-staff-privacy" class="admin-button" type="button" hidden><span class="material-icons notranslate" translate="no" aria-hidden="true">check</span>同意並繼續</button>
     </section>
     <nav class="admin-nav" id="admin-nav" aria-label="後台導覽">
     <button id="admin-nav-toggle" class="admin-nav-toggle" type="button" aria-controls="admin-nav" aria-expanded="true" aria-label="收合導覽列" title="收合導覽列">
@@ -232,13 +232,13 @@ permalink: /admin/
               <label for="records-date-end">結束日期</label>
               <input id="records-date-end" type="date" aria-describedby="records-date-error">
             </div>
-            <button id="reset-records-date" class="admin-button secondary" type="button">清除日期</button>
+            <button id="reset-records-date" class="admin-button secondary" type="button"><span class="material-icons notranslate" translate="no" aria-hidden="true">event_busy</span>清除日期</button>
           </div>
           <p id="records-date-error" class="records-date-error" role="status" hidden>結束日期不可早於開始日期。</p>
         </fieldset>
         <div id="place-filter-chip" class="filter-field place-filter-chip" hidden>
           <span>地點：<strong id="place-filter-name"></strong></span>
-          <button id="place-filter-clear" class="admin-button secondary" type="button">清除地點</button>
+          <button id="place-filter-clear" class="admin-button secondary" type="button"><span class="material-icons notranslate" translate="no" aria-hidden="true">location_off</span>清除地點</button>
         </div>
         <div class="filter-field filter-search">
           <label for="search-responses">搜尋篩檢員、地點或諮詢代碼</label>
@@ -281,17 +281,17 @@ permalink: /admin/
         </details>
       </div>
       <div class="records-quick-filters" role="group" aria-label="待辦快捷篩選" aria-describedby="records-quick-filter-help">
-        <button type="button" class="admin-button secondary" data-records-quick-filter="needs-code" aria-pressed="false">待填諮詢代碼 <span>0</span></button>
-        <button type="button" class="admin-button secondary" data-records-quick-filter="needs-upload" aria-pressed="false">待上傳 <span>0</span></button>
-        <button type="button" class="admin-button secondary" data-records-quick-filter="draft" aria-pressed="false">草稿 <span>0</span></button>
+        <button type="button" class="admin-button secondary" data-records-quick-filter="needs-code" aria-pressed="false"><span class="material-icons notranslate" translate="no" aria-hidden="true">edit_note</span>待填諮詢代碼 <span class="filter-count-badge">0</span></button>
+        <button type="button" class="admin-button secondary" data-records-quick-filter="needs-upload" aria-pressed="false"><span class="material-icons notranslate" translate="no" aria-hidden="true">cloud_upload</span>待上傳 <span class="filter-count-badge">0</span></button>
+        <button type="button" class="admin-button secondary" data-records-quick-filter="draft" aria-pressed="false"><span class="material-icons notranslate" translate="no" aria-hidden="true">drafts</span>草稿 <span class="filter-count-badge">0</span></button>
       </div>
-      <p id="records-quick-filter-help" class="admin-muted records-quick-filter-help">筆數依目前日期及其他條件計算，不受處理狀態及串接狀態篩選影響。</p>
+      <p id="records-quick-filter-help" class="records-next-step" aria-live="polite"><span class="material-icons notranslate" translate="no" aria-hidden="true">arrow_forward</span><span id="records-next-step-text"></span><span data-info-note>筆數依目前日期及其他條件計算，不受處理狀態及串接狀態篩選影響。</span></p>
       <div id="active-filters" class="active-filters" aria-live="polite" hidden></div>
       <p id="dashboard-status" class="admin-status" role="status" hidden></p>
       <div id="response-photo-cleanup" hidden>
         <p>以下照片尚未刪除。請重試；若瀏覽器無法保存，請先複製路徑以便手動清理。</p>
         <textarea id="response-photo-cleanup-paths" aria-label="待刪除照片路徑" readonly></textarea>
-        <button id="response-photo-cleanup-retry" class="admin-button secondary" type="button">重試刪除照片</button>
+        <button id="response-photo-cleanup-retry" class="admin-button secondary" type="button"><span class="material-icons notranslate" translate="no" aria-hidden="true">replay</span>重試刪除照片</button>
       </div>
       <div class="admin-table-wrap" role="region" aria-label="篩檢紀錄表格，可左右捲動" tabindex="0">
         <table class="admin-table records-table">
@@ -334,9 +334,9 @@ permalink: /admin/
       </div>
       <p id="empty-state" class="admin-empty" hidden>目前沒有符合條件的資料。</p>
       <div class="admin-pagination" aria-label="問卷分頁">
-        <button id="previous-page" class="admin-button secondary" type="button">上一頁</button>
+        <button id="previous-page" class="admin-button secondary" type="button"><span class="material-icons notranslate" translate="no" aria-hidden="true">chevron_left</span>上一頁</button>
         <span id="page-status">第 1 頁</span>
-        <button id="next-page" class="admin-button secondary" type="button">下一頁</button>
+        <button id="next-page" class="admin-button secondary" type="button">下一頁<span class="material-icons notranslate" translate="no" aria-hidden="true">chevron_right</span></button>
       </div>
     </section>
     </section>
@@ -398,7 +398,7 @@ permalink: /admin/
             <div id="calendar-stream-after" class="calendar-stream-sentinel" aria-hidden="true"></div>
           </div>
           <dialog id="calendar-year-dialog" class="calendar-small-dialog" aria-labelledby="calendar-year-title">
-            <form id="calendar-year-form"><h3 id="calendar-year-title">選擇年份</h3><label for="calendar-year-input">年份</label><input id="calendar-year-input" type="number" min="1900" max="2200" required><div class="calendar-dialog-actions"><button id="calendar-year-cancel" class="admin-button secondary" type="button">取消</button><button class="admin-button" type="submit">前往</button></div></form>
+            <form id="calendar-year-form"><h3 id="calendar-year-title">選擇年份</h3><label for="calendar-year-input">年份</label><input id="calendar-year-input" type="number" min="1900" max="2200" required><div class="calendar-dialog-actions"><button id="calendar-year-cancel" class="admin-button secondary" type="button"><span class="material-icons notranslate" translate="no" aria-hidden="true">close</span>取消</button><button class="admin-button" type="submit">前往</button></div></form>
           </dialog>
         </section>
         <section id="site-content-records-view" aria-label="內容管理工作區" hidden>
@@ -504,7 +504,7 @@ permalink: /admin/
               <span class="material-icons notranslate" translate="no" aria-hidden="true">save</span>
               儲存內容
             </button>
-            <button id="cancel-site-content-button" class="admin-button secondary" type="button">取消</button>
+            <button id="cancel-site-content-button" class="admin-button secondary" type="button"><span class="material-icons notranslate" translate="no" aria-hidden="true">close</span>取消</button>
           </div>
           <p id="site-content-form-status" class="admin-status" role="status" hidden></p>
         </form>
@@ -519,7 +519,7 @@ permalink: /admin/
             <label for="opening-hours-end">結束</label><input id="opening-hours-end" type="time" value="22:00" required>
             <label for="opening-hours-note" data-opening-date>公開備註</label><input id="opening-hours-note" data-opening-date type="text" maxlength="300">
             <p id="opening-hours-status" class="admin-status" role="status" hidden></p>
-            <div class="calendar-dialog-actions"><button id="opening-hours-reset" class="admin-button secondary" type="button">恢復預設</button><button id="opening-hours-cancel" class="admin-button secondary" type="button">取消</button><button class="admin-button" type="submit">儲存</button></div>
+            <div class="calendar-dialog-actions"><button id="opening-hours-reset" class="admin-button secondary" type="button">恢復預設</button><button id="opening-hours-cancel" class="admin-button secondary" type="button"><span class="material-icons notranslate" translate="no" aria-hidden="true">close</span>取消</button><button class="admin-button" type="submit">儲存</button></div>
           </form>
         </dialog>
     </section>
@@ -540,7 +540,7 @@ permalink: /admin/
           <label for="account-email">電子郵件
             <input id="account-email" name="email" type="email" maxlength="254" autocomplete="email" required disabled>
           </label>
-          <button id="save-account-profile" class="admin-button" type="submit" disabled>儲存帳號資料</button>
+          <button id="save-account-profile" class="admin-button" type="submit" disabled><span class="material-icons notranslate" translate="no" aria-hidden="true">save</span>儲存帳號資料</button>
           <p id="account-profile-status" class="admin-status" role="status" hidden></p>
         </form>
         <section class="account-screener" aria-labelledby="screener-binding-title">
@@ -552,7 +552,7 @@ permalink: /admin/
             <label for="screener-number-input">篩檢員編號</label>
             <div class="screener-number-controls">
               <input id="screener-number-input" name="screener_number" type="text" maxlength="80" autocomplete="off" required disabled>
-              <button id="save-screener-number" class="admin-button" type="submit" disabled>儲存編號</button>
+              <button id="save-screener-number" class="admin-button" type="submit" disabled><span class="material-icons notranslate" translate="no" aria-hidden="true">save</span>儲存編號</button>
             </div>
           </form>
           <p id="screener-number-status" class="admin-status" role="status" hidden></p>
@@ -607,10 +607,10 @@ permalink: /admin/
                 <input name="sort_order" type="number" min="0" max="9999" step="1" value="100" required>
               </label>
               <label><input name="enabled" type="checkbox" checked> 在問卷中啟用</label>
-              <div class="cdc-export-actions"><button class="admin-button" type="submit">儲存付款方式</button></div>
+              <div class="cdc-export-actions"><button class="admin-button" type="submit"><span class="material-icons notranslate" translate="no" aria-hidden="true">save</span>儲存付款方式</button></div>
             </fieldset>
           </form>
-          <button id="payment-method-settings-reload" class="admin-button secondary" type="button">重新載入</button>
+          <button id="payment-method-settings-reload" class="admin-button secondary" type="button"><span class="material-icons notranslate" translate="no" aria-hidden="true">refresh</span>重新載入</button>
           <p id="payment-method-settings-status" class="admin-status" role="status" hidden></p>
         </div>
       </details>
@@ -632,7 +632,7 @@ permalink: /admin/
               <input name="tender" type="number" min="1" max="9999999" step="1" inputmode="numeric" required>
             </label>
             <output id="cash-register-change" class="cash-register-display" role="status">輸入金額後顯示找零。</output>
-            <button class="admin-button" type="submit" disabled>確認現金已收</button>
+            <button class="admin-button" type="submit" disabled><span class="material-icons notranslate" translate="no" aria-hidden="true">payments</span>確認現金已收</button>
           </form>
           <p id="cash-ledger-entry-status" class="admin-status" role="status" hidden></p>
       </section>
@@ -646,7 +646,7 @@ permalink: /admin/
               <label>原收款編號
                 <input name="receipt" required maxlength="40" autocomplete="off" spellcheck="false">
               </label>
-              <button class="admin-button secondary" type="submit">查詢原收款</button>
+              <button class="admin-button secondary" type="submit"><span class="material-icons notranslate" translate="no" aria-hidden="true">search</span>查詢原收款</button>
             </form>
             <p id="cash-ledger-lookup-status" class="admin-status" role="status" hidden></p>
             <form id="cash-ledger-adjustment" class="screening-institution-form" aria-describedby="cash-ledger-lookup-status" hidden>
@@ -659,7 +659,7 @@ permalink: /admin/
               <label>金額（NT$）
                 <input name="amount" type="number" min="0" max="9999999" step="1" inputmode="numeric" required disabled>
               </label>
-              <button class="admin-button" type="submit" disabled>登記更正</button>
+              <button class="admin-button" type="submit" disabled><span class="material-icons notranslate" translate="no" aria-hidden="true">edit</span>登記更正</button>
             </form>
             <p id="cash-ledger-adjustment-status" class="admin-status" role="status" hidden></p>
           </div>
@@ -667,7 +667,7 @@ permalink: /admin/
             <p class="admin-muted">本日淨額為本日登記的收款加上更正、扣除退款。不含期初零用金，也不含 LINE Pay 或問卷填報金額。</p>
             <form id="cash-ledger-review-form" class="screening-institution-form">
               <label>登記日期 <input name="date" type="date" required></label>
-              <button class="admin-button secondary" type="submit">查詢收款紀錄</button>
+              <button class="admin-button secondary" type="submit"><span class="material-icons notranslate" translate="no" aria-hidden="true">search</span>查詢收款紀錄</button>
             </form>
             <p id="cash-ledger-review-status" class="admin-status" role="status" hidden></p>
             <fieldset id="cash-ledger-count" class="screening-institution-form" hidden>
@@ -709,18 +709,18 @@ permalink: /admin/
                 <option value="refunded">已全額退款</option>
               </select>
             </label>
-            <button class="admin-button secondary" type="submit">查詢訂單</button>
+            <button class="admin-button secondary" type="submit"><span class="material-icons notranslate" translate="no" aria-hidden="true">search</span>查詢訂單</button>
           </form>
           <p id="payment-order-browse-status" class="admin-status" role="status" hidden></p>
           <p id="payment-order-browse-summary" class="admin-muted" hidden></p>
           <dl id="payment-order-browse-result" class="response-details"></dl>
-          <button id="payment-order-browse-next" class="admin-button secondary" type="button" hidden>下一頁</button>
+          <button id="payment-order-browse-next" class="admin-button secondary" type="button" hidden>下一頁<span class="material-icons notranslate" translate="no" aria-hidden="true">chevron_right</span></button>
           <h4>依完整 UUID 查詢</h4>
           <form id="payment-order-lookup-form" class="screening-institution-form">
             <label for="payment-order-lookup-id">付款訂單編號（UUID）
               <input id="payment-order-lookup-id" type="text" autocomplete="off" spellcheck="false" aria-describedby="payment-order-lookup-help" required>
             </label>
-            <button class="admin-button secondary" type="submit">查詢訂單</button>
+            <button class="admin-button secondary" type="submit"><span class="material-icons notranslate" translate="no" aria-hidden="true">search</span>查詢訂單</button>
           </form>
           <p id="payment-order-lookup-status" class="admin-status" role="status" hidden></p>
           <dl id="payment-order-lookup-result" class="response-details"></dl>
@@ -760,8 +760,8 @@ permalink: /admin/
           <label>名稱<input name="label" maxlength="120" required autocomplete="off" placeholder="例：泰國問卷 2026"></label>
           <label>網址<input name="url" type="url" maxlength="2000" required autocomplete="off" placeholder="https://"></label>
           <div class="cdc-export-actions">
-            <button class="admin-button" type="submit">儲存連結</button>
-            <button id="external-link-cancel" class="admin-button secondary" type="button" hidden>取消編輯</button>
+            <button class="admin-button" type="submit"><span class="material-icons notranslate" translate="no" aria-hidden="true">save</span>儲存連結</button>
+            <button id="external-link-cancel" class="admin-button secondary" type="button" hidden><span class="material-icons notranslate" translate="no" aria-hidden="true">close</span>取消編輯</button>
           </div>
         </form>
         <p id="external-link-status" class="admin-status" role="status" hidden></p>
@@ -780,8 +780,8 @@ permalink: /admin/
           <label>工作人員（選填，以逗號分隔）<input name="staff" maxlength="500" autocomplete="off"></label>
           <label>別名（以逗號分隔，用於比對問卷地點）<input name="aliases" maxlength="300" autocomplete="off"></label>
           <div class="cdc-export-actions">
-            <button class="admin-button" type="submit">儲存機構</button>
-            <button id="screening-institution-cancel" class="admin-button secondary" type="button" hidden>取消編輯</button>
+            <button class="admin-button" type="submit"><span class="material-icons notranslate" translate="no" aria-hidden="true">save</span>儲存機構</button>
+            <button id="screening-institution-cancel" class="admin-button secondary" type="button" hidden><span class="material-icons notranslate" translate="no" aria-hidden="true">close</span>取消編輯</button>
           </div>
         </form>
         <p id="screening-institution-status" class="admin-status" role="status" hidden></p>
@@ -796,8 +796,8 @@ permalink: /admin/
           <input type="hidden" name="id">
           <label>衛生局名稱<input name="name" maxlength="80" required autocomplete="off" placeholder="例：新竹市衛生局"></label>
           <div class="cdc-export-actions">
-            <button class="admin-button" type="submit">儲存衛生局</button>
-            <button id="local-bureau-cancel" class="admin-button secondary" type="button" hidden>取消編輯</button>
+            <button class="admin-button" type="submit"><span class="material-icons notranslate" translate="no" aria-hidden="true">save</span>儲存衛生局</button>
+            <button id="local-bureau-cancel" class="admin-button secondary" type="button" hidden><span class="material-icons notranslate" translate="no" aria-hidden="true">close</span>取消編輯</button>
           </div>
         </form>
         <p id="local-bureau-status" class="admin-status" role="status" hidden></p>
