@@ -4274,8 +4274,7 @@ html[data-theme="dark"] .admin-body .consultation-code-status.is-uploaded { colo
 @media (max-width: 700px) {
   .admin-subtitle,
   .questionnaire-heading .admin-muted,
-  .records-quick-filter-help,
-  #dashboard-status:not(.error) { display: none; }
+  .records-quick-filter-help { display: none; }
 
   .records-table tbody tr { padding: 0.4rem 0; gap: 0.1rem 0.5rem; }
   .records-table tbody td { font-size: 0.95rem; line-height: 1.35; }

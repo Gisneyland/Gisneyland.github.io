@@ -845,6 +845,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   document.querySelector('.records-date-link').addEventListener('click', event => {
     event.preventDefault();
+    document.getElementById('filter-more').open = true;
     recordsDateStart.focus();
   });
   nationalitySearch.addEventListener('input', filterNationalityOptions);
