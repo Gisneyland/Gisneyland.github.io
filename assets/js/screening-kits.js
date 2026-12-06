@@ -75,7 +75,9 @@
         input.type = 'radio';
         input.name = `${id}-${kind}`;
         input.value = `${kind}_${result}`;
-        panel.append(makeLabel(input, `${label} ${result === 'positive' ? '陽性' : '陰性'}`));
+        const resultLabel = makeLabel(input, `${label} ${result === 'positive' ? '陽性' : '陰性'}`);
+        resultLabel.querySelector('span').dataset.i18n = input.value;
+        panel.append(resultLabel);
         return input;
       });
       const donation = make('fieldset');

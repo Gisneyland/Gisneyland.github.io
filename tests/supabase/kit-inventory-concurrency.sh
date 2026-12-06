@@ -19,7 +19,7 @@ SQL
 }
 trap cleanup EXIT
 
-read -r response_id lot_a lot_b < <("${db[@]}" -At -F ' ' <<SQL
+setup_output=$("${db[@]}" -At -F ' ' <<SQL
 insert into auth.users (id, aud, role, email, raw_user_meta_data)
 values ('$actor', 'authenticated', 'authenticated', '$actor@example.test',
   '{"nickname":"kit-inventory-race","privacy_consent":true,"privacy_notice_version":"staff-privacy-2026-10-v1"}');
@@ -37,6 +37,7 @@ select :response_id, :'lot_a', :'lot_b';
 commit;
 SQL
 )
+read -r response_id lot_a lot_b <<< "$setup_output"
 
 race() {
   local first=$1 second=$2 state=$3 pid second_result=0 ready=0
