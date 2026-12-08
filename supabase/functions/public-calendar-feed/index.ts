@@ -237,7 +237,8 @@ Deno.serve(async request => {
       if (instance.summary || instance.body) properties.push(`DESCRIPTION:${escapeText([instance.summary, instance.body].filter(Boolean).join('\n'))}`);
       if (instance.location) properties.push(`LOCATION:${escapeText(instance.location)}`);
       if (instance.url && /^https?:\/\//.test(instance.url)) properties.push(`URL:${escapeText(instance.url)}`);
-      if (Number.isFinite(Number(instance.location_latitude)) && Number.isFinite(Number(instance.location_longitude))) {
+      if (instance.location_latitude != null && instance.location_longitude != null
+        && Number.isFinite(Number(instance.location_latitude)) && Number.isFinite(Number(instance.location_longitude))) {
         properties.push(`GEO:${instance.location_latitude};${instance.location_longitude}`);
       }
       const uid = occurrence === firstDate ? `activity-${record.id}` : `activity-${record.id}-${occurrence}`;
