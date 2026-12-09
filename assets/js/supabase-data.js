@@ -4,7 +4,7 @@
   const client = () => global.questionnaireSupabase;
 
   const PROFILE_COLUMNS = {
-    session: 'user_id, nickname, approval_status, account_role, permissions, privacy_consent_at, privacy_notice_version',
+    session: 'user_id, nickname, full_name, phone, approval_status, account_role, permissions, privacy_consent_at, privacy_notice_version',
     roster: 'user_id, email, nickname, full_name, phone, approval_status, account_role, permissions, privacy_consent_at, screener_number',
     editorAccess: 'account_role,approval_status,privacy_consent_at',
     screenerAccess: 'screener_number, approval_status, privacy_consent_at',

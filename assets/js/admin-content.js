@@ -30,6 +30,10 @@ document.addEventListener('DOMContentLoaded', () => {
   const startTimeInput = document.getElementById('site-content-start-time');
   const endTimeInput = document.getElementById('site-content-end-time');
   const locationInput = document.getElementById('site-content-location');
+  const repeatSelect = document.getElementById('site-content-repeat');
+  const repeatWeekly = document.getElementById('site-content-repeat-weekly');
+  const repeatOrdinal = document.getElementById('site-content-repeat-ordinal');
+  const repeatUntil = document.getElementById('site-content-repeat-until');
   const urlInput = document.getElementById('site-content-url');
   const discussionInput = document.getElementById('site-content-discussion');
   const publishedInput = document.getElementById('site-content-published');
@@ -37,6 +41,14 @@ document.addEventListener('DOMContentLoaded', () => {
   const saveButton = contentForm.querySelector('[type="submit"]');
   const model = window.SiteCalendarModel;
   const eventPlace = new SiteEventPlace({ input: locationInput, form: contentForm });
+  const scopeFieldset = document.getElementById('site-content-scope');
+  const cancelOccurrenceButton = document.getElementById('toggle-occurrence-cancel-button');
+  let editingOccurrence = null;
+  const outreachDialog = document.getElementById('outreach-slot-editor');
+  const outreachForm = document.getElementById('outreach-slot-form');
+  const outreachStatus = document.getElementById('outreach-slot-status');
+  let outreachSlots = [];
+  let editingOutreach = null;
   let calendarUI = null;
   const openingHours = new SiteOpeningHours({ client: supabase, getDate: () => calendarUI?.selected || model.dateKey(new Date()), onChange: () => renderCalendar() });
   const governmentCalendarCache = new Map();
@@ -92,6 +104,9 @@ document.addEventListener('DOMContentLoaded', () => {
     event.preventDefault();
     closeContentEditor();
   });
+  document.getElementById('site-content-management').addEventListener('click', event => {
+    if (event.target.closest('.content-toolbar-menu-list button')) event.target.closest('details')?.removeAttribute('open');
+  });
   document.addEventListener('click', event => {
     manager.querySelectorAll('.content-action-menu[open]').forEach(menu => {
       if (!menu.contains(event.target)) menu.open = false;
@@ -139,8 +154,21 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   contentType.addEventListener('change', updateEventFields);
   allDayInput.addEventListener('change', updateEventFields);
+  repeatSelect.addEventListener('change', updateEventFields);
   contentForm.addEventListener('submit', saveRecord);
   contentList.addEventListener('click', handleRecordAction);
+  document.addEventListener('click', event => {
+    document.querySelectorAll('#site-content-management .content-action-menu[open]').forEach(menu => {
+      if (!menu.contains(event.target)) menu.removeAttribute('open');
+    });
+  });
+  document.getElementById('site-content-management').addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return;
+    const menu = event.target.closest('.content-action-menu[open]');
+    if (!menu) return;
+    menu.removeAttribute('open');
+    menu.querySelector('summary')?.focus();
+  });
 
   document.addEventListener('staff-profile-ready', event => {
     const profile = event.detail;
@@ -178,14 +206,93 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
+    const overrides = [];
+    try {
+      for (let offset = 0; ; offset += 500) {
+        const { data, error } = await supabase.from('site_content_occurrences')
+          .select('series_id, occurrence_date, is_cancelled, fields')
+          .order('series_id').order('occurrence_date').range(offset, offset + 499);
+        if (error) throw error;
+        overrides.push(...(data || []));
+        if (!data || data.length < 500) break;
+      }
+    } catch {
+      showStatus(contentStatus, '無法載入活動場次變更；現有內容未更新，請稍後再試。', true);
+      return;
+    }
+    loaded.forEach(record => {
+      record.occurrence_overrides = overrides.filter(item => item.series_id === record.id);
+    });
+
     records = loaded;
     renderRecords();
     renderCalendar();
     contentStatus.hidden = true;
+    loadOutreach();
   }
+
+  async function loadOutreach() {
+    const baseUrl = window.SUPABASE_URL || supabase.supabaseUrl;
+    try {
+      const response = await fetch(`${baseUrl}/functions/v1/public-calendar-feed?format=json&_=${Date.now()}`, { cache: 'no-store' });
+      if (!response.ok) throw new Error('unavailable');
+      outreachSlots = (await response.json()).outreach || [];
+    } catch {
+      showStatus(contentStatus, '無法載入外展時段；目前無法確認最新取消或時間調整。', true);
+    }
+    renderCalendar();
+  }
+
+  function openOutreachSlot(slot) {
+    editingOutreach = slot;
+    document.getElementById('outreach-slot-info').textContent =
+      `${slot.date}　${slot.startTime}–${slot.endTime}（原定）　${slot.place.label}`;
+    document.getElementById('outreach-slot-cancelled').checked = slot.cancelled;
+    document.getElementById('outreach-slot-start').value = slot.newStartTime || slot.startTime;
+    document.getElementById('outreach-slot-end').value = slot.newEndTime || slot.endTime;
+    document.getElementById('outreach-slot-note').value = slot.note || '';
+    outreachStatus.hidden = true;
+    if (!outreachDialog.open) outreachDialog.showModal();
+  }
+
+  async function saveOutreachSlot(reset = false) {
+    const slot = editingOutreach;
+    if (!slot) return;
+    const key = { slot_date: slot.date, start_time: `${slot.startTime}:00`, end_time: `${slot.endTime}:00`, place_label: slot.place.label };
+    const start = document.getElementById('outreach-slot-start').value;
+    const end = document.getElementById('outreach-slot-end').value;
+    const cancelled = document.getElementById('outreach-slot-cancelled').checked;
+    const note = document.getElementById('outreach-slot-note').value.trim();
+    const moved = start !== slot.startTime || end !== slot.endTime;
+    if (!reset && moved && start >= end) {
+      showStatus(outreachStatus, '結束時間必須晚於開始時間。', true);
+      return;
+    }
+    const unchanged = reset || (!cancelled && !moved && !note);
+    const query = supabase.from('outreach_slot_changes');
+    const { error } = unchanged
+      ? await query.delete().match(key)
+      : await query.upsert({
+        ...key, is_cancelled: cancelled, note: note || null,
+        new_start_time: moved ? `${start}:00` : null, new_end_time: moved ? `${end}:00` : null,
+        updated_at: new Date().toISOString()
+      }, { onConflict: 'slot_date,start_time,end_time,place_label' });
+    if (error) {
+      showStatus(outreachStatus, '無法儲存外展變更；請確認已套用 outreach_slot_changes migration 且具備內容管理權限。', true);
+      return;
+    }
+    outreachDialog.close();
+    showStatus(contentStatus, unchanged ? '已恢復外展原定時段。' : cancelled ? '已取消該場外展，網站與訂閱行事曆會更新。' : '已更新外展時段，網站與訂閱行事曆會更新。');
+    await loadOutreach();
+  }
+
+  outreachForm.addEventListener('submit', event => { event.preventDefault(); saveOutreachSlot(); });
+  document.getElementById('outreach-slot-reset').addEventListener('click', () => saveOutreachSlot(true));
+  document.getElementById('outreach-slot-close').addEventListener('click', () => outreachDialog.close());
 
   function openContentForm(startDate = '') {
     contentForm.reset();
+    editingOccurrence = null;
     bodyEditor?.setFormat('markdown');
     contentId.value = '';
     contentType.value = startDate || filterSelect.value === 'event' ? 'event' : 'news';
@@ -219,7 +326,9 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function updateEditorTitle() {
-    editorTitle.textContent = `${contentId.value ? '編輯' : '新增'}${contentType.value === 'event' ? '活動' : '新聞'}`;
+    editorTitle.textContent = editingOccurrence
+      ? `編輯活動場次（${editingOccurrence.date}）`
+      : `${contentId.value ? '編輯' : '新增'}${contentType.value === 'event' ? '活動' : '新聞'}`;
   }
 
   function closeContentEditor(force = false) {
@@ -327,7 +436,8 @@ document.addEventListener('DOMContentLoaded', () => {
       dateClick: info => openContentForm(info.dateStr),
       eventClick: info => {
         const record = info.event.extendedProps.record;
-        if (record) editRecord(record);
+        if (record?.outreach_slot) openOutreachSlot(record.outreach_slot);
+        else if (record) editRecord(record);
         else if (info.event.extendedProps.kind === 'government-holiday') {
           showStatus(contentStatus, `${info.event.extendedProps.description}：${info.event.startStr}`);
         } else if (info.event.extendedProps.kind === 'government-makeup-workday') {
@@ -359,7 +469,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     calendarUI = new SiteCalendarUI({ calendar, element: calendarElement,
       getEvents: (start, end) => fetchCalendarEvents({ start: new Date(`${start}T00:00:00Z`), end: new Date(`${end}T00:00:00Z`) }, 'stream'),
-      onEvent: editRecord, onDate: openContentForm });
+      onEvent: record => (record.outreach_slot ? openOutreachSlot(record.outreach_slot) : editRecord(record)), onDate: openContentForm });
     calendar.render();
     renderCalendar();
     renderCalendarOutlook();
@@ -382,19 +492,17 @@ document.addEventListener('DOMContentLoaded', () => {
   function fetchCalendarEvents(fetchInfo, viewType = calendarViewType) {
     const filter = filterSelect.value;
     const visibleRecords = records.filter(record => filter === 'all' || record.content_type === filter);
-    const contentEvents = visibleRecords.map(record => {
-      const event = model.recordEvent(record);
-      if (!event) return null;
-
+    const contentEvents = visibleRecords.flatMap(record => model.recordEvents(record, new Date(), fetchInfo).map(event => {
       return {
         ...event,
         classNames: [
           `site-content-event-${record.content_type}`,
-          record.is_published ? 'is-published' : 'is-draft'
+          record.is_published ? 'is-published' : 'is-draft',
+          ...(event.extendedProps.cancelled ? ['is-cancelled'] : [])
         ],
-        extendedProps: { record }
+        extendedProps: { ...event.extendedProps, record: event.extendedProps.record || record }
       };
-    }).filter(Boolean);
+    }));
 
     const lastVisibleDate = new Date(fetchInfo.end.getTime() - 1);
     const firstYear = Number(formatTaipeiDateKey(fetchInfo.start).slice(0, 4));
@@ -420,6 +528,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const governmentDays = years.flatMap(year => governmentCalendarData.get(year) || []);
     const governmentDaysByDate = new Map(governmentDays.map(day => [formatGovernmentDate(day.date), day]));
     const events = [...contentEvents];
+    if (filter !== 'news') events.push(...model.outreachEvents(outreachSlots));
     const plannedScreening = screeningPlanCalendar;
     if (plannedScreening?.slot?.dateKey) {
       const { slot, nickname, userId } = plannedScreening;
@@ -942,7 +1051,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const metadata = document.createElement('p');
       metadata.className = 'admin-muted';
       const typeLabel = record.content_type === 'event' ? '活動' : '新聞';
-      metadata.textContent = [typeLabel, record.category, record.location]
+      metadata.textContent = [typeLabel, record.category, shortenLocation(record.location)]
         .filter(Boolean)
         .join(' · ');
       const summary = document.createElement('p');
@@ -987,6 +1096,11 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  function shortenLocation(value) {
+    if (!value) return '';
+    return value.split('、').map(part => part.trim()).filter(part => part && part !== 'Taiwan' && part !== '台灣省').join('、');
+  }
+
   function createActionButton(action, id, label) {
     const button = document.createElement('button');
     button.type = 'button';
@@ -1028,7 +1142,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function editRecord(record) {
     contentForm.reset();
-    contentId.value = record.id;
+    const series = record.occurrence_date ? records.find(item => item.id === record.series_id) : null;
+    editingOccurrence = series ? { series, date: record.occurrence_date, instance: record } : null;
+    contentId.value = series ? series.id : record.id;
     contentType.value = record.content_type;
     categoryInput.value = record.category || '';
     titleInput.value = record.title;
@@ -1040,10 +1156,16 @@ document.addEventListener('DOMContentLoaded', () => {
     allDayInput.checked = record.is_all_day !== false;
     startTimeInput.value = record.event_start_at ? model.localDateTime(record.event_start_at).slice(11, 16) : '14:00';
     endTimeInput.value = record.event_end_at ? model.localDateTime(record.event_end_at).slice(11, 16) : '16:00';
+    repeatSelect.value = !series && model.isRecurring(record) ? record.recurrence_frequency : 'none';
+    repeatWeekly.querySelectorAll('input').forEach(input => {
+      input.checked = (record.recurrence_weekdays || []).map(Number).includes(Number(input.value));
+    });
+    repeatOrdinal.value = String(record.recurrence_ordinal || 1);
+    repeatUntil.value = record.recurrence_until || '';
     locationInput.value = record.location || '';
     urlInput.value = record.url || '';
     discussionInput.value = (record.discussion_urls || []).join('\n');
-    publishedInput.checked = record.is_published;
+    publishedInput.checked = series ? series.is_published : record.is_published;
     eventPlace.load(record);
     updateEventFields();
     formStatus.hidden = true;
@@ -1053,6 +1175,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function updateEventFields() {
     updateEditorTitle();
     const isEvent = contentType.value === 'event';
+    contentType.disabled = Boolean(editingOccurrence);
     eventFields.hidden = !isEvent;
     eventStartInput.required = isEvent;
     eventFields.querySelectorAll('input,select,button').forEach(input => { input.disabled = !isEvent; });
@@ -1063,6 +1186,20 @@ document.addEventListener('DOMContentLoaded', () => {
     endTimeInput.required = isEvent && !allDayInput.checked;
     startTimeInput.disabled = !isEvent || allDayInput.checked;
     endTimeInput.disabled = !isEvent || allDayInput.checked;
+    contentForm.querySelectorAll('[data-series-only]').forEach(element => { element.hidden = Boolean(editingOccurrence); });
+    scopeFieldset.hidden = !editingOccurrence;
+    cancelOccurrenceButton.hidden = !editingOccurrence;
+    if (editingOccurrence) {
+      cancelOccurrenceButton.querySelector('[data-label]').textContent = editingOccurrence.instance.is_cancelled ? '恢復此場次' : '取消此場次';
+    }
+    const repeats = isEvent && !editingOccurrence && repeatSelect.value !== 'none';
+    repeatSelect.disabled = !isEvent || Boolean(editingOccurrence);
+    repeatWeekly.hidden = !(repeats && repeatSelect.value === 'weekly');
+    contentForm.querySelectorAll('[data-repeat-monthly]').forEach(element => { element.hidden = !(repeats && repeatSelect.value === 'monthly'); });
+    contentForm.querySelectorAll('[data-repeat-until]').forEach(element => { element.hidden = !repeats; });
+    repeatWeekly.querySelectorAll('input').forEach(input => { input.disabled = repeatWeekly.hidden; });
+    repeatOrdinal.disabled = !repeats || repeatSelect.value !== 'monthly';
+    repeatUntil.disabled = !repeats;
     if (isEvent && contentEditor.open) window.requestAnimationFrame(() => eventPlace.show());
   }
 
@@ -1097,6 +1234,13 @@ document.addEventListener('DOMContentLoaded', () => {
       showStatus(formStatus, error.message, true);
       return;
     }
+    let recurrence;
+    try {
+      recurrence = readRecurrence(isEvent);
+    } catch (error) {
+      showStatus(formStatus, error.message, true);
+      return;
+    }
     const isPublished = publishedInput.checked;
     const payload = {
       content_type: contentType.value,
@@ -1112,11 +1256,17 @@ document.addEventListener('DOMContentLoaded', () => {
       is_all_day: !isEvent || allDayInput.checked,
       ...timePayload,
       ...coordinates,
+      ...recurrence,
       location: isEvent ? locationInput.value.trim() : '',
       is_published: isPublished,
       published_at: isPublished ? existing?.published_at || new Date().toISOString() : null,
       updated_at: new Date().toISOString()
     };
+
+    if (editingOccurrence) {
+      await saveOccurrence(payload);
+      return;
+    }
 
     saveButton.disabled = true;
     showStatus(formStatus, '儲存中。');
@@ -1133,6 +1283,100 @@ document.addEventListener('DOMContentLoaded', () => {
       saveButton.disabled = false;
     }
   }
+
+  function readRecurrence(isEvent) {
+    const none = { recurrence_frequency: null, recurrence_weekdays: [], recurrence_ordinal: null, recurrence_weekday: null, recurrence_until: null };
+    if (!isEvent || repeatSelect.value === 'none') return none;
+    const startWeekday = new Date(`${eventStartInput.value}T00:00:00Z`).getUTCDay();
+    const until = repeatUntil.value || null;
+    if (until && until < eventStartInput.value) throw new Error('重複截止日不可早於活動開始日期。');
+    if (repeatSelect.value === 'weekly') {
+      const weekdays = [...repeatWeekly.querySelectorAll('input:checked')].map(input => Number(input.value));
+      if (!weekdays.length) throw new Error('請至少選擇一個重複的星期。');
+      if (!weekdays.includes(startWeekday)) throw new Error('活動開始日期的星期必須包含在重複的星期中。');
+      return { ...none, recurrence_frequency: 'weekly', recurrence_weekdays: weekdays, recurrence_until: until };
+    }
+    const ordinal = Number(repeatOrdinal.value);
+    const probe = { recurrence_frequency: 'monthly', recurrence_ordinal: ordinal, recurrence_weekday: startWeekday };
+    if (!matchesMonthlyStart(probe, eventStartInput.value)) {
+      throw new Error('活動開始日期必須是所選的每月第幾個星期。');
+    }
+    return { ...none, recurrence_frequency: 'monthly', recurrence_ordinal: ordinal, recurrence_weekday: startWeekday, recurrence_until: until };
+  }
+
+  function matchesMonthlyStart(rule, date) {
+    const day = Number(date.slice(8, 10));
+    const monthEnd = new Date(Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)), 0)).getUTCDate();
+    return rule.recurrence_ordinal === -1 ? day + 7 > monthEnd : Math.floor((day - 1) / 7) + 1 === rule.recurrence_ordinal;
+  }
+
+  function overrideChanges(payload, instance) {
+    const changes = {};
+    model.OVERRIDE_KEYS.forEach(key => {
+      if (JSON.stringify(payload[key] ?? null) !== JSON.stringify(instance[key] ?? null)) changes[key] = payload[key] ?? null;
+    });
+    const timeKeys = ['is_all_day', 'event_start', 'event_end', 'event_start_at', 'event_end_at'];
+    if (timeKeys.some(key => key in changes)) timeKeys.forEach(key => { changes[key] = payload[key] ?? null; });
+    return changes;
+  }
+
+  async function writeOccurrence(series, date, isCancelled, fields) {
+    const query = supabase.from('site_content_occurrences');
+    const result = !isCancelled && !Object.keys(fields).length
+      ? await query.delete().eq('series_id', series.id).eq('occurrence_date', date)
+      : await query.upsert({ series_id: series.id, occurrence_date: date, is_cancelled: isCancelled, fields, updated_at: new Date().toISOString() },
+        { onConflict: 'series_id,occurrence_date' });
+    if (result.error) throw result.error;
+  }
+
+  async function saveOccurrence(payload) {
+    const { series, date, instance } = editingOccurrence;
+    const scope = contentForm.querySelector('input[name="site-content-scope"]:checked').value;
+    saveButton.disabled = true;
+    showStatus(formStatus, '儲存中。');
+    try {
+      if (scope === 'following') {
+        if (eventStartInput.value !== date) throw new Error('「此場次及之後」不能變更日期；若要改期，請選擇「僅此場次」。');
+        const changes = Object.fromEntries(model.OVERRIDE_KEYS.map(key => [key, payload[key] ?? null]));
+        if (date === series.event_start) {
+          const { error } = await supabase.from('site_content').update({ ...changes, updated_at: new Date().toISOString() }).eq('id', series.id);
+          if (error) throw error;
+          await writeOccurrence(series, date, false, {});
+        } else {
+          const { error } = await supabase.rpc('split_event_series', { p_series_id: series.id, p_from: date, p_changes: changes });
+          if (error) throw error;
+        }
+      } else {
+        const existing = series.occurrence_overrides.find(item => item.occurrence_date === date);
+        const changes = overrideChanges(payload, instance);
+        await writeOccurrence(series, date, instance.is_cancelled, { ...(existing?.fields || {}), ...changes });
+      }
+      closeContentEditor(true);
+      await loadRecords();
+    } catch (error) {
+      showStatus(formStatus, contentErrorMessage(error), true);
+    } finally {
+      saveButton.disabled = false;
+    }
+  }
+
+  cancelOccurrenceButton.addEventListener('click', async () => {
+    if (!editingOccurrence || saveButton.disabled) return;
+    const { series, date, instance } = editingOccurrence;
+    const cancel = !instance.is_cancelled;
+    if (cancel && !window.confirm(`確定取消 ${date} 這一場「${instance.title}」？行事曆上會標示為已取消。`)) return;
+    saveButton.disabled = true;
+    try {
+      const existing = series.occurrence_overrides.find(item => item.occurrence_date === date);
+      await writeOccurrence(series, date, cancel, existing?.fields || {});
+      closeContentEditor(true);
+      await loadRecords();
+    } catch (error) {
+      showStatus(formStatus, contentErrorMessage(error), true);
+    } finally {
+      saveButton.disabled = false;
+    }
+  });
 
   async function togglePublished(record) {
     const isPublished = !record.is_published;
@@ -1177,6 +1421,11 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function formatRecordDates(record) {
+    const label = model.recurrenceLabel(record);
+    return label ? `${formatSingleRecordDates(record)}・${label}` : formatSingleRecordDates(record);
+  }
+
+  function formatSingleRecordDates(record) {
     if (record.is_all_day !== false || !record.event_start_at || !record.event_end_at) return `${formatEventDates(record.event_start, record.event_end)}（整天）`;
     const formatter = new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
     return `${formatter.format(new Date(record.event_start_at))}–${formatter.format(new Date(record.event_end_at))}`;

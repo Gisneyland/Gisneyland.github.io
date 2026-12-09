@@ -101,6 +101,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const cdcExportForm = document.getElementById('cdc-export-form');
   const selectedResponseIds = new Set();
   let screeningInstitutions = [];
+  let institutionPicker = null;
+  let institutionAliases = [];
   let externalLinks = [];
   let localBureaus = [];
   let selectedMapPlace = null;
@@ -142,6 +144,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const accountProfileForm = document.getElementById('account-profile-form');
   const accountNicknameInput = document.getElementById('account-nickname');
   const accountEmailInput = document.getElementById('account-email');
+  const accountFullNameInput = document.getElementById('account-full-name');
+  const accountPhoneInput = document.getElementById('account-phone');
   const saveAccountProfileButton = document.getElementById('save-account-profile');
   const accountProfileStatus = document.getElementById('account-profile-status');
   const accountEmailLabel = document.getElementById('admin-account-email');
@@ -195,6 +199,7 @@ document.addEventListener('DOMContentLoaded', () => {
       .filter(place => Array.isArray(place.coordinates) && place.coordinates.length === 2
         && place.coordinates.every(coordinate => Number.isFinite(Number(coordinate))))
       .map(place => ({
+        institutionId: place.institutionId || null,
         name: String(place.name || place.label || '').trim(),
         label: String(place.label || place.name || '').trim(),
         aliases: Array.isArray(place.aliases) ? place.aliases.map(alias => String(alias || '').trim()) : [],
@@ -1064,7 +1069,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const pendingEmail = activeUser.new_email || '';
     accountNicknameInput.value = profile.nickname || activeUser.user_metadata?.nickname || '';
     accountEmailInput.value = pendingEmail || activeUser.email || '';
+    accountFullNameInput.value = profile.full_name || '';
+    accountPhoneInput.value = profile.phone || '';
     accountNicknameInput.disabled = false;
+    accountFullNameInput.disabled = false;
+    accountPhoneInput.disabled = false;
     accountEmailInput.disabled = false;
     saveAccountProfileButton.disabled = false;
     accountEmailLabel.textContent = activeUser.email
@@ -1129,7 +1138,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const nickname = accountNicknameInput.value.trim();
     const email = accountEmailInput.value.trim();
+    const fullName = accountFullNameInput.value.trim();
+    const phone = accountPhoneInput.value.trim();
     accountNicknameInput.value = nickname;
+    accountFullNameInput.value = fullName;
+    accountPhoneInput.value = phone;
     accountEmailInput.value = email;
     if (!accountEmailInput.reportValidity()) return;
 
@@ -1137,40 +1150,47 @@ document.addEventListener('DOMContentLoaded', () => {
     const currentEmail = activeUser.new_email || activeUser.email || '';
     const nicknameChanged = nickname !== currentNickname;
     const emailChanged = email !== currentEmail;
+    const fullNameChanged = fullName !== (activeStaffProfile.full_name || '');
+    const phoneChanged = phone !== (activeStaffProfile.phone || '');
     const updates = {};
     if (nicknameChanged) updates.data = { nickname };
     if (emailChanged) updates.email = email;
-    if (!Object.keys(updates).length) {
+    if (!Object.keys(updates).length && !fullNameChanged && !phoneChanged) {
       showStatus(accountProfileStatus, '帳號資料沒有變更。');
       return;
     }
 
     setButtonBusy(saveAccountProfileButton, true, '儲存中');
-    const { data, error } = await window.questionnaireSupabase.auth.updateUser(updates, {
-      emailRedirectTo: getAdminRedirectUrl()
-    });
-    if (error) {
-      setButtonBusy(saveAccountProfileButton, false, '儲存帳號資料');
-      showStatus(accountProfileStatus, '帳號資料更新失敗，請確認信箱格式或稍後再試。', true);
-      return;
+    if (Object.keys(updates).length) {
+      const { data, error } = await window.questionnaireSupabase.auth.updateUser(updates, {
+        emailRedirectTo: getAdminRedirectUrl()
+      });
+      if (error) {
+        setButtonBusy(saveAccountProfileButton, false, '儲存帳號資料');
+        showStatus(accountProfileStatus, '帳號資料更新失敗，請確認信箱格式或稍後再試。', true);
+        return;
+      }
+      activeUser = data.user || activeUser;
     }
-
-    activeUser = data.user || activeUser;
     if (updates.data) {
       activeUser.user_metadata = { ...activeUser.user_metadata, nickname };
     }
     if (emailChanged && !activeUser.new_email) {
       activeUser.new_email = email;
     }
-    if (nicknameChanged) {
-      const { data: profileData, error: profileError } = await SiteData.profiles.update(activeUser.id, { nickname }, 'nickname');
+    if (nicknameChanged || fullNameChanged || phoneChanged) {
+      const patch = {};
+      if (nicknameChanged) patch.nickname = nickname;
+      if (fullNameChanged) patch.full_name = fullName || null;
+      if (phoneChanged) patch.phone = phone || null;
+      const { data: profileData, error: profileError } = await SiteData.profiles.update(activeUser.id, patch, 'nickname, full_name, phone');
       if (profileError || !profileData) {
         setButtonBusy(saveAccountProfileButton, false, '儲存帳號資料');
-        showStatus(accountProfileStatus, '登入資料已更新，但暱稱同步失敗，請重新整理後再試。', true);
+        showStatus(accountProfileStatus, '登入資料已更新，但個人資料同步失敗，請重新整理後再試。', true);
         return;
       }
-      activeStaffProfile = { ...activeStaffProfile, nickname: profileData.nickname };
-      publishScreeningPlanToCalendar(activeUser);
+      activeStaffProfile = { ...activeStaffProfile, ...profileData };
+      if (nicknameChanged) publishScreeningPlanToCalendar(activeUser);
     }
     setButtonBusy(saveAccountProfileButton, false, '儲存帳號資料');
     accountNicknameInput.value = activeUser.user_metadata?.nickname || nickname;
@@ -1179,8 +1199,8 @@ document.addEventListener('DOMContentLoaded', () => {
       ? `目前登入：${activeUser.email}${activeUser.new_email ? `（待確認：${activeUser.new_email}）` : ''}`
       : '已登入管理員';
     showStatus(accountProfileStatus, emailChanged
-      ? `${nicknameChanged ? '暱稱已更新。' : ''}信箱變更已送出，請依確認信完成驗證後生效。`
-      : '暱稱已更新。');
+      ? `${nicknameChanged || fullNameChanged || phoneChanged ? '個人資料已更新。' : ''}信箱變更已送出，請依確認信完成驗證後生效。`
+      : '個人資料已更新。');
   }
 
   function setScreeningPlanDisabled(disabled) {
@@ -1874,7 +1894,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <td class="records-wide-column">${consultationCodeCell}</td>
         <td>${renderUploadStatusCell(response, uploadState)}${renderTaskChips(response)}</td>
         <td class="records-wide-column">${escapeHtml(data.screener || '未填寫')}</td>
-        <td><span class="records-place" title="${escapeHtml(data.screening_place || '')}">${escapeHtml(data.screening_place || '未填寫')}</span></td>
+        <td><span class="records-place" title="${escapeHtml(data.screening_place || '')}">${escapeHtml(placeDisplayName(response) || '未填寫')}</span></td>
         <td class="records-wide-column">${escapeHtml(nationalities.join('、') || '未填寫')}</td>
       `;
       let lastPointerType = '';
@@ -2234,14 +2254,46 @@ document.addEventListener('DOMContentLoaded', () => {
   async function loadScreeningInstitutions() {
     const { data, error } = await window.questionnaireSupabase
       .from('screening_institutions')
-      .select('id, name, address, contact, staff, aliases')
+      .select('id, name, address, contact, staff, aliases, coordinates')
       .order('created_at', { ascending: true });
     if (error) {
       showStatus(institutionStatus, '無法載入機構清單，請確認已執行最新資料庫更新。', true);
       return;
     }
     screeningInstitutions = data || [];
+    syncInstitutionPlaces();
     renderInstitutions();
+    loadInstitutionStaffNames();
+  }
+
+  // 只取得暱稱（不含姓名與電話），讓編輯機構的人員也能從帳號挑選。
+  async function loadInstitutionStaffNames() {
+    const pickLabel = document.getElementById('screening-institution-staff-pick-label');
+    const pick = document.getElementById('screening-institution-staff-pick');
+    if (!pick || !window.StaffAccess.canAccess(activeStaffProfile, 'questionnaire.consultation')) return;
+    const { data, error } = await window.questionnaireSupabase.rpc('list_staff_nicknames');
+    if (error || !data?.length) return;
+    pick.replaceChildren(pick.options[0], ...data.map(entry => new Option(entry.nickname, entry.nickname)));
+    pickLabel.hidden = false;
+  }
+
+  // 有座標的機構也是常用地點：可在地點選擇器搜尋，並用於問卷地點對應。
+  function syncInstitutionPlaces() {
+    [screeningPlaces, screeningPlanPlaces].forEach(places => {
+      for (let index = places.length - 1; index >= 0; index -= 1) {
+        if (places[index].institutionId) places.splice(index, 1);
+      }
+      screeningInstitutions.forEach(institution => {
+        if (!window.AdminPlacePicker.validCoordinates(institution.coordinates)) return;
+        places.push({
+          institutionId: institution.id,
+          name: institution.name,
+          label: institution.address || institution.name,
+          coordinates: institution.coordinates.map(Number),
+          aliases: institution.aliases || []
+        });
+      });
+    });
   }
 
   function renderInstitutions() {
@@ -2263,10 +2315,11 @@ document.addEventListener('DOMContentLoaded', () => {
         edit.addEventListener('click', () => {
           institutionForm.elements.id.value = institution.id;
           institutionForm.elements.name.value = institution.name;
-          institutionForm.elements.address.value = institution.address || '';
+          institutionPicker.setPlace(institution.address || '', institution.coordinates);
           institutionForm.elements.contact.value = institution.contact || '';
           institutionForm.elements.staff.value = (institution.staff || []).join(', ');
-          institutionForm.elements.aliases.value = (institution.aliases || []).join(', ');
+          institutionAliases = [...(institution.aliases || [])];
+          renderInstitutionAliases();
           document.getElementById('screening-institution-cancel').hidden = false;
           institutionForm.elements.name.focus();
         });
@@ -2288,28 +2341,90 @@ document.addEventListener('DOMContentLoaded', () => {
     }));
   }
 
+  // 別名以標籤呈現，名稱本身可含逗號；點選標籤即移除。
+  function renderInstitutionAliases() {
+    const container = document.getElementById('screening-institution-aliases');
+    container.hidden = institutionAliases.length === 0;
+    container.replaceChildren(...institutionAliases.map((alias, index) => {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'consultation-code-chip';
+      chip.dataset.aliasIndex = index;
+      chip.setAttribute('aria-label', `移除別名 ${alias}`);
+      chip.textContent = `${alias} ×`;
+      return chip;
+    }));
+  }
+
   function initializeInstitutionSettings() {
     if (!institutionForm) return;
     const cancel = document.getElementById('screening-institution-cancel');
-    const reset = () => { institutionForm.reset(); institutionForm.elements.id.value = ''; cancel.hidden = true; };
+    document.getElementById('screening-institution-staff-pick')?.addEventListener('change', event => {
+      const name = event.target.value;
+      event.target.value = '';
+      if (!name) return;
+      const names = institutionForm.elements.staff.value.split(/[,，、;；]+/).map(entry => entry.trim()).filter(Boolean);
+      if (!names.includes(name)) institutionForm.elements.staff.value = [...names, name].join(', ');
+    });
+    institutionPicker = window.AdminPlacePicker.create({
+      fieldKey: 'institution_address', mapLabel: '機構位置地圖', localPlaces: screeningPlaces
+    });
+    document.getElementById('screening-institution-place').append(institutionPicker);
+    const reset = () => {
+      institutionForm.reset();
+      institutionForm.elements.id.value = '';
+      institutionPicker.setPlace('', null);
+      institutionAliases = [];
+      renderInstitutionAliases();
+      cancel.hidden = true;
+    };
     cancel.addEventListener('click', reset);
+    const aliasInput = document.getElementById('screening-institution-alias-input');
+    const commitAlias = () => {
+      const alias = aliasInput.value.trim();
+      aliasInput.value = '';
+      if (alias && !institutionAliases.includes(alias)) {
+        institutionAliases = [...institutionAliases, alias];
+        renderInstitutionAliases();
+      }
+    };
+    aliasInput.addEventListener('keydown', event => {
+      if (event.isComposing) return;
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        commitAlias();
+      } else if (event.key === 'Backspace' && !aliasInput.value && institutionAliases.length) {
+        institutionAliases = institutionAliases.slice(0, -1);
+        renderInstitutionAliases();
+      }
+    });
+    aliasInput.addEventListener('blur', commitAlias);
+    document.getElementById('screening-institution-aliases').addEventListener('click', event => {
+      const chip = event.target.closest('[data-alias-index]');
+      if (!chip) return;
+      institutionAliases = institutionAliases.filter((_, index) => index !== Number(chip.dataset.aliasIndex));
+      renderInstitutionAliases();
+      aliasInput.focus();
+    });
     institutionForm.addEventListener('submit', async event => {
       event.preventDefault();
       const values = institutionForm.elements;
       const record = {
         name: values.name.value.trim(),
-        address: values.address.value.trim(),
+        address: institutionPicker.getValue(),
+        coordinates: institutionPicker.getCoordinates(),
         contact: values.contact.value.trim(),
         staff: [...new Set(values.staff.value.split(/[,，、;；]+/).map(name => name.trim()).filter(Boolean))],
-        aliases: [...new Set(values.aliases.value.split(/[,，、;；]+/).map(alias => alias.trim()).filter(Boolean))]
+        aliases: institutionAliases
       };
       const id = values.id.value;
       const table = window.questionnaireSupabase.from('screening_institutions');
-      const { data, error } = await (id ? table.update(record).eq('id', id) : table.insert(record)).select('id, name, address, contact, staff, aliases').maybeSingle();
+      const { data, error } = await (id ? table.update(record).eq('id', id) : table.insert(record)).select('id, name, address, contact, staff, aliases, coordinates').maybeSingle();
       if (error || !data) { showStatus(institutionStatus, '儲存失敗，請確認帳號具編輯權限。', true); return; }
       screeningInstitutions = id
         ? screeningInstitutions.map(entry => (entry.id === id ? data : entry))
         : [...screeningInstitutions, data];
+      syncInstitutionPlaces();
       reset();
       renderInstitutions();
       showStatus(institutionStatus, '已儲存機構。');
@@ -2980,13 +3095,28 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!normalizedLocation) return [];
     const aliasesOf = place => [place.name, place.label, String(place.label || '').split('、')[0], ...(place.aliases || [])]
       .map(normalizePlace).filter(Boolean);
-    return screeningPlaces.map(place => {
+    const candidates = screeningPlaces.map(place => {
       const aliases = aliasesOf(place);
       const forward = Math.max(0, ...aliases.filter(alias => normalizedLocation.includes(alias)).map(alias => alias.length));
       // 填寫內容比別名短或只是片段（如「風城」）時，反向比對。
       const reverse = normalizedLocation.length >= 3 && aliases.some(alias => alias.includes(normalizedLocation)) ? 1 : 0;
       return { place, score: forward ? forward + 1000 : reverse };
     }).filter(item => item.score > 0).sort((left, right) => right.score - left.score);
+    const unique = new Map();
+    candidates.forEach(item => {
+      const identity = CdcUploadModel.placeIdentity(item.place);
+      if (!unique.has(identity) || unique.get(identity).score < item.score) unique.set(identity, item);
+    });
+    return [...unique.values()].sort((left, right) => right.score - left.score);
+  }
+
+  // Short name for the recorded screening place: a known place when one matches, otherwise a trimmed address.
+  function placeDisplayName(response) {
+    const raw = String(response.response_data?.screening_place || '').trim();
+    if (!raw) return '';
+    const known = findScreeningPlace(response);
+    if (known?.name && !known.key?.startsWith('coordinates:')) return known.name;
+    return window.AdminPlaceSearch.shortLabel(raw);
   }
 
   function findScreeningPlace(response) {
@@ -3796,7 +3926,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const badge = document.createElement('span');
     badge.className = `response-status-badge is-${state.key}`;
     badge.textContent = CdcUploadModel.stateLabel(state, localBureaus);
-    responseSubtitle.append(badge, ` ${formatDate(response.created_at)}｜${data.screener || '未填篩檢員'}｜${data.screening_place || '未填地點'}`);
+    responseSubtitle.append(badge, ` ${formatDate(response.created_at)}｜${data.screener || '未填篩檢員'}｜${placeDisplayName(response) || '未填地點'}`);
     const list = getFilteredResponses();
     const index = list.findIndex(entry => entry.id === response.id);
     responsePosition.textContent = index < 0 ? '不在目前篩選中' : `${index + 1} / ${list.length}`;
@@ -3956,7 +4086,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const nationalities = getResponseNationalities(response).map(formatNationalityLabel).join('、');
     [
       ['篩檢員', data.screener],
-      ['篩檢地點', data.screening_place],
+      ['篩檢地點', placeDisplayName(response)],
       ['篩檢時間', data.screening_at ? (/^\d{4}-\d{2}-\d{2}$/.test(String(data.screening_at)) || Number.isNaN(Date.parse(data.screening_at)) ? formatResponseValue('screening_at', data.screening_at) : formatDate(data.screening_at)) : ''],
       ['篩檢結果', hasResponseValue(data.screening_interpretation) ? formatResponseValue('screening_interpretation', data.screening_interpretation) : ''],
       ['國籍', nationalities],
@@ -4013,6 +4143,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const picker = window.AdminPlacePicker.create({
         value: value === undefined || value === null ? '' : String(value),
         fieldKey: key,
+        localPlaces: screeningPlaces,
         mapLabel: '就診地址地圖'
       });
       picker.dataset.editKey = key;

@@ -41,7 +41,6 @@
     return { key: 'uploaded', pending: [] };
   }
 
-  // 地方衛生局顯示具體名稱；bureaus 為設定頁的衛生局清單 [{id,name}]
   function unitLabel(entry, bureaus) {
     if (entry.unit !== 'local') return UNITS[entry.unit];
     if (!entry.bureau_id) return UNITS.local;
@@ -75,24 +74,49 @@
     return null;
   }
 
-  // 機構內篩檢地點由設定頁的機構清單（名稱、別名、地址）比對；其餘為外展（7）
   function normalizePlace(value) {
     return String(value || '').normalize('NFKC').toLocaleLowerCase().replace(/[\s,，、]+/g, '');
   }
 
-  function siteCategory(place, institutions) {
+  function coordinatesOf(value) {
+    const parts = Array.isArray(value) ? value : String(value ?? '').split(',');
+    if (parts.length !== 2 || parts.some(part => String(part).trim() === '')) return null;
+    const point = parts.map(Number);
+    return point.every(Number.isFinite) && Math.abs(point[0]) <= 180 && Math.abs(point[1]) <= 90 ? point : null;
+  }
+
+  function kilometersBetween(left, right) {
+    const radians = degrees => degrees * Math.PI / 180;
+    const a = Math.sin(radians(right[1] - left[1]) / 2) ** 2
+      + Math.cos(radians(left[1])) * Math.cos(radians(right[1])) * Math.sin(radians(right[0] - left[0]) / 2) ** 2;
+    return 12742 * Math.asin(Math.sqrt(a));
+  }
+
+  // Deduplicate repeated entries for the same institution/landmark before deciding whether a match ties.
+  function placeIdentity(place) {
+    if (place.key) return place.key;
+    const name = normalizePlace(place.name || String(place.label || '').split('、')[0]);
+    const label = normalizePlace(place.label || '');
+    const coordinates = coordinatesOf(place.coordinates);
+    const coordinateKey = coordinates ? `|coordinates:${coordinates.join(',')}` : '';
+    if (name) return `name:${name}${coordinateKey}`;
+    return label ? `label:${label}${coordinateKey}` : (coordinates ? `coordinates:${coordinates.join(',')}` : '');
+  }
+
+  function siteCategory(place, institutions, coordinates) {
     const text = normalizePlace(place);
     if (!text) return 7;
+    const point = coordinatesOf(coordinates);
     const matched = (institutions || []).some(institution => {
+      const origin = coordinatesOf(institution.coordinates);
+      if (point && origin && kilometersBetween(point, origin) <= 0.15) return true;
       if ([institution.name, ...(institution.aliases || [])].map(normalizePlace).some(name => name && text.includes(name))) return true;
       const address = normalizePlace(institution.address);
-      // 地點文字含完整地址，或問卷地點是地址的一部分（至少 6 字，避免誤判）
       return Boolean(address) && (text.includes(address) || (text.length >= 6 && address.includes(text)));
     });
     return matched ? 1 : 7;
   }
 
-  // 一個月空窗期試劑為 4（Ag/Ab combo），三個月空窗期為 5（抗體快篩）
   function rapidItem(windowPeriod) {
     if (windowPeriod === '1_month') return 4;
     if (windowPeriod === '3_months') return 5;
@@ -103,10 +127,6 @@
     return String(value ?? '').replace(/[,，\r\n]+/g, ' ').trim();
   }
 
-  /*
-   * 每個尚未上傳到指定單位的諮詢代碼產生一列。
-   * options: { unit, bureauId（unit 為 local 時只匯出指定衛生局）, includeUploaded, screeningUnitCode, institutions[{name,aliases}], method('rapid'|'initial'; 預設快篩), initialItem, told, cooperation }
-   */
   function buildImportRows(responses, options) {
     const rows = [];
     const skipped = [];
@@ -139,7 +159,7 @@
           cells: {
             A: code,
             B: options.screeningUnitCode,
-            C: String(siteCategory(data.screening_place, options.institutions)),
+            C: String(siteCategory(data.screening_place, options.institutions, data.screening_place_coordinates)),
             D: cleanText(data.screening_place),
             E: serial,
             F: rapid ? '1' : '2',
@@ -170,7 +190,6 @@
     return '';
   }
 
-  // 將指定單位下的這些代碼標記為已上傳，回傳完整的 consult_uploads
   function markUploaded(response, codes, unit, at, by, bureauId) {
     const wanted = new Set(codes);
     return getCodeEntries(response).map(entry => (
@@ -183,6 +202,7 @@
   return {
     UNITS, DEFAULT_UNIT, MAX_ROWS_PER_FILE, FIRST_DATA_ROW,
     splitCodes, normalizeUploads, getCodeEntries, getUploadState, stateLabel, unitLabel,
-    excelDateSerial, buildImportRows, siteCategory, rapidItem, chunkRows, validateOptions, markUploaded
+    excelDateSerial, buildImportRows, siteCategory, rapidItem, chunkRows, validateOptions, markUploaded,
+    placeIdentity
   };
 });

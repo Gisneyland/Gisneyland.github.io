@@ -181,6 +181,9 @@
 
   function formatResponseScalar(key, value) {
     const stringValue = String(value);
+    if ((key === 'hiv_positive_address' || key === 'screening_place') && typeof AdminPlaceSearch !== 'undefined') {
+      return AdminPlaceSearch.shortLabel(stringValue);
+    }
     if (key === 'hiv_positive_appointment' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(stringValue)) {
       const [datePart, timePart] = stringValue.split('T');
       const [year, month, day] = datePart.split('-');

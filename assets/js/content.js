@@ -23,7 +23,22 @@ async function fetchPublishedContent(contentType) {
 
   const { data, error } = await query;
   if (error) throw error;
-  return data || [];
+  const records = data || [];
+  if (contentType === 'event' && records.some(record => record.recurrence_frequency)) {
+    const overrides = [];
+    for (let offset = 0; ; offset += 500) {
+      const { data, error } = await window.questionnaireSupabase.from('site_content_occurrences')
+        .select('series_id, occurrence_date, is_cancelled, fields')
+        .order('series_id', { ascending: true }).order('occurrence_date', { ascending: true }).range(offset, offset + 499);
+      if (error) throw error;
+      overrides.push(...(data || []));
+      if (!data || data.length < 500) break;
+    }
+    records.forEach(record => {
+      record.occurrence_overrides = overrides.filter(item => item.series_id === record.id);
+    });
+  }
+  return records;
 }
 
 async function loadManagedNews() {
@@ -96,6 +111,13 @@ function renderNewsFeed(feed, records) {
     }
     feed.append(article);
   });
+}
+
+async function fetchOutreachSlots() {
+  if (typeof SUPABASE_URL !== 'string') return [];
+  const response = await fetch(`${SUPABASE_URL}/functions/v1/public-calendar-feed?format=json`);
+  if (!response.ok) throw new Error('Outreach schedule unavailable');
+  return (await response.json()).outreach || [];
 }
 
 async function initializeActivityCalendar() {
@@ -183,18 +205,21 @@ async function initializeActivityCalendar() {
       const results = await Promise.allSettled([
         fetchPublishedContent('event'),
         fetchOpeningSettings(),
+        fetchOutreachSlots(),
         ...years.map(fetchGovernmentCalendarYear)
       ]);
       const publishedResult = results[0];
       const publishedEvents = publishedResult.status === 'fulfilled' ? publishedResult.value : [];
       const settings = results[1].status === 'fulfilled' ? results[1].value : { schedule: [], exceptions: [] };
-      const officialDays = results.slice(2)
+      const outreach = results[2].status === 'fulfilled' ? window.SiteCalendarModel.outreachEvents(results[2].value) : [];
+      const officialDays = results.slice(3)
         .filter(result => result.status === 'fulfilled')
         .flatMap(result => result.value);
-      const events = publishedEvents.map(record => {
-        const event = window.SiteCalendarModel.recordEvent(record);
-        return event ? { ...event, extendedProps: { kind: 'activity', record } } : null;
-      }).filter(Boolean);
+      const events = publishedEvents.flatMap(record => window.SiteCalendarModel.recordEvents(record, new Date(), {
+        start: fetchInfo.start, end: fetchInfo.end
+      })
+        .map(event => ({ ...event, extendedProps: { ...event.extendedProps, kind: 'activity', record: event.extendedProps.record || record } })))
+        .concat(outreach);
 
       const calendarDayMap = new Map(officialDays.map(day => [formatGovernmentDate(day.date), day]));
       const visibleDay = new Date(
@@ -250,18 +275,26 @@ async function initializeActivityCalendar() {
         visibleDay.setDate(visibleDay.getDate() + 1);
       }
 
+      const statusMessages = [];
       if (publishedResult.status === 'rejected') {
         const missingTable = ['PGRST205', '42P01'].includes(publishedResult.reason?.code);
-        status.textContent = missingTable
+        statusMessages.push(missingTable
           ? '活動資料庫尚未設定；開放時段與政府假日仍可查看。'
-          : '活動資料暫時無法載入；開放時段與政府假日仍可查看。';
-      } else if (results[1].status === 'rejected') {
-        status.textContent = '營業設定暫時無法載入，目前顯示預設時段；請以團隊公告為準。';
-      } else if (results.slice(2).some(result => result.status === 'rejected')) {
-        status.textContent = `開放時段與 ${officialDays.length ? '部分' : '無'}政府假日已載入${publishedEvents.length ? `；另有 ${publishedEvents.length} 場已上架活動` : ''}。`;
-      } else {
-        status.textContent = `開放日期已依固定時段、國定假日與單日例外更新${publishedEvents.length ? `；${publishedEvents.length} 場已上架活動` : ''}。`;
+          : '活動資料暫時無法載入；開放時段與政府假日仍可查看。');
       }
+      if (results[1].status === 'rejected') {
+        statusMessages.push('營業設定暫時無法載入，目前顯示預設時段；請以團隊公告為準。');
+      }
+      if (results[2].status === 'rejected') {
+        statusMessages.push('外展時段暫時無法載入，請稍後再試。');
+      }
+      if (results.slice(3).some(result => result.status === 'rejected')) {
+        statusMessages.push(`政府假日僅載入${officialDays.length ? '部分' : '無'}資料。`);
+      }
+      if (!statusMessages.length) {
+        statusMessages.push(`開放日期已依固定時段、國定假日與單日例外更新${publishedEvents.length ? `；${publishedEvents.length} 場已上架活動` : ''}。`);
+      }
+      status.textContent = statusMessages.join(' ');
       successCallback(events);
     },
     eventContent: info => {
@@ -322,6 +355,21 @@ async function initializeActivityCalendar() {
   document.getElementById('calendar-export-button')?.addEventListener('click', () => {
     exportActivityCalendar(status);
   });
+
+  const subscribe = document.getElementById('calendar-subscribe');
+  const feedUrl = typeof SUPABASE_URL === 'string' ? `${SUPABASE_URL}/functions/v1/public-calendar-feed` : '';
+  if (subscribe && feedUrl) {
+    subscribe.hidden = false;
+    document.getElementById('calendar-subscribe-link').href = feedUrl.replace(/^https?:/, 'webcal:');
+    document.getElementById('calendar-subscribe-copy').addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(feedUrl);
+        status.textContent = '已複製訂閱網址，請貼到行事曆軟體的「以網址訂閱」。';
+      } catch (error) {
+        status.textContent = `無法自動複製，請手動複製：${feedUrl}`;
+      }
+    });
+  }
 }
 
 function renderCalendarNotice(container, title, date, description) {
@@ -434,26 +482,29 @@ async function exportActivityCalendar(status) {
       day.setUTCDate(day.getUTCDate() + 1);
     }
 
-    activityRecords.forEach(record => {
-      const event = window.SiteCalendarModel.recordEvent(record);
-      if (!event || event.end <= firstDateKey || event.start >= lastDateKey) return;
-      const start = record.event_start;
-      const end = record.event_end ? addIsoDays(record.event_end, 1) : addIsoDays(start, 1);
-      calendarEvents.push(createIcsEvent(`activity-${record.id}`, record.title, [
+    activityRecords.forEach(series => window.SiteCalendarModel.recordEvents(series, new Date(), {
+      start: firstDate, end: lastDate
+    }).forEach(event => {
+      const record = event.extendedProps.record || series;
+      if (event.end <= firstDateKey || event.start >= lastDateKey) return;
+      const start = event.start.slice(0, 10);
+      const end = event.end.slice(0, 10);
+      calendarEvents.push(createIcsEvent(`activity-${event.id.replace('@', '-')}`, record.title, [
         ...(event.allDay ? [
           `DTSTART;VALUE=DATE:${toIcsDate(start)}`,
           `DTEND;VALUE=DATE:${toIcsDate(end)}`
         ] : [
-          `DTSTART:${window.SiteCalendarModel.icsTimestamp(record.event_start_at)}`,
-          `DTEND:${window.SiteCalendarModel.icsTimestamp(record.event_end_at)}`
+          `DTSTART:${window.SiteCalendarModel.icsTimestamp(`${event.start}:00+08:00`)}`,
+          `DTEND:${window.SiteCalendarModel.icsTimestamp(`${event.end}:00+08:00`)}`
         ]),
         `DESCRIPTION:${escapeIcsText([record.summary, contentPlainText(record)].filter(Boolean).join('\n'))}`,
         ...(record.location ? [`LOCATION:${escapeIcsText(record.location)}`] : []),
         ...(Number.isFinite(record.location_latitude) && Number.isFinite(record.location_longitude) ? [`GEO:${record.location_latitude};${record.location_longitude}`] : []),
         ...(record.url ? [`URL:${escapeIcsText(resolveContentUrl(record.url))}`] : []),
-        'CATEGORIES:風城部屋活動'
+        'CATEGORIES:風城部屋活動',
+        ...(event.extendedProps.cancelled ? ['STATUS:CANCELLED'] : [])
       ]));
-    });
+    }));
 
     const calendarName = '風城部屋開放時段、活動與台灣國定假日';
     const lines = [
@@ -553,7 +604,7 @@ function resolveContentUrl(value) {
 
 function renderEventDetails(container, record) {
   container.hidden = false;
-  document.getElementById('activity-event-title').textContent = record.title;
+  document.getElementById('activity-event-title').textContent = record.is_cancelled ? `已取消：${record.title}` : record.title;
   document.getElementById('activity-event-date').textContent = formatManagedEventDates(record);
 
   const location = document.getElementById('activity-event-location');
@@ -589,6 +640,11 @@ function renderEventDetails(container, record) {
 }
 
 function formatManagedEventDates(record) {
+  const label = window.SiteCalendarModel?.recurrenceLabel(record);
+  return label ? `${formatSingleEventDates(record)}・${label}` : formatSingleEventDates(record);
+}
+
+function formatSingleEventDates(record) {
   if (record.is_all_day === false && record.event_start_at && record.event_end_at) {
     const formatter = new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
     return `${formatter.format(new Date(record.event_start_at))} 至 ${formatter.format(new Date(record.event_end_at))}`;

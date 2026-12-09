@@ -7,7 +7,7 @@ const test = require('node:test');
 const root = path.resolve(__dirname, '..');
 const source = fs.readFileSync(path.join(root, 'assets/js/content.js'), 'utf8');
 
-function setup(result) {
+function setup(result, occurrencePages = []) {
   function element(tag) {
     return {
       tag, children: [], dataset: {}, textContent: '',
@@ -17,12 +17,16 @@ function setup(result) {
   }
   const feed = element('div');
   feed.dataset.cardClass = 'event-card';
-  const query = {
-    select() { return this; }, eq() { return this; }, order() { return this; },
-    then(resolve, reject) { return Promise.resolve(result).then(resolve, reject); }
-  };
+  const pageCalls = [];
   const context = vm.createContext({
-    window: { questionnaireSupabase: { from: () => query } },
+    window: { questionnaireSupabase: { from: table => ({
+      select() { return this; }, eq() { return this; }, order() { return this; },
+      range(start, end) {
+        pageCalls.push([start, end]);
+        return Promise.resolve({ data: occurrencePages[start / 500] || [], error: null });
+      },
+      then(resolve, reject) { return Promise.resolve(result).then(resolve, reject); }
+    }) } },
     document: {
       addEventListener() {},
       querySelectorAll: () => [feed],
@@ -31,7 +35,7 @@ function setup(result) {
     console: { warn() {} }
   });
   vm.runInContext(source, context);
-  return { context, feed };
+  return { context, feed, pageCalls };
 }
 
 test('managed news has no build-time sample articles on either public page', () => {
@@ -62,6 +66,19 @@ test('only returned published news is rendered as text', async () => {
   await vm.runInContext('loadManagedNews()', context);
   assert.equal(feed.children.length, 1);
   assert.equal(feed.children[0].children[1].textContent, '<script>not markup</script>');
+});
+
+test('recurring event overrides are loaded in stable pages beyond the API row limit', async () => {
+  const pages = [
+    Array.from({ length: 500 }, (_value, index) => ({ series_id: index === 0 ? 'series' : 'other' })),
+    [{ series_id: 'series', occurrence_date: '2026-12-10' }]
+  ];
+  const { context, pageCalls } = setup({
+    data: [{ id: 'series', content_type: 'event', recurrence_frequency: 'weekly' }], error: null
+  }, pages);
+  const records = await vm.runInContext('fetchPublishedContent("event")', context);
+  assert.deepEqual(pageCalls, [[0, 499], [500, 999]]);
+  assert.equal(records[0].occurrence_overrides.length, 2);
 });
 
 test('media-only rich event details remain visible', () => {

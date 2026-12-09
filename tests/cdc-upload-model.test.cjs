@@ -98,3 +98,10 @@ test('local codes carry a bureau, export and marking respect it, and labels use 
   assert.equal(model.getCodeEntries(response).map(entry => model.unitLabel(entry, bureaus)).join('|'), '新竹市衛生局|桃園市衛生局|地方衛生局（已刪除）');
   assert.equal(model.stateLabel(model.getUploadState(response), bureaus), '待上傳串接：新竹市衛生局、桃園市衛生局、地方衛生局（已刪除）');
 });
+
+test('site category also matches questionnaire coordinates within 150 m of an institution', () => {
+  const institutions = [{ name: '某機構', coordinates: [120.9719, 24.8036] }];
+  assert.equal(model.siteCategory('隔壁路口', institutions, '120.9725,24.8039'), 1);
+  assert.equal(model.siteCategory('遠方公園', institutions, '121.5,25.0'), 7);
+  assert.equal(model.siteCategory('遠方公園', institutions), 7);
+});

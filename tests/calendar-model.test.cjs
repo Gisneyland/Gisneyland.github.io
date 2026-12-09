@@ -21,6 +21,45 @@ test('timed events preserve Taipei wall clock and support overnight schedules', 
   assert.throws(() => model.timedPayload('2026-10-18', '12:00', '2026-10-18', '12:00'));
 });
 
+test('recurring events expand weekly and monthly rules until the cutoff date', () => {
+  const now = new Date('2026-12-01T00:00:00Z');
+  const weekly = { id: 'w', content_type: 'event', event_start: '2026-12-16', event_end: '2026-12-16', recurrence_frequency: 'weekly', recurrence_weekdays: [3], recurrence_until: '2027-01-06' };
+  assert.deepEqual(model.recordEvents(weekly, now).map(event => event.start), ['2026-12-16', '2026-12-23', '2026-12-30', '2027-01-06']);
+  const timed = { ...weekly, ...model.timedPayload('2026-12-16', '17:00', '2026-12-16', '21:00'), is_all_day: false };
+  const last = model.recordEvents(timed, now).at(-1);
+  assert.equal(last.start, '2027-01-06T17:00');
+  assert.equal(last.end, '2027-01-06T21:00');
+  const monthly = { id: 'm', content_type: 'event', event_start: '2026-12-31', recurrence_frequency: 'monthly', recurrence_ordinal: -1, recurrence_weekday: 4, recurrence_until: '2027-02-28' };
+  assert.deepEqual(model.recordEvents(monthly, now).map(event => event.start), ['2026-12-31', '2027-01-28', '2027-02-25']);
+  assert.equal(model.recurrenceLabel(monthly), '每月最後一個星期四，至 2027-02-28 止');
+  assert.equal(model.recordEvents({ id: 'one', content_type: 'event', event_start: '2026-12-16' }, now).length, 1);
+});
+
+test('recurring events are announced one quarter ahead and open the next quarter 30 days before it ends', () => {
+  const series = { id: 's', content_type: 'event', event_start: '2026-10-07', recurrence_frequency: 'weekly', recurrence_weekdays: [3] };
+  assert.equal(model.announcementLimit(new Date('2026-11-01T00:00:00Z')), '2026-12-31');
+  assert.equal(model.announcementLimit(new Date('2026-12-01T00:00:00Z')), '2027-03-31');
+  assert.equal(model.recordEvents(series, new Date('2026-11-01T00:00:00Z')).at(-1).start, '2026-12-30');
+  assert.equal(model.recordEvents(series, new Date('2026-12-01T00:00:00Z')).at(-1).start, '2027-03-31');
+});
+
+test('occurrence overrides cancel or change a single occurrence and keep the rest of the series', () => {
+  const series = {
+    id: 's', content_type: 'event', title: '桌遊', event_start: '2026-12-02', event_end: '2026-12-02', is_all_day: false,
+    ...model.timedPayload('2026-12-02', '19:00', '2026-12-02', '21:00'),
+    recurrence_frequency: 'weekly', recurrence_weekdays: [3], recurrence_until: '2026-12-23',
+    occurrence_overrides: [
+      { occurrence_date: '2026-12-09', is_cancelled: true, fields: {} },
+      { occurrence_date: '2026-12-16', is_cancelled: false, fields: { title: '聖誕桌遊', ...model.timedPayload('2026-12-16', '18:00', '2026-12-16', '22:00'), is_all_day: false, event_start: '2026-12-16', event_end: '2026-12-16' } }
+    ]
+  };
+  const events = model.recordEvents(series, new Date('2026-12-01T00:00:00Z'));
+  assert.deepEqual(events.map(event => event.title), ['桌遊', '已取消：桌遊', '聖誕桌遊', '桌遊']);
+  assert.equal(events[1].extendedProps.cancelled, true);
+  assert.equal(events[2].start, '2026-12-16T18:00');
+  assert.equal(events[3].start, '2026-12-23T19:00');
+});
+
 test('single-day closures and extra opening override schedule and holidays', () => {
   assert.equal(model.openingForDate('2026-10-20', [], [{ date: '2026-10-20', is_closed: true }], false).closed, true);
   const opening = model.openingForDate('2026-10-18', [], [{ date: '2026-10-18', is_closed: false, opens_at: '08:00:00', closes_at: '12:00:00' }], true);
@@ -157,4 +196,14 @@ test('published activities reach the calendar with a titled label', async () => 
   const badge = options.eventContent({ event: activity }).domNodes[0];
   assert.equal(badge.textContent, '彩虹文化祭');
   assert.deepEqual(badge.classList.names, ['calendar-activity-label']);
+});
+
+test('outreach events show the adjusted time and mark cancellations', () => {
+  const slot = { date: '2026-12-10', startTime: '09:00', endTime: '10:00', newStartTime: '13:00', newEndTime: '15:00', place: { label: '風城部屋' }, cancelled: false, note: '' };
+  const [moved, cancelled] = model.outreachEvents([slot, { ...slot, newStartTime: null, newEndTime: null, cancelled: true, note: '天候不佳' }]);
+  assert.equal(moved.start, '2026-12-10T13:00:00');
+  assert.match(moved.extendedProps.record.summary, /原定 09:00–10:00/);
+  assert.equal(cancelled.title, '已取消：外展篩檢・風城部屋');
+  assert.equal(cancelled.extendedProps.record.summary, '此場外展篩檢已取消；天候不佳');
+  assert.ok(cancelled.classNames.includes('is-cancelled'));
 });
