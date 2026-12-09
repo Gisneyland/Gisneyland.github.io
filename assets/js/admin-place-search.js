@@ -1,15 +1,14 @@
 (function (root) {
   let nextNominatimRequest = 0;
 
-  // Drops the country, postal codes and Latin-only duplicates of Chinese place names.
+  // Keep the provider's complete address: numeric and Latin components can be real venue/address data.
+  // Only remove unambiguous country labels here; presentation-only shortening happens at render time.
   function shortLabel(value) {
     const text = String(value || '').trim();
     const parts = text.split(/[、,，]/).map(part => part.trim()).filter(Boolean);
-    const hasHan = parts.some(part => /\p{Script=Han}/u.test(part));
     const kept = [];
     for (const part of parts) {
-      if (/^(taiwan|republic of china|臺灣省?|台灣省?|中華民國)$/i.test(part) || /^\d{3,6}$/.test(part)) continue;
-      if (hasHan && /^[\p{Script=Latin}\s.'’-]+$/u.test(part)) continue;
+      if (/^(taiwan|republic of china|臺灣省?|台灣省?|中華民國)$/i.test(part)) continue;
       if (!kept.includes(part)) kept.push(part);
     }
     return kept.join('、') || text;

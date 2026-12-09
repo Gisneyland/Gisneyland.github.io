@@ -1,10 +1,9 @@
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const test = require('node:test');
 
-const source = fs.readFileSync(path.join(__dirname, '../assets/js/admin-place-search.js'), 'utf8');
+const source = require('node:fs').readFileSync(path.join(__dirname, '../assets/js/admin-place-search.js'), 'utf8');
 const point = { type: 'Feature', geometry: { type: 'Point', coordinates: [120.97, 24.8] }, properties: { name: '新竹' } };
 const json = payload => ({ ok: true, json: async () => payload });
 
@@ -124,9 +123,10 @@ test('Nominatim fallback requests are spaced at least one second apart', async (
   assert.deepEqual(delays, [1100]);
 });
 
-test('short labels drop the country, postal code and Latin duplicates of Chinese names', () => {
+test('short labels preserve numeric house numbers and Latin venue names while removing country labels', () => {
   const search = setup(async () => json({ features: [] }));
-  assert.equal(search.shortLabel('東元電機、Fengshan Village、Hukou、Hsinchu County、303、Taiwan'), '東元電機');
-  assert.equal(search.shortLabel('風城部屋, 民族路, 25, 東區, 新竹市, 台灣'), '風城部屋、民族路、25、東區、新竹市');
+  assert.equal(search.shortLabel('東元電機、Fengshan Village、Hukou、Hsinchu County、303、Taiwan'), '東元電機、Fengshan Village、Hukou、Hsinchu County、303');
+  assert.equal(search.shortLabel('IKEA、民族路、303、東區、新竹市、台灣'), 'IKEA、民族路、303、東區、新竹市');
+  assert.equal(search.shortLabel('風城部屋、民族路、25、東區、新竹市、台灣'), '風城部屋、民族路、25、東區、新竹市');
   assert.equal(search.shortLabel('Taipei Main Station'), 'Taipei Main Station');
 });
