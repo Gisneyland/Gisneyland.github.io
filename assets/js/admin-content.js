@@ -209,7 +209,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const overrides = [];
     try {
       for (let offset = 0; ; offset += 500) {
-        const { data, error } = await supabase.from('site_content_occurrences').select('*')
+        const { data, error } = await supabase.from('site_content_occurrences')
+          .select('series_id, occurrence_date, is_cancelled, fields')
           .order('series_id').order('occurrence_date').range(offset, offset + 499);
         if (error) throw error;
         overrides.push(...(data || []));

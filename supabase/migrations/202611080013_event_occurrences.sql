@@ -19,7 +19,8 @@ create table if not exists public.site_content_occurrences (
 
 alter table public.site_content_occurrences enable row level security;
 revoke all on table public.site_content_occurrences from anon, authenticated;
-grant select on table public.site_content_occurrences to anon, authenticated;
+grant select (series_id, occurrence_date, is_cancelled, fields)
+on table public.site_content_occurrences to anon, authenticated;
 grant insert, update, delete on table public.site_content_occurrences to authenticated;
 
 drop policy if exists "Anyone can view published event occurrences" on public.site_content_occurrences;

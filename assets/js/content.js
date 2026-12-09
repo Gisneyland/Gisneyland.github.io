@@ -27,7 +27,8 @@ async function fetchPublishedContent(contentType) {
   if (contentType === 'event' && records.some(record => record.recurrence_frequency)) {
     const overrides = [];
     for (let offset = 0; ; offset += 500) {
-      const { data, error } = await window.questionnaireSupabase.from('site_content_occurrences').select('*')
+      const { data, error } = await window.questionnaireSupabase.from('site_content_occurrences')
+        .select('series_id, occurrence_date, is_cancelled, fields')
         .order('series_id', { ascending: true }).order('occurrence_date', { ascending: true }).range(offset, offset + 499);
       if (error) throw error;
       overrides.push(...(data || []));
