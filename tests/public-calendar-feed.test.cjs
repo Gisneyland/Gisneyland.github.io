@@ -17,7 +17,10 @@ function handler({ users, records, changes = [], changeError = false, overrides 
     from(table) {
       const filters = {};
       const query = {
-        select() { return this; },
+        select(columns) {
+          if (table === 'outreach_slot_changes') changeBounds.columns = columns;
+          return this;
+        },
         eq(key, value) { filters[key] = value; return this; },
         in() { return this; }, not() { return this; }, order() { return this; },
         gte(key, value) { if (table === 'outreach_slot_changes') changeBounds.start = value; return this; },
@@ -48,6 +51,13 @@ const plan = name => ({ screening_preferences: { rules: [
   { frequency: 'weekly', weekdays: [0, 1, 2, 3, 4, 5, 6], name, startTime: '09:00', endTime: '10:00', place: { label: '風城部屋', coordinates: [120.97, 24.8] } }
 ] } });
 
+test('public outreach reads exclude the staff audit identifier', () => {
+  const migration = fs.readFileSync(path.join(__dirname, '../supabase/migrations/202611080014_outreach_slot_changes.sql'), 'utf8');
+  const grant = migration.match(/grant select\s*\(([\s\S]*?)\)\s*on table public\.outreach_slot_changes to anon, authenticated;/i);
+  assert.ok(grant);
+  assert.doesNotMatch(grant[1], /\bupdated_by\b/i);
+});
+
 function tomorrowTaipei() {
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit' })
     .format(new Date());
@@ -66,6 +76,7 @@ test('the public feed merges outreach slots without screener identity and links 
   });
 
   const response = await serve(new Request('https://project.example/functions/v1/public-calendar-feed'));
+  assert.equal(serve.changeBounds.columns, 'slot_date, start_time, end_time, place_label, is_cancelled, new_start_time, new_end_time, note, updated_at');
   const calendar = (await response.text()).replace(/\r\n /g, '');
   assert.equal(response.status, 200);
   assert.match(response.headers.get('cache-control'), /public/);

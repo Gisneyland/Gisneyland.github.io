@@ -179,7 +179,9 @@ async function loadOutreach(client: ReturnType<typeof createClient>, today: stri
   if (profileError) return null;
   const changes: Array<Record<string, any>> = [];
   for (let offset = 0; ; offset += 500) {
-    const { data, error } = await client.from('outreach_slot_changes').select('*').gte('slot_date', today)
+    const { data, error } = await client.from('outreach_slot_changes')
+      .select('slot_date, start_time, end_time, place_label, is_cancelled, new_start_time, new_end_time, note, updated_at')
+      .gte('slot_date', today)
       .lte('slot_date', announceUntil).order('slot_date').order('start_time').order('end_time').order('place_label')
       .range(offset, offset + 499);
     if (error) return null;

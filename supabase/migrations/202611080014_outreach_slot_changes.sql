@@ -20,7 +20,11 @@ create table if not exists public.outreach_slot_changes (
 
 alter table public.outreach_slot_changes enable row level security;
 revoke all on table public.outreach_slot_changes from anon, authenticated;
-grant select on table public.outreach_slot_changes to anon, authenticated;
+grant select (
+  slot_date, start_time, end_time, place_label, is_cancelled,
+  new_start_time, new_end_time, note, updated_at
+)
+on table public.outreach_slot_changes to anon, authenticated;
 grant insert, update, delete on table public.outreach_slot_changes to authenticated;
 
 drop policy if exists "Anyone can view outreach slot changes" on public.outreach_slot_changes;
