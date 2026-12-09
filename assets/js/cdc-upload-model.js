@@ -1,4 +1,4 @@
-(function (root) {
+(function (root, factory) {
   const model = factory();
   if (typeof module === 'object' && module.exports) module.exports = model;
   else root.CdcUploadModel = model;
@@ -94,12 +94,12 @@
 
   // Deduplicate repeated entries for the same institution/landmark before deciding whether a match ties.
   function placeIdentity(place) {
-    if (place.institutionId) return `institution:${place.institutionId}`;
     if (place.key) return place.key;
+    const name = normalizePlace(place.name || String(place.label || '').split('、')[0]);
+    if (name) return `name:${name}`;
     const label = normalizePlace(place.label || '');
-    const name = normalizePlace(place.name || '');
     const coordinates = coordinatesOf(place.coordinates);
-    return label || name || (coordinates ? `coordinates:${coordinates.map(value => value.toFixed(5)).join(',')}` : '');
+    return label || (coordinates ? `coordinates:${coordinates.map(value => value.toFixed(5)).join(',')}` : '');
   }
 
   function siteCategory(place, institutions, coordinates) {

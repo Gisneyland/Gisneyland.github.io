@@ -207,12 +207,17 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     const overrides = [];
-    for (let offset = 0; ; offset += 500) {
-      const { data, error } = await supabase.from('site_content_occurrences').select('*')
-        .order('series_id').order('occurrence_date').range(offset, offset + 499);
-      if (error) break;
-      overrides.push(...(data || []));
-      if (!data || data.length < 500) break;
+    try {
+      for (let offset = 0; ; offset += 500) {
+        const { data, error } = await supabase.from('site_content_occurrences').select('*')
+          .order('series_id').order('occurrence_date').range(offset, offset + 499);
+        if (error) throw error;
+        overrides.push(...(data || []));
+        if (!data || data.length < 500) break;
+      }
+    } catch {
+      showStatus(contentStatus, '無法載入活動場次變更；現有內容未更新，請稍後再試。', true);
+      return;
     }
     loaded.forEach(record => {
       record.occurrence_overrides = overrides.filter(item => item.series_id === record.id);
@@ -232,7 +237,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!response.ok) throw new Error('unavailable');
       outreachSlots = (await response.json()).outreach || [];
     } catch {
-      outreachSlots = [];
+      showStatus(contentStatus, '無法載入外展時段；目前無法確認最新取消或時間調整。', true);
     }
     renderCalendar();
   }
@@ -268,7 +273,8 @@ document.addEventListener('DOMContentLoaded', () => {
       ? await query.delete().match(key)
       : await query.upsert({
         ...key, is_cancelled: cancelled, note: note || null,
-        new_start_time: moved ? `${start}:00` : null, new_end_time: moved ? `${end}:00` : null
+        new_start_time: moved ? `${start}:00` : null, new_end_time: moved ? `${end}:00` : null,
+        updated_at: new Date().toISOString()
       }, { onConflict: 'slot_date,start_time,end_time,place_label' });
     if (error) {
       showStatus(outreachStatus, '無法儲存外展變更；請確認已套用 outreach_slot_changes migration 且具備內容管理權限。', true);
@@ -1168,6 +1174,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function updateEventFields() {
     updateEditorTitle();
     const isEvent = contentType.value === 'event';
+    contentType.disabled = Boolean(editingOccurrence);
     eventFields.hidden = !isEvent;
     eventStartInput.required = isEvent;
     eventFields.querySelectorAll('input,select,button').forEach(input => { input.disabled = !isEvent; });

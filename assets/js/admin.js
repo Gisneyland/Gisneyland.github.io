@@ -199,6 +199,7 @@ document.addEventListener('DOMContentLoaded', () => {
       .filter(place => Array.isArray(place.coordinates) && place.coordinates.length === 2
         && place.coordinates.every(coordinate => Number.isFinite(Number(coordinate))))
       .map(place => ({
+        institutionId: place.institutionId || null,
         name: String(place.name || place.label || '').trim(),
         label: String(place.label || place.name || '').trim(),
         aliases: Array.isArray(place.aliases) ? place.aliases.map(alias => String(alias || '').trim()) : [],
@@ -2278,18 +2279,19 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // 有座標的機構也是常用地點：可在地點選擇器搜尋，並用於問卷地點對應。
   function syncInstitutionPlaces() {
-    // 就地修改：各地點選擇器持有同一個陣列。
-    for (let index = screeningPlaces.length - 1; index >= 0; index -= 1) {
-      if (screeningPlaces[index].institutionId) screeningPlaces.splice(index, 1);
-    }
-    screeningInstitutions.forEach(institution => {
-      if (!window.AdminPlacePicker.validCoordinates(institution.coordinates)) return;
-      screeningPlaces.push({
-        institutionId: institution.id,
-        name: institution.name,
-        label: institution.address || institution.name,
-        coordinates: institution.coordinates.map(Number),
-        aliases: institution.aliases || []
+    [screeningPlaces, screeningPlanPlaces].forEach(places => {
+      for (let index = places.length - 1; index >= 0; index -= 1) {
+        if (places[index].institutionId) places.splice(index, 1);
+      }
+      screeningInstitutions.forEach(institution => {
+        if (!window.AdminPlacePicker.validCoordinates(institution.coordinates)) return;
+        places.push({
+          institutionId: institution.id,
+          name: institution.name,
+          label: institution.address || institution.name,
+          coordinates: institution.coordinates.map(Number),
+          aliases: institution.aliases || []
+        });
       });
     });
   }
@@ -3093,13 +3095,19 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!normalizedLocation) return [];
     const aliasesOf = place => [place.name, place.label, String(place.label || '').split('、')[0], ...(place.aliases || [])]
       .map(normalizePlace).filter(Boolean);
-    return screeningPlaces.map(place => {
+    const candidates = screeningPlaces.map(place => {
       const aliases = aliasesOf(place);
       const forward = Math.max(0, ...aliases.filter(alias => normalizedLocation.includes(alias)).map(alias => alias.length));
       // 填寫內容比別名短或只是片段（如「風城」）時，反向比對。
       const reverse = normalizedLocation.length >= 3 && aliases.some(alias => alias.includes(normalizedLocation)) ? 1 : 0;
       return { place, score: forward ? forward + 1000 : reverse };
     }).filter(item => item.score > 0).sort((left, right) => right.score - left.score);
+    const unique = new Map();
+    candidates.forEach(item => {
+      const identity = CdcUploadModel.placeIdentity(item.place);
+      if (!unique.has(identity) || unique.get(identity).score < item.score) unique.set(identity, item);
+    });
+    return [...unique.values()].sort((left, right) => right.score - left.score);
   }
 
   // Short name for the recorded screening place: a known place when one matches, otherwise a trimmed address.

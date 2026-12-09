@@ -10,4 +10,5 @@ test('institution and seeded landmark entries with the same place identity dedup
   ];
   const identities = [...new Set(places.map(model.placeIdentity))];
   assert.equal(identities.length, 2);
+  assert.equal(model.placeIdentity(places[0]), model.placeIdentity(places[1]));
 });

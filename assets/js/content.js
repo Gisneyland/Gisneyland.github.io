@@ -25,9 +25,10 @@ async function fetchPublishedContent(contentType) {
   if (error) throw error;
   const records = data || [];
   if (contentType === 'event' && records.some(record => record.recurrence_frequency)) {
-    const { data: overrides } = await window.questionnaireSupabase.from('site_content_occurrences').select('*');
+    const { data: overrides, error } = await window.questionnaireSupabase.from('site_content_occurrences').select('*');
+    if (error) throw error;
     records.forEach(record => {
-      record.occurrence_overrides = (overrides || []).filter(item => item.series_id === record.id);
+      record.occurrence_overrides = overrides.filter(item => item.series_id === record.id);
     });
   }
   return records;
@@ -207,7 +208,9 @@ async function initializeActivityCalendar() {
       const officialDays = results.slice(3)
         .filter(result => result.status === 'fulfilled')
         .flatMap(result => result.value);
-      const events = publishedEvents.flatMap(record => window.SiteCalendarModel.recordEvents(record)
+      const events = publishedEvents.flatMap(record => window.SiteCalendarModel.recordEvents(record, new Date(), {
+        start: fetchInfo.start, end: fetchInfo.end
+      })
         .map(event => ({ ...event, extendedProps: { ...event.extendedProps, kind: 'activity', record: event.extendedProps.record || record } })))
         .concat(outreach);
 
@@ -265,18 +268,26 @@ async function initializeActivityCalendar() {
         visibleDay.setDate(visibleDay.getDate() + 1);
       }
 
+      const statusMessages = [];
       if (publishedResult.status === 'rejected') {
         const missingTable = ['PGRST205', '42P01'].includes(publishedResult.reason?.code);
-        status.textContent = missingTable
+        statusMessages.push(missingTable
           ? '活動資料庫尚未設定；開放時段與政府假日仍可查看。'
-          : '活動資料暫時無法載入；開放時段與政府假日仍可查看。';
-      } else if (results[1].status === 'rejected') {
-        status.textContent = '營業設定暫時無法載入，目前顯示預設時段；請以團隊公告為準。';
-      } else if (results.slice(3).some(result => result.status === 'rejected')) {
-        status.textContent = `開放時段與 ${officialDays.length ? '部分' : '無'}政府假日已載入${publishedEvents.length ? `；另有 ${publishedEvents.length} 場已上架活動` : ''}。`;
-      } else {
-        status.textContent = `開放日期已依固定時段、國定假日與單日例外更新${publishedEvents.length ? `；${publishedEvents.length} 場已上架活動` : ''}。`;
+          : '活動資料暫時無法載入；開放時段與政府假日仍可查看。');
       }
+      if (results[1].status === 'rejected') {
+        statusMessages.push('營業設定暫時無法載入，目前顯示預設時段；請以團隊公告為準。');
+      }
+      if (results[2].status === 'rejected') {
+        statusMessages.push('外展時段暫時無法載入，請稍後再試。');
+      }
+      if (results.slice(3).some(result => result.status === 'rejected')) {
+        statusMessages.push(`政府假日僅載入${officialDays.length ? '部分' : '無'}資料。`);
+      }
+      if (!statusMessages.length) {
+        statusMessages.push(`開放日期已依固定時段、國定假日與單日例外更新${publishedEvents.length ? `；${publishedEvents.length} 場已上架活動` : ''}。`);
+      }
+      status.textContent = statusMessages.join(' ');
       successCallback(events);
     },
     eventContent: info => {

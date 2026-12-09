@@ -63,15 +63,26 @@ function matchesRecurrence(record: Record<string, any>, date: string) {
 }
 
 // Start dates of an event's occurrences; recurring events repeat until recurrence_until or `limit`.
-function occurrenceDates(record: Record<string, any>, limit: string) {
+function occurrenceDates(record: Record<string, any>, limit: string, from = String(record.event_start).slice(0, 10), overrides: Array<Record<string, any>> = []) {
   const first = String(record.event_start).slice(0, 10);
   if (record.recurrence_frequency !== 'weekly' && record.recurrence_frequency !== 'monthly') return [first];
   const last = record.recurrence_until && record.recurrence_until < limit ? record.recurrence_until : limit;
-  const dates = [first];
-  for (let date = addDays(first, 1); date <= last && dates.length < 500; date = addDays(date, 1)) {
-    if (matchesRecurrence(record, date)) dates.push(date);
+  if (first > last) return [];
+  const start = from > first ? from : first;
+  const dates = new Set<string>();
+  for (let date = start; date <= last; date = addDays(date, 1)) {
+    if (date === first || matchesRecurrence(record, date)) dates.add(date);
   }
-  return dates;
+  for (const override of overrides) {
+    const occurrence = String(override.occurrence_date).slice(0, 10);
+    if (occurrence < first || occurrence > last) continue;
+    const fields = override.fields || {};
+    const movedStart = fields.event_start || (fields.event_start_at ? dateKey(fields.event_start_at) : occurrence);
+    const movedEnd = fields.event_end || (fields.event_end_at ? dateKey(fields.event_end_at) : record.event_end
+      ? addDays(String(record.event_end).slice(0, 10), dayDifference(first, occurrence)) : movedStart);
+    if (movedStart <= limit && addDays(movedEnd, 1) > from) dates.add(occurrence);
+  }
+  return [...dates].sort().slice(-500);
 }
 
 function dayDifference(from: string, to: string) {
@@ -210,7 +221,7 @@ Deno.serve(async request => {
   for (let offset = 0; ; offset += 500) {
     const { data, error } = await client.from('site_content_occurrences').select('*')
       .order('series_id').order('occurrence_date').range(offset, offset + 499);
-    if (error) break;
+    if (error) return response(503, 'Calendar feed temporarily unavailable');
     overrides.push(...(data || []));
     if (!data || data.length < 500) break;
   }
@@ -223,7 +234,10 @@ Deno.serve(async request => {
       .map(item => [String(item.occurrence_date).slice(0, 10), item]));
     const recurring = record.recurrence_frequency === 'weekly' || record.recurrence_frequency === 'monthly';
     const firstDate = String(record.event_start).slice(0, 10);
-    for (const occurrence of occurrenceDates(record, recurring ? announceUntil : until)) {
+    const seriesOverrideRecords = [...seriesOverrides.values()];
+    const overlapDays = Math.max(0, dayDifference(firstDate, String(record.event_end || firstDate).slice(0, 10)));
+    const occurrenceStart = recurring ? addDays(today, -overlapDays) : firstDate;
+    for (const occurrence of occurrenceDates(record, recurring ? announceUntil : until, occurrenceStart, seriesOverrideRecords)) {
       const override = seriesOverrides.get(occurrence);
       const instance = recurring ? occurrenceRecord(record, occurrence, override) : record;
       const timed = instance.is_all_day === false && instance.event_start_at && instance.event_end_at;

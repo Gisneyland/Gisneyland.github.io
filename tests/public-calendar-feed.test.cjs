@@ -9,7 +9,7 @@ const { webcrypto } = require('node:crypto');
 const source = fs.readFileSync(path.join(__dirname, '../supabase/functions/public-calendar-feed/index.ts'), 'utf8')
   .replace(/^import[^\n]*\n/, '');
 
-function handler({ users, records, changes = [] }) {
+function handler({ users, records, changes = [], occurrenceError = false }) {
   let serve;
   const mockClient = {
     auth: { admin: { async getUserById(id) { return { data: { user: users[id] }, error: null }; } } },
@@ -24,7 +24,7 @@ function handler({ users, records, changes = [] }) {
           resolve({ data: Object.keys(users).map(user_id => ({ user_id })), error: null });
         },
         async range() {
-          if (table === 'site_content_occurrences') return { data: [], error: null };
+          if (table === 'site_content_occurrences') return { data: [], error: occurrenceError ? new Error('unavailable') : null };
           return { data: records.filter(record => record.is_published === filters.is_published), error: null };
         }
       };
@@ -52,6 +52,7 @@ test('the public feed merges outreach slots without screener identity and links 
     },
     records: [{ id: 3, title: '公開活動', event_start: '2099-01-01', event_end: '2099-01-01', is_all_day: true, is_published: true }]
   });
+
   const response = await serve(new Request('https://project.example/functions/v1/public-calendar-feed'));
   const calendar = (await response.text()).replace(/\r\n /g, '');
   assert.equal(response.status, 200);
@@ -64,6 +65,21 @@ test('the public feed merges outreach slots without screener identity and links 
   const dates = new Set(calendar.match(/UID:outreach-[0-9a-f]+/g));
   assert.equal(slots.length, dates.size);
   assert.ok(slots.length > 20);
+});
+
+test('old recurring events still reach the public feed and override failures return unavailable', async () => {
+  const users = { a: { user_metadata: plan('私人') } };
+  const record = {
+    id: 8, content_type: 'event', title: '長期活動', event_start: '2000-01-05', event_end: '2000-01-05',
+    recurrence_frequency: 'weekly', recurrence_weekdays: [0, 1, 2, 3, 4, 5, 6], is_published: true
+  };
+  const serve = handler({ users, records: [record] });
+  const calendar = await (await serve(new Request('https://project.example/x'))).text();
+  assert.match(calendar, /SUMMARY:長期活動/);
+  const unavailable = await handler({ users, records: [record], occurrenceError: true })(
+    new Request('https://project.example/x')
+  );
+  assert.equal(unavailable.status, 503);
 });
 
 test('public changes cancel or move a slot in both the calendar feed and the JSON list', async () => {

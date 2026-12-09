@@ -13,3 +13,18 @@ test('ongoing recurrence series is not capped by its lifetime count', () => {
   assert.ok(dates.length > 500);
   assert.equal(dates.at(-1), '2026-12-30');
 });
+
+test('calendar range expansion retains overlapping and moved occurrences from older series', () => {
+  const series = {
+    id: 'old', content_type: 'event', event_start: '2000-01-05', event_end: '2000-01-12',
+    recurrence_frequency: 'weekly', recurrence_weekdays: [3],
+    occurrence_overrides: [{
+      occurrence_date: '2026-11-18', fields: { event_start: '2026-12-03', event_end: '2026-12-04' }
+    }]
+  };
+  const range = { start: new Date('2026-12-01T00:00:00Z'), end: new Date('2026-12-08T00:00:00Z') };
+  const events = model.recordEvents(series, new Date('2026-12-01T00:00:00Z'), range);
+  assert.ok(events.some(event => event.extendedProps.occurrenceDate === '2026-11-25'));
+  assert.ok(events.some(event => event.extendedProps.occurrenceDate === '2026-11-18' && event.start === '2026-12-03'));
+  assert.ok(events.every(event => event.start.slice(0, 10) < '2026-12-08'));
+});

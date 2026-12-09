@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
+const CdcUploadModel = require('../assets/js/cdc-upload-model.js');
 
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 
@@ -52,6 +53,7 @@ function placeReviewHarness(responses, update, get) {
     },
     activeStaffProfile: {},
     dashboardStatus,
+    CdcUploadModel,
     responses: currentResponses,
     normalizePlace: value => String(value || '').trim().toLowerCase(),
     screeningPlaces: [],
@@ -299,6 +301,7 @@ test('alias matches prefer the longest alias and flag ties as ambiguous', () => 
   const code = source.slice(source.indexOf('  function parseCoordinates('), source.indexOf('  function initializeMapToggle()'));
   const context = vm.createContext({
     window: { AdminPlacePicker: { validCoordinates: () => true } },
+    CdcUploadModel,
     screeningPlaces: [
       { name: 'A', label: 'A館', aliases: ['風城'], coordinates: [120, 24] },
       { name: 'B', label: 'B館', aliases: ['風城公園'], coordinates: [121, 25] },

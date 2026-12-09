@@ -60,21 +60,37 @@
       : Math.floor((dayOfMonth - 1) / 7) + 1 === Number(record.recurrence_ordinal);
   }
 
-  // Do not cap by lifetime occurrence count: old, ongoing series must continue to expand.
-  function occurrenceDates(record, limit) {
+  function dayDifference(from, to) {
+    return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000);
+  }
+
+  function occurrenceDates(record, limit, range, overrides = []) {
     const first = String(record.event_start).slice(0, 10);
     if (!isRecurring(record)) return [first];
     const last = record.recurrence_until && record.recurrence_until < limit ? record.recurrence_until : limit;
     if (first > last) return [];
-    const dates = [first];
-    for (let date = addDays(first, 1); date <= last; date = addDays(date, 1)) {
-      if (matchesRecurrence(record, date)) dates.push(date);
+    const dates = new Set();
+    const rangeStart = range ? dateKey(range.start) : first;
+    const rangeEnd = range ? dateKey(range.end) : last;
+    const duration = Math.max(0, dayDifference(first, String(record.event_end || first).slice(0, 10)));
+    const firstCandidate = range ? addDays(rangeStart, -duration) : first;
+    const start = firstCandidate > first ? firstCandidate : first;
+    for (let date = start; date <= last && (!range || date < rangeEnd); date = addDays(date, 1)) {
+      if (date === first || matchesRecurrence(record, date)) dates.add(date);
     }
-    return dates;
-  }
-
-  function dayDifference(from, to) {
-    return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000);
+    if (range) {
+      overrides.forEach(override => {
+        const fields = override.fields || {};
+        const occurrence = String(override.occurrence_date).slice(0, 10);
+        const movedStart = fields.event_start || (fields.event_start_at ? dateKey(fields.event_start_at) : occurrence);
+        const movedEnd = fields.event_end || (fields.event_end_at ? dateKey(fields.event_end_at)
+          : record.event_end ? addDays(String(record.event_end).slice(0, 10), dayDifference(first, occurrence)) : movedStart);
+        if (movedStart < rangeEnd && addDays(movedEnd, 1) > rangeStart) {
+          if (occurrence >= first && occurrence <= last) dates.add(occurrence);
+        }
+      });
+    }
+    return [...dates].sort().slice(range ? -500 : 0);
   }
 
   // Recurring events are announced one quarter at a time; the next quarter opens shortly before the current one ends.
@@ -108,11 +124,11 @@
     return instance;
   }
 
-  function recordEvents(record, now = new Date()) {
+  function recordEvents(record, now = new Date(), range) {
     const base = recordEvent(record);
     if (!base || !isRecurring(record)) return base ? [base] : [];
     const overrides = new Map((record.occurrence_overrides || []).map(item => [String(item.occurrence_date).slice(0, 10), item]));
-    return occurrenceDates(record, announcementLimit(now)).flatMap(date => {
+    return occurrenceDates(record, announcementLimit(now), range, [...overrides.values()]).flatMap(date => {
       const instance = instanceRecord(record, date, overrides.get(date));
       const event = recordEvent(instance);
       if (!event) return [];
