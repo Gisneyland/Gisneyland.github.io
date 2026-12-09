@@ -60,13 +60,14 @@
       : Math.floor((dayOfMonth - 1) / 7) + 1 === Number(record.recurrence_ordinal);
   }
 
-  // Occurrence start dates run from the first event date to the cutoff (or `limit`), capped at 500.
+  // Do not cap by lifetime occurrence count: old, ongoing series must continue to expand.
   function occurrenceDates(record, limit) {
     const first = String(record.event_start).slice(0, 10);
     if (!isRecurring(record)) return [first];
     const last = record.recurrence_until && record.recurrence_until < limit ? record.recurrence_until : limit;
+    if (first > last) return [];
     const dates = [first];
-    for (let date = addDays(first, 1); date <= last && dates.length < 500; date = addDays(date, 1)) {
+    for (let date = addDays(first, 1); date <= last; date = addDays(date, 1)) {
       if (matchesRecurrence(record, date)) dates.push(date);
     }
     return dates;
