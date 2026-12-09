@@ -168,6 +168,11 @@ function eventLines(uid: string, title: string, properties: string[], changedAt:
   ];
 }
 
+function latestTimestamp(...values: Array<string | null | undefined>) {
+  return values.filter((value): value is string => value !== null && value !== undefined && Number.isFinite(Date.parse(value)))
+    .sort((left, right) => Date.parse(right) - Date.parse(left))[0] || new Date();
+}
+
 async function tokenHash(token: string) {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
   return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
@@ -248,7 +253,9 @@ Deno.serve(async request => {
           properties.push(`GEO:${instance.location_latitude};${instance.location_longitude}`);
         }
         const uid = occurrence === firstDate ? `activity-${record.id}` : `activity-${record.id}-${occurrence}`;
-        events.push(eventLines(uid, instance.title, properties, override?.updated_at || record.updated_at || record.published_at || record.created_at));
+        events.push(eventLines(uid, instance.title, properties, latestTimestamp(
+          record.updated_at, override?.updated_at, record.published_at, record.created_at
+        )));
       }
     } else if (record.content_type === 'news' && (record.published_at || record.created_at)) {
       const date = dateKey(new Date(record.published_at || record.created_at));

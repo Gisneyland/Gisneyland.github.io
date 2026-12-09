@@ -9,22 +9,25 @@ const { webcrypto } = require('node:crypto');
 const source = fs.readFileSync(path.join(__dirname, '../supabase/functions/public-calendar-feed/index.ts'), 'utf8')
   .replace(/^import[^\n]*\n/, '');
 
-function handler({ users, records, changes = [], occurrenceError = false }) {
+function handler({ users, records, changes = [], changeError = false, overrides = [], occurrenceError = false, authError = false }) {
   let serve;
+  const changeBounds = {};
   const mockClient = {
-    auth: { admin: { async getUserById(id) { return { data: { user: users[id] }, error: null }; } } },
+    auth: { admin: { async getUserById(id) { return { data: { user: users[id] }, error: authError ? new Error('unavailable') : null }; } } },
     from(table) {
       const filters = {};
       const query = {
         select() { return this; },
         eq(key, value) { filters[key] = value; return this; },
         in() { return this; }, not() { return this; }, order() { return this; },
-        async gte() { return { data: changes, error: null }; },
+        gte(key, value) { if (table === 'outreach_slot_changes') changeBounds.start = value; return this; },
+        lte(key, value) { if (table === 'outreach_slot_changes') changeBounds.end = value; return this; },
         then(resolve) {
           resolve({ data: Object.keys(users).map(user_id => ({ user_id })), error: null });
         },
-        async range() {
-          if (table === 'site_content_occurrences') return { data: [], error: occurrenceError ? new Error('unavailable') : null };
+        async range(from, to) {
+          if (table === 'outreach_slot_changes') return { data: changes.slice(from, to + 1), error: changeError ? new Error('unavailable') : null };
+          if (table === 'site_content_occurrences') return { data: overrides, error: occurrenceError ? new Error('unavailable') : null };
           return { data: records.filter(record => record.is_published === filters.is_published), error: null };
         }
       };
@@ -37,12 +40,21 @@ function handler({ users, records, changes = [], occurrenceError = false }) {
     crypto: webcrypto, TextEncoder, Response, Request, Headers, URL, Intl, Date, console
   });
   vm.runInContext(stripTypeScriptTypes(source), context);
+  serve.changeBounds = changeBounds;
   return serve;
 }
 
 const plan = name => ({ screening_preferences: { rules: [
   { frequency: 'weekly', weekdays: [0, 1, 2, 3, 4, 5, 6], name, startTime: '09:00', endTime: '10:00', place: { label: '風城部屋', coordinates: [120.97, 24.8] } }
 ] } });
+
+function tomorrowTaipei() {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit' })
+    .format(new Date());
+  const date = new Date(`${today}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + 1);
+  return date.toISOString().slice(0, 10);
+}
 
 test('the public feed merges outreach slots without screener identity and links to the site calendar', async () => {
   const serve = handler({
@@ -104,4 +116,51 @@ test('public changes cancel or move a slot in both the calendar feed and the JSO
   assert.match(calendar, /STATUS:CANCELLED/);
   assert.match(calendar, /時間已調整，原定 09:00–10:00/);
   assert.match(calendar, /DTSTART:\d{8}T050000Z/);
+});
+
+test('malformed rules are skipped and Auth lookup failures make the feed unavailable', async () => {
+  const preferences = plan('有效安排');
+  preferences.screening_preferences.rules.unshift(null, 'invalid');
+  const users = { a: { user_metadata: preferences } };
+  const records = [{ id: 8, title: '公開活動', event_start: '2099-01-01', event_end: '2099-01-01', is_all_day: true, is_published: true }];
+  const valid = await handler({ users, records })(new Request('https://project.example/x?format=json'));
+  assert.equal(valid.status, 200);
+  assert.ok((await valid.json()).outreach.length > 0);
+
+  const unavailable = await handler({ users, records, authError: true })(new Request('https://project.example/x?format=json'));
+  assert.equal(unavailable.status, 503);
+});
+
+test('public outreach changes are paginated beyond the API row limit', async () => {
+  const users = { a: { user_metadata: plan('私人') } };
+  const baseline = await handler({ users, records: [] })(new Request('https://project.example/x?format=json'));
+  const [first] = (await baseline.json()).outreach;
+  const changes = Array.from({ length: 500 }, (_value, index) => ({
+    slot_date: first.date, start_time: '00:00:00', end_time: '00:01:00', place_label: `無關${index}`
+  }));
+  changes.push({
+    slot_date: first.date, start_time: '09:00:00', end_time: '10:00:00', place_label: '風城部屋',
+    is_cancelled: true, updated_at: '2026-12-06T00:00:00Z'
+  });
+  const serve = handler({ users, records: [], changes });
+  const response = await serve(new Request('https://project.example/x?format=json'));
+  const list = (await response.json()).outreach;
+  assert.equal(list[0].cancelled, true);
+  assert.equal(serve.changeBounds.start <= first.date, true);
+  assert.equal(serve.changeBounds.end >= first.date, true);
+});
+
+test('public event timestamps use the newest series or occurrence update', async () => {
+  const date = tomorrowTaipei();
+  const record = {
+    id: 11, content_type: 'event', title: '更新活動', event_start: date, event_end: date,
+    recurrence_frequency: 'weekly', recurrence_weekdays: [0, 1, 2, 3, 4, 5, 6], is_published: true,
+    updated_at: '2099-01-02T00:00:00Z', created_at: '2026-12-01T00:00:00Z'
+  };
+  const serve = handler({
+    users: { a: { user_metadata: {} } }, records: [record],
+    overrides: [{ series_id: 11, occurrence_date: date, fields: {}, updated_at: '2099-01-01T00:00:00Z' }]
+  });
+  const calendar = await (await serve(new Request('https://project.example/x'))).text();
+  assert.match(calendar, /DTSTAMP:20990102T000000Z/);
 });

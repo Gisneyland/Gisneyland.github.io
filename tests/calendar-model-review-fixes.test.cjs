@@ -1,5 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const model = require('../assets/js/calendar-model.js');
 
 test('recurrence cutoff excludes the first occurrence when it begins after the announcement window', () => {
@@ -27,4 +29,12 @@ test('calendar range expansion retains overlapping and moved occurrences from ol
   assert.ok(events.some(event => event.extendedProps.occurrenceDate === '2026-11-25'));
   assert.ok(events.some(event => event.extendedProps.occurrenceDate === '2026-11-18' && event.start === '2026-12-03'));
   assert.ok(events.every(event => event.start.slice(0, 10) < '2026-12-08'));
+});
+
+test('admin and exported calendars pass their visible range to recurring event expansion', () => {
+  const root = path.resolve(__dirname, '..');
+  const admin = fs.readFileSync(path.join(root, 'assets/js/admin-content.js'), 'utf8');
+  const content = fs.readFileSync(path.join(root, 'assets/js/content.js'), 'utf8');
+  assert.match(admin, /model\.recordEvents\(record, new Date\(\), fetchInfo\)/);
+  assert.match(content, /recordEvents\(series, new Date\(\), \{\s*start: firstDate, end: lastDate\s*\}\)/);
 });

@@ -491,7 +491,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function fetchCalendarEvents(fetchInfo, viewType = calendarViewType) {
     const filter = filterSelect.value;
     const visibleRecords = records.filter(record => filter === 'all' || record.content_type === filter);
-    const contentEvents = visibleRecords.flatMap(record => model.recordEvents(record).map(event => {
+    const contentEvents = visibleRecords.flatMap(record => model.recordEvents(record, new Date(), fetchInfo).map(event => {
       return {
         ...event,
         classNames: [

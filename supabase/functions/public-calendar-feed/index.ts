@@ -120,25 +120,27 @@ const siteCalendarUrl = 'https://gisneyland.github.io/activity/';
 const timePattern = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 
 // Public outreach slots expose only date, time and place; never the screener or the plan name.
-function outreachRuleOn(rule: Record<string, any>, date: string) {
-  const place = rule.place;
+function outreachRuleOn(rule: unknown, date: string) {
+  if (!rule || typeof rule !== 'object' || Array.isArray(rule)) return false;
+  const value = rule as Record<string, any>;
+  const place = value.place;
   if (typeof place?.label !== 'string' || !place.label.trim() || !Array.isArray(place.coordinates) || place.coordinates.length !== 2
     || !place.coordinates.every((value: unknown) => Number.isFinite(Number(value)))) return false;
-  if (!timePattern.test(String(rule.startTime)) || !timePattern.test(String(rule.endTime)) || rule.startTime >= rule.endTime) return false;
+  if (!timePattern.test(String(value.startTime)) || !timePattern.test(String(value.endTime)) || value.startTime >= value.endTime) return false;
   const day = Number(date.slice(8, 10));
   const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
   const monthEnd = new Date(Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)), 0)).getUTCDate();
-  if (rule.frequency === 'weekly') return Array.isArray(rule.weekdays) && rule.weekdays.includes(weekday);
-  if (rule.frequency !== 'monthly' || Number(rule.weekday) !== weekday) return false;
-  return Number(rule.ordinal) === -1
+  if (value.frequency === 'weekly') return Array.isArray(value.weekdays) && value.weekdays.includes(weekday);
+  if (value.frequency !== 'monthly' || Number(value.weekday) !== weekday) return false;
+  return Number(value.ordinal) === -1
     ? day + 7 > monthEnd
-    : Number.isInteger(Number(rule.ordinal)) && Math.floor((day - 1) / 7) + 1 === Number(rule.ordinal);
+    : Number.isInteger(Number(value.ordinal)) && Math.floor((day - 1) / 7) + 1 === Number(value.ordinal);
 }
 
 function outreachSlots(preferenceList: unknown[], from: string, to: string) {
   const slots = new Map<string, { date: string; startTime: string; endTime: string; place: { label: string; coordinates: number[] } }>();
   for (const preferences of preferenceList) {
-    const rules = (preferences as { rules?: Array<Record<string, any>> } | null)?.rules;
+    const rules = (preferences as { rules?: unknown[] } | null)?.rules;
     if (!Array.isArray(rules)) continue;
     for (let date = from; date <= to; date = addDays(date, 1)) {
       for (const rule of rules) {
@@ -165,18 +167,32 @@ function eventLines(uid: string, title: string, properties: string[], changedAt:
   ];
 }
 
+function latestTimestamp(...values: Array<string | null | undefined>) {
+  return values.filter((value): value is string => value !== null && value !== undefined && Number.isFinite(Date.parse(value)))
+    .sort((left, right) => Date.parse(right) - Date.parse(left))[0] || new Date();
+}
+
 // Planned slots from approved screeners, with public cancellations and time changes applied.
 async function loadOutreach(client: ReturnType<typeof createClient>, today: string, announceUntil: string) {
   const { data: profiles, error: profileError } = await client.from('admin_profiles').select('user_id')
     .in('account_role', ['administrator', 'screener']).eq('approval_status', 'approved').not('privacy_consent_at', 'is', null);
   if (profileError) return null;
-  const { data: changes, error: changeError } = await client.from('outreach_slot_changes').select('*').gte('slot_date', today);
-  if (changeError) return null;
-  const changeByKey = new Map((changes || []).map((change: Record<string, any>) => [
+  const changes: Array<Record<string, any>> = [];
+  for (let offset = 0; ; offset += 500) {
+    const { data, error } = await client.from('outreach_slot_changes').select('*').gte('slot_date', today)
+      .lte('slot_date', announceUntil).order('slot_date').order('start_time').order('end_time').order('place_label')
+      .range(offset, offset + 499);
+    if (error) return null;
+    changes.push(...(data || []));
+    if (!data || data.length < 500) break;
+  }
+  const changeByKey = new Map(changes.map((change: Record<string, any>) => [
     [change.slot_date, String(change.start_time).slice(0, 5), String(change.end_time).slice(0, 5), change.place_label].join('|'), change
   ]));
-  const users = await Promise.all((profiles || []).map(profile => client.auth.admin.getUserById(profile.user_id)));
-  const preferences = users.map(result => result.data?.user?.user_metadata?.screening_preferences).filter(Boolean);
+  const userResults = await Promise.allSettled((profiles || []).map(profile => client.auth.admin.getUserById(profile.user_id)));
+  if (userResults.some(result => result.status !== 'fulfilled' || result.value.error || !result.value.data?.user)) return null;
+  const preferences = userResults.map(result => result.status === 'fulfilled'
+    ? result.value.data?.user?.user_metadata?.screening_preferences : null).filter(Boolean);
   return outreachSlots(preferences, today, announceUntil).map(slot => {
     const change = changeByKey.get([slot.date, slot.startTime, slot.endTime, slot.place.label].join('|'));
     const moved = change?.new_start_time && change?.new_end_time;
@@ -256,7 +272,9 @@ Deno.serve(async request => {
         properties.push(`GEO:${instance.location_latitude};${instance.location_longitude}`);
       }
       const uid = occurrence === firstDate ? `activity-${record.id}` : `activity-${record.id}-${occurrence}`;
-      events.push(eventLines(uid, instance.title, properties, override?.updated_at || record.updated_at || record.published_at || record.created_at));
+      events.push(eventLines(uid, instance.title, properties, latestTimestamp(
+        record.updated_at, override?.updated_at, record.published_at, record.created_at
+      )));
     }
   }
 

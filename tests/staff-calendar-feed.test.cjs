@@ -14,7 +14,7 @@ async function hash(value) {
   return Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
-function handler({ feed, profile, user, records, occurrenceError = false }) {
+function handler({ feed, profile, user, records, overrides = [], occurrenceError = false }) {
   let serve;
   const mockClient = {
     auth: { admin: { async getUserById() { return { data: { user }, error: null }; } } },
@@ -33,7 +33,7 @@ function handler({ feed, profile, user, records, occurrenceError = false }) {
           return { data: null, error: null };
         },
         async range() {
-          if (table === 'site_content_occurrences') return { data: [], error: occurrenceError ? new Error('unavailable') : null };
+          if (table === 'site_content_occurrences') return { data: overrides, error: occurrenceError ? new Error('unavailable') : null };
           const published = filters.is_published;
           return { data: records.filter(record => published === undefined || record.is_published === published), error: null };
         }
@@ -65,6 +65,25 @@ function tomorrowTaipei() {
   date.setUTCDate(date.getUTCDate() + 1);
   return date.toISOString().slice(0, 10);
 }
+
+test('staff event timestamps use the newest series or occurrence update', async () => {
+  const token = 'd'.repeat(64);
+  const date = tomorrowTaipei();
+  const feed = { user_id: 'staff-1', token_hash: await hash(token), revoked_at: null };
+  const profile = { nickname: '林', account_role: 'screener', approval_status: 'approved', privacy_consent_at: '2026-10-20' };
+  const user = { id: 'staff-1', user_metadata: {} };
+  const record = {
+    id: 11, content_type: 'event', title: '更新活動', event_start: date, event_end: date,
+    recurrence_frequency: 'weekly', recurrence_weekdays: [0, 1, 2, 3, 4, 5, 6], is_published: true,
+    updated_at: '2099-01-02T00:00:00Z', created_at: '2026-12-01T00:00:00Z'
+  };
+  const serve = handler({
+    feed, profile, user, records: [record],
+    overrides: [{ series_id: 11, occurrence_date: date, fields: {}, updated_at: '2099-01-01T00:00:00Z' }]
+  });
+  const calendar = await (await serve(new Request(`https://project.example/x?token=${token}`))).text();
+  assert.match(calendar, /DTSTAMP:20990102T000000Z/);
+});
 
 test('a private token feed returns published events and only that screener next slot', async () => {
   const token = 'a'.repeat(64);

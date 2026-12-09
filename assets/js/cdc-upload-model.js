@@ -96,10 +96,11 @@
   function placeIdentity(place) {
     if (place.key) return place.key;
     const name = normalizePlace(place.name || String(place.label || '').split('、')[0]);
-    if (name) return `name:${name}`;
     const label = normalizePlace(place.label || '');
     const coordinates = coordinatesOf(place.coordinates);
-    return label || (coordinates ? `coordinates:${coordinates.map(value => value.toFixed(5)).join(',')}` : '');
+    const coordinateKey = coordinates ? `|coordinates:${coordinates.join(',')}` : '';
+    if (name) return `name:${name}${coordinateKey}`;
+    return label ? `label:${label}${coordinateKey}` : (coordinates ? `coordinates:${coordinates.join(',')}` : '');
   }
 
   function siteCategory(place, institutions, coordinates) {

@@ -25,8 +25,14 @@ async function fetchPublishedContent(contentType) {
   if (error) throw error;
   const records = data || [];
   if (contentType === 'event' && records.some(record => record.recurrence_frequency)) {
-    const { data: overrides, error } = await window.questionnaireSupabase.from('site_content_occurrences').select('*');
-    if (error) throw error;
+    const overrides = [];
+    for (let offset = 0; ; offset += 500) {
+      const { data, error } = await window.questionnaireSupabase.from('site_content_occurrences').select('*')
+        .order('series_id', { ascending: true }).order('occurrence_date', { ascending: true }).range(offset, offset + 499);
+      if (error) throw error;
+      overrides.push(...(data || []));
+      if (!data || data.length < 500) break;
+    }
     records.forEach(record => {
       record.occurrence_overrides = overrides.filter(item => item.series_id === record.id);
     });
@@ -475,7 +481,9 @@ async function exportActivityCalendar(status) {
       day.setUTCDate(day.getUTCDate() + 1);
     }
 
-    activityRecords.forEach(series => window.SiteCalendarModel.recordEvents(series).forEach(event => {
+    activityRecords.forEach(series => window.SiteCalendarModel.recordEvents(series, new Date(), {
+      start: firstDate, end: lastDate
+    }).forEach(event => {
       const record = event.extendedProps.record || series;
       if (event.end <= firstDateKey || event.start >= lastDateKey) return;
       const start = event.start.slice(0, 10);
