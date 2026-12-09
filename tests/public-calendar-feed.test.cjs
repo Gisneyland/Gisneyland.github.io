@@ -58,6 +58,14 @@ test('public outreach reads exclude the staff audit identifier', () => {
   assert.doesNotMatch(grant[1], /\bupdated_by\b/i);
 });
 
+test('occurrence audit timestamps are readable only by authenticated staff', () => {
+  const migration = fs.readFileSync(path.join(__dirname, '../supabase/migrations/202611080013_event_occurrences.sql'), 'utf8');
+  const publicGrant = migration.match(/grant select\s*\(([\s\S]*?)\)\s*on table public\.site_content_occurrences to anon, authenticated;/i);
+  assert.ok(publicGrant);
+  assert.doesNotMatch(publicGrant[1], /\bupdated_(?:at|by)\b/i);
+  assert.match(migration, /grant select\s*\(\s*updated_at\s*\)\s*on table public\.site_content_occurrences to authenticated;/i);
+});
+
 function tomorrowTaipei() {
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit' })
     .format(new Date());
@@ -174,4 +182,23 @@ test('public event timestamps use the newest series or occurrence update', async
   });
   const calendar = await (await serve(new Request('https://project.example/x'))).text();
   assert.match(calendar, /DTSTAMP:20990102T000000Z/);
+});
+
+test('public feed accepts occurrence timestamp overrides without date overrides', async () => {
+  const date = tomorrowTaipei();
+  const record = {
+    id: 12, content_type: 'event', title: '部分時間覆寫', event_start: date, event_end: null, is_all_day: false,
+    recurrence_frequency: 'weekly', recurrence_weekdays: [0, 1, 2, 3, 4, 5, 6], is_published: true
+  };
+  const serve = handler({
+    users: { a: { user_metadata: {} } },
+    records: [record],
+    overrides: [{
+      series_id: 12, occurrence_date: date,
+      fields: { event_start_at: `${date}T02:00:00Z`, event_end_at: `${date}T03:00:00Z` }
+    }]
+  });
+  const response = await serve(new Request('https://project.example/x'));
+  assert.equal(response.status, 200);
+  assert.match(await response.text(), /DTSTART:\d{8}T020000Z/);
 });

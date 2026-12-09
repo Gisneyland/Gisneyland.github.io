@@ -77,8 +77,8 @@ function occurrenceDates(record: Record<string, any>, limit: string, from = Stri
     const occurrence = String(override.occurrence_date).slice(0, 10);
     if (occurrence < first || occurrence > last) continue;
     const fields = override.fields || {};
-    const movedStart = fields.event_start || (fields.event_start_at ? dateKey(fields.event_start_at) : occurrence);
-    const movedEnd = fields.event_end || (fields.event_end_at ? dateKey(fields.event_end_at) : record.event_end
+    const movedStart = fields.event_start || (fields.event_start_at ? dateKey(new Date(fields.event_start_at)) : occurrence);
+    const movedEnd = fields.event_end || (fields.event_end_at ? dateKey(new Date(fields.event_end_at)) : record.event_end
       ? addDays(String(record.event_end).slice(0, 10), dayDifference(first, occurrence)) : movedStart);
     if (movedStart <= limit && addDays(movedEnd, 1) > from) dates.add(occurrence);
   }

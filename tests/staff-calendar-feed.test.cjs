@@ -85,6 +85,28 @@ test('staff event timestamps use the newest series or occurrence update', async 
   assert.match(calendar, /DTSTAMP:20990102T000000Z/);
 });
 
+test('staff feed accepts occurrence timestamp overrides without date overrides', async () => {
+  const token = 'e'.repeat(64);
+  const date = tomorrowTaipei();
+  const feed = { user_id: 'staff-1', token_hash: await hash(token), revoked_at: null };
+  const profile = { nickname: '林', account_role: 'screener', approval_status: 'approved', privacy_consent_at: '2026-10-20' };
+  const user = { id: 'staff-1', user_metadata: {} };
+  const record = {
+    id: 12, content_type: 'event', title: '部分時間覆寫', event_start: date, event_end: null, is_all_day: false,
+    recurrence_frequency: 'weekly', recurrence_weekdays: [0, 1, 2, 3, 4, 5, 6], is_published: true
+  };
+  const serve = handler({
+    feed, profile, user, records: [record],
+    overrides: [{
+      series_id: 12, occurrence_date: date,
+      fields: { event_start_at: `${date}T02:00:00Z`, event_end_at: `${date}T03:00:00Z` }
+    }]
+  });
+  const response = await serve(new Request(`https://project.example/x?token=${token}`));
+  assert.equal(response.status, 200);
+  assert.match(await response.text(), /DTSTART:\d{8}T020000Z/);
+});
+
 test('a private token feed returns published events and only that screener next slot', async () => {
   const token = 'a'.repeat(64);
   const feed = { user_id: 'staff-1', token_hash: await hash(token), revoked_at: null };
