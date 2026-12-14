@@ -964,7 +964,19 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   const setPaymentOrderLookupAccess = initializePaymentOrderLookup();
-  window.questionnaireSupabase.auth.onAuthStateChange(event => {
+  let volunteerIdentity;
+  function clearVolunteerPortals() {
+    ['my-volunteer', 'volunteer-portal'].forEach(id => {
+      const box = document.getElementById(id);
+      if (!box) return;
+      if (window.VolunteerPortal?.invalidate) window.VolunteerPortal.invalidate(box);
+      else box.replaceChildren();
+    });
+  }
+  window.questionnaireSupabase.auth.onAuthStateChange((event, session) => {
+    const identity = session?.user?.id || null;
+    if (event === 'SIGNED_OUT' || (volunteerIdentity !== undefined && identity !== volunteerIdentity)) clearVolunteerPortals();
+    volunteerIdentity = identity;
     if (event === 'SIGNED_OUT') {
       responseDetails.querySelector(':scope > .payment-reconciliation')?.remove();
       responseDetails.querySelectorAll(':scope > .response-stock-link, :scope > .response-document-link')
@@ -993,17 +1005,16 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     if (selectedTab.id === 'admin-tab-settings') refreshScreeningPlanOutlook();
+    if (selectedTab.id === 'admin-tab-my-volunteer') {
+      const box = document.getElementById('my-volunteer');
+      if (window.VolunteerPortal && !box.hasChildNodes()) window.VolunteerPortal.start(box);
+    }
   }
 
   function cashShortcutTab() {
     if (window.location.hash !== '#cash-ledger') return null;
     return adminTabs.find(tab => tab.id === 'admin-tab-payments' && !tab.hidden && !tab.disabled);
   }
-
-  document.getElementById('admin-tab-my-volunteer').addEventListener('click', () => {
-    const box = document.getElementById('my-volunteer');
-    if (window.VolunteerPortal && !box.hasChildNodes()) window.VolunteerPortal.start(box);
-  });
 
   async function loadSession() {
     if (isPasswordRecovery()) {
@@ -1071,6 +1082,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function showDashboard(session, profile) {
     const canReconcile = canReconcilePayments(profile);
     const accountChanged = dashboard.hidden || activeUser?.id !== session.user.id;
+    if (accountChanged) clearVolunteerPortals();
     if (accountChanged || !canReconcile) {
       responseDetails.querySelector(':scope > .payment-reconciliation')?.remove();
       responseDetails.querySelector(':scope > .response-document-link')?.remove();
@@ -1143,6 +1155,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     if (!isApproved || !hasConsent) {
+      clearVolunteerPortals();
       adminTabs.forEach(tab => {
         const panel = document.getElementById(tab.getAttribute('aria-controls'));
         if (panel) panel.hidden = true;
@@ -1789,6 +1802,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function showLogin() {
+    clearVolunteerPortals();
     activeStaffProfile = null;
     responseDetails.querySelector(':scope > .payment-reconciliation')?.remove();
     setPaymentOrderLookupAccess(false);

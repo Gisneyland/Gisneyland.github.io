@@ -125,7 +125,8 @@ test('hardening keeps every replaced function locked down and only RPCs granted'
   const revoked = hardening.slice(hardening.lastIndexOf('revoke all on function'));
   const granted = hardening.slice(hardening.lastIndexOf('grant execute on function'));
   const names = [...hardening.matchAll(/create (?:or replace )?function public\.(\w+)\(/g)].map(match => match[1]);
-  const exposed = ['get_reconciliation_overview', 'list_reconciliation_items', 'set_reconciliation_resolution', 'suggest_cash_receipt_matches'];
+  const exposed = ['get_reconciliation_overview', 'list_reconciliation_items', 'set_reconciliation_resolution', 'suggest_cash_receipt_matches',
+    'list_stock_count_status', 'apply_screening_stock_count'];
   for (const name of names) {
     const trigger = ['stamp_questionnaire_submitted_at', 'record_payment_refund_event'].includes(name);
     assert.match(trigger ? hardening : revoked, new RegExp(`revoke all on function public\\.${name}\\(|public\\.${name}\\(`), `${name} revoked`);
@@ -134,6 +135,12 @@ test('hardening keeps every replaced function locked down and only RPCs granted'
   for (const block of hardening.split(/create (?:or replace )?function /).slice(1)) {
     if (/security definer/.test(block)) assert.match(block, /set search_path = pg_catalog/);
   }
+});
+
+test('count correction submits the count rather than a stale client-side variance', () => {
+  assert.match(ui, /call\(output, 'apply_screening_stock_count',\s*\{\s*p_count_id: row\.count_id/);
+  assert.doesNotMatch(ui, /call\(output, 'record_screening_stock'/);
+  assert.match(hardening, /'count_id', latest\.id/);
 });
 
 test('report lines flag estimated legacy data and refunds by detection date', () => {

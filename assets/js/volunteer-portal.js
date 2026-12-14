@@ -13,13 +13,13 @@
     .vp-badge .material-icons{font-size:2.4rem;color:var(--c)}.vp-badge.locked{opacity:.35;filter:grayscale(1)}
     .vp-bar{height:.6rem;border-radius:1rem;background:rgba(127,127,127,.25);overflow:hidden;flex:1 1 8rem}.vp-bar i{display:block;height:100%;background:#16a34a}
     .vp-cert{display:none;text-align:center;padding:2rem;border:4px double #d97706}
-    @media print{body *{visibility:hidden}.vp-cert,.vp-cert *{visibility:visible}.vp-cert{display:block;position:absolute;inset:0}}
+    @media print{body.vp-print *{visibility:hidden}body.vp-print .vp-print-target,body.vp-print .vp-print-target *{visibility:visible}body.vp-print .vp-print-target{display:block;position:absolute;inset:0}}
     @media(prefers-reduced-motion:reduce){.vp-chip:active{transform:none}}`;
 
   const chip = (glyph, label, props) => { const button = node('button', '', Object.assign({ type: 'button', className: 'vp-chip', ariaLabel: label, title: label }, props)); button.append(icon(glyph)); if (props?.text) button.append(node('span', props.text)); return button; };
   const status = () => node('span', '', { role: 'status' });
 
-  function authView(box, db, say) {
+  function authView(db, say, reload) {
     const form = node('form', '', { className: 'vp-row' });
     const email = node('input', '', { type: 'email', required: true, placeholder: '電子郵件', autocomplete: 'email', ariaLabel: '電子郵件' });
     const password = node('input', '', { type: 'password', required: true, minLength: 8, placeholder: '密碼（至少 8 碼）', autocomplete: 'current-password', ariaLabel: '密碼' });
@@ -29,7 +29,7 @@
     form.addEventListener('submit', async event => {
       event.preventDefault();
       const { error } = await db.auth.signInWithPassword({ email: email.value.trim(), password: password.value });
-      if (error) say('✕ 登入失敗'); else start(box);
+      if (error) say('✕ 登入失敗'); else reload();
     });
     signup.addEventListener('click', async () => {
       if (!form.reportValidity()) return;
@@ -39,7 +39,7 @@
     return [node('p', '用電子郵件登入或註冊，就能報名與查看自己的任務。'), form];
   }
 
-  function registerView(box, db, say) {
+  function registerView(db, say, reload) {
     const form = node('form', '', { className: 'vp-row' });
     const name = node('input', '', { required: true, maxLength: 40, placeholder: '顯示名稱', ariaLabel: '顯示名稱' });
     const phone = node('input', '', { type: 'tel', maxLength: 20, placeholder: '電話（選填，僅組別負責人可見）', ariaLabel: '電話' });
@@ -51,7 +51,7 @@
     form.addEventListener('submit', async event => {
       event.preventDefault();
       const { error } = await db.rpc('volunteer_register', { p_name: name.value.trim(), p_phone: phone.value.trim(), p_notice_version: model().NOTICE_VERSION });
-      if (error) say(`✕ ${model().errorText(error)}`); else start(box);
+      if (error) say(`✕ ${model().errorText(error)}`); else reload();
     });
     return [node('p', '第一次使用，先留下名稱。'), form];
   }
@@ -80,7 +80,14 @@
       const cert = node('div', '', { className: 'vp-cert' });
       cert.append(node('h2', '志工服務感謝狀'), node('p', summary.name), node('p', `累計服務 ${model().hours(summary.hours)} 小時、${summary.shifts} 場`), node('p', earned.map(badge => badge.label).join('、')));
       const print = chip('print', '列印感謝狀', { text: '感謝狀' });
-      print.addEventListener('click', () => root.print());
+      print.addEventListener('click', () => {
+        document.body.classList.add('vp-print');
+        cert.classList.add('vp-print-target');
+        try { root.print(); } finally {
+          cert.classList.remove('vp-print-target');
+          document.body.classList.remove('vp-print');
+        }
+      });
       wrap.append(print, cert);
     }
     return wrap;
@@ -149,7 +156,7 @@
     const card = node('div', '', { className: 'vp-card', style: `--c:${group.color}` });
     const head = node('div', '', { className: 'vp-row' });
     head.append(node('strong', group.label), node('span', people(group)));
-    if (!group.my_status) {
+    if (!group.my_status || (invited && group.my_status !== 'active')) {
       const join = chip('group_add', '加入', { text: invited ? '受邀・直接加入' : '加入', className: 'vp-chip on' });
       join.addEventListener('click', async () => { const { error } = await db.rpc('volunteer_join_group', { p_group: group.id }); if (error) say(`✕ ${model().errorText(error)}`); else reload(); });
       head.append(join);
@@ -163,27 +170,46 @@
     return card;
   }
 
+  const generations = new WeakMap();
+  function invalidate(box) {
+    generations.set(box, (generations.get(box) || 0) + 1);
+    box.replaceChildren();
+  }
+
+  function logoutButton(db) {
+    const logout = chip('logout', '登出', { text: '登出' });
+    logout.addEventListener('click', async () => { await db.auth.signOut(); location.reload(); });
+    return logout;
+  }
+
   async function start(box) {
+    const generation = (generations.get(box) || 0) + 1;
+    generations.set(box, generation);
+    const isCurrent = () => generations.get(box) === generation;
     const db = client();
     const out = status();
     const say = text => { out.textContent = text; };
     const { data: { session } } = await db.auth.getSession();
+    if (!isCurrent()) return;
     const head = node('div', '', { className: 'vp-row' });
     model().GUIDE.forEach(step => { const item = node('span', '', { className: 'vp-chip' }); item.append(icon(step.icon), node('span', step.text)); head.append(item); });
-    if (!session) { box.replaceChildren(node('style', STYLE), ...authView(box, db, say), out); return; }
-    const reload = () => start(box);
+    const reload = () => { if (isCurrent()) start(box); };
+    if (!session) { box.replaceChildren(node('style', STYLE), ...authView(db, say, reload), out); return; }
     const summary = await db.rpc('volunteer_my_summary');
+    if (!isCurrent()) return;
     if (summary.error) {
-      box.replaceChildren(node('style', STYLE), ...(summary.error.code === '42501' ? registerView(box, db, say) : [node('p', '暫時無法載入')]), out);
+      box.replaceChildren(node('style', STYLE), ...(summary.error.code === '42501' ? registerView(db, say, reload) : [node('p', '暫時無法載入')]), logoutButton(db), out);
       return;
     }
     const [groups, slots, board, invites] = await Promise.all([db.rpc('volunteer_my_groups'), db.rpc('volunteer_my_slots'), db.rpc('volunteer_board'), db.rpc('volunteer_my_invites')]);
+    if (!isCurrent()) return;
     const invited = new Set(invites.data || []);
     const bell = await pushButton(db, say);
+    if (!isCurrent()) return;
     if (bell) head.append(bell);
     const now = Date.now();
     const mine = model().mine(slots.data);
-    const upcoming = mine.filter(slot => Date.parse(slot.ends_at) > now);
+    const upcoming = mine.filter(slot => Date.parse(slot.ends_at) > now || model().attendanceAction(slot, now) === 'out');
     const done = (slots.data || []).filter(slot => slot.my_hours != null);
     const open = (slots.data || []).filter(slot => model().canSignUp(slot, now));
     const out_ = [node('style', STYLE), head];
@@ -199,11 +225,9 @@
       root.VolunteerBoard.render(body, { db, board: { is_manager: false, groups: managed }, events: [], staff: [], reload });
       out_.push(section('組別管理', 'admin_panel_settings', body));
     }
-    const logout = chip('logout', '登出', { text: '登出' });
-    logout.addEventListener('click', async () => { await db.auth.signOut(); location.reload(); });
-    box.replaceChildren(...out_, logout, out);
+    box.replaceChildren(...out_, logoutButton(db), out);
   }
 
-  const api = { start: box => (client() && model() && root.VolunteerBoard ? start(box) : box.replaceChildren('志工專區暫時無法使用。')) };
+  const api = { invalidate, start: box => (client() && model() && root.VolunteerBoard ? start(box) : box.replaceChildren('志工專區暫時無法使用。')) };
   root.VolunteerPortal = api;
 })(window);

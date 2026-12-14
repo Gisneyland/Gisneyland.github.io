@@ -100,6 +100,10 @@ begin
   if public.volunteer_group_access(p_group, auth.uid()) is distinct from 'staff' then
     raise exception 'Group staff required' using errcode = '42501';
   end if;
+  perform 1 from public.volunteer_groups where id = p_group for update;
+  if public.volunteer_group_access(p_group, auth.uid()) is distinct from 'staff' then
+    raise exception 'Group staff required' using errcode = '42501';
+  end if;
   if p_id is null then
     insert into public.volunteer_slots (group_id, content_id, starts_at, ends_at, needed, auto_confirm, notes, enabled)
       values (p_group, p_content, p_starts, p_ends, p_needed, coalesce(p_auto, true), coalesce(p_notes, ''), coalesce(p_enabled, true))
@@ -121,7 +125,7 @@ language plpgsql
 security definer
 set search_path = pg_catalog
 as $$
-declare access text := public.volunteer_group_access(p_group, auth.uid());
+declare access text := public.volunteer_group_access(p_group, auth.uid()); slot_id uuid;
 begin
   if access is null then raise exception 'Group manager required' using errcode = '42501'; end if;
   if p_status is null or p_status not in ('active', 'removed') then
@@ -138,16 +142,33 @@ begin
   if not exists (select 1 from public.volunteer_profiles where user_id = p_volunteer and not suspended) then
     raise exception 'Unknown volunteer' using errcode = '22023';
   end if;
+  if p_status = 'removed' then
+    -- Prevent new slots appearing while taking all open slot locks in a stable
+    -- order. Placements and cancellations also lock the slot first.
+    perform 1 from public.volunteer_groups where id = p_group for update;
+    perform 1 from public.volunteer_slots
+      where group_id = p_group and ends_at > clock_timestamp() order by id for update;
+    access := public.volunteer_group_access(p_group, auth.uid());
+    if access is null or (access = 'leader' and (p_volunteer = auth.uid() or exists (
+      select 1 from public.volunteer_group_members
+      where group_id = p_group and volunteer_id = p_volunteer and is_leader
+    ))) then
+      raise exception 'Group manager required' using errcode = '42501';
+    end if;
+  end if;
   insert into public.volunteer_group_members (group_id, volunteer_id, status, is_leader)
     values (p_group, p_volunteer, p_status, coalesce(p_leader, false) and p_status = 'active')
     on conflict (group_id, volunteer_id) do update set status = excluded.status,
       is_leader = case when access = 'staff' then excluded.is_leader and excluded.status = 'active'
         else public.volunteer_group_members.is_leader and excluded.status = 'active' end;
   if p_status = 'removed' then
-    update public.volunteer_assignments as a set status = 'cancelled', hours = null, changed_by = auth.uid(), changed_at = clock_timestamp()
-      from public.volunteer_slots as s
-      where a.slot_id = s.id and s.group_id = p_group and a.volunteer_id = p_volunteer
-        and a.status <> 'cancelled' and s.ends_at > clock_timestamp();
+    for slot_id in select s.id from public.volunteer_slots as s
+      join public.volunteer_assignments as a on a.slot_id = s.id and a.volunteer_id = p_volunteer
+      where s.group_id = p_group and s.ends_at > clock_timestamp() and a.status <> 'cancelled'
+      order by s.id
+    loop
+      perform public.volunteer_cancel_assignment(slot_id, p_volunteer, auth.uid(), true);
+    end loop;
   end if;
 end;
 $$;
@@ -164,11 +185,14 @@ begin
   if slot_group is null or public.volunteer_group_access(slot_group, auth.uid()) is null then
     raise exception 'Group manager required' using errcode = '42501';
   end if;
+  perform 1 from public.volunteer_groups where id = slot_group for update;
+  if public.volunteer_group_access(slot_group, auth.uid()) is null then
+    raise exception 'Group manager required' using errcode = '42501';
+  end if;
   if p_status = 'confirmed' then
     return public.volunteer_place(p_slot, p_volunteer, 'assigned', auth.uid());
   elsif p_status = 'cancelled' then
-    update public.volunteer_assignments set status = 'cancelled', hours = null, changed_by = auth.uid(), changed_at = clock_timestamp()
-      where slot_id = p_slot and volunteer_id = p_volunteer and status <> 'cancelled';
+    perform public.volunteer_cancel_assignment(p_slot, p_volunteer, auth.uid(), false);
     return 'cancelled';
   end if;
   raise exception 'Invalid status' using errcode = '22023';
@@ -181,11 +205,19 @@ language plpgsql
 security definer
 set search_path = pg_catalog
 as $$
-declare slot_group uuid;
+declare slot_row public.volunteer_slots%rowtype; slot_group uuid;
 begin
-  select s.group_id into slot_group from public.volunteer_slots as s where s.id = p_slot;
+  select group_id into slot_group from public.volunteer_slots where id = p_slot;
   if slot_group is null or public.volunteer_group_access(slot_group, auth.uid()) is null then
     raise exception 'Group manager required' using errcode = '42501';
+  end if;
+  perform 1 from public.volunteer_groups where id = slot_group for update;
+  select * into slot_row from public.volunteer_slots where id = p_slot for update;
+  if not found or public.volunteer_group_access(slot_row.group_id, auth.uid()) is null then
+    raise exception 'Group manager required' using errcode = '42501';
+  end if;
+  if slot_row.starts_at > clock_timestamp() then
+    raise exception 'Slot has not started' using errcode = '22023';
   end if;
   if p_hours is null or p_hours not between 0 and 24 then
     raise exception 'Invalid hours' using errcode = '22023';

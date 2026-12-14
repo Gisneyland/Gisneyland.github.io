@@ -8,6 +8,8 @@ create table if not exists public.event_attendance_sessions (
   entry_token uuid not null unique default gen_random_uuid(),
   opens_at timestamptz not null,
   closes_at timestamptz not null,
+  schedule_snapshot jsonb not null,
+  is_valid boolean not null default true,
   created_by uuid default auth.uid() references auth.users(id) on delete set null,
   created_at timestamptz not null default now(),
   unique (series_id, occurrence_date),
@@ -179,12 +181,105 @@ as $$
   select exists (
     select 1 from public.site_content
     where id = p_series_id and content_type = 'event' and is_published
+      and event_start is not null and p_date >= event_start
+      and (
+        p_date = event_start
+        or (
+          recurrence_frequency is not null
+          and (recurrence_until is null or p_date <= recurrence_until)
+          and (
+            (recurrence_frequency = 'weekly' and extract(dow from p_date)::smallint = any(recurrence_weekdays))
+            or (recurrence_frequency = 'monthly'
+              and extract(dow from p_date)::smallint = recurrence_weekday
+              and (case when recurrence_ordinal = -1
+                then extract(month from p_date + 7) <> extract(month from p_date)
+                else ((extract(day from p_date)::integer - 1) / 7 + 1) = recurrence_ordinal end))
+          )
+        )
+      )
   ) and not exists (
     select 1 from public.site_content_occurrences
     where series_id = p_series_id and occurrence_date = p_date and is_cancelled
   );
 $$;
 revoke all on function public.event_occurrence_is_open(uuid, date) from public, anon, authenticated;
+
+-- A session is keyed by the original occurrence date, even if an override moves it.
+-- Compare effective scheduling fields rather than unrelated title or location changes.
+create or replace function public.attendance_schedule_snapshot(p_series_id uuid, p_date date)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = public
+set timezone = 'UTC'
+as $$
+  select jsonb_build_object(
+    'event_start', p_date,
+    'event_end', c.event_end + (p_date - c.event_start),
+    'event_start_at', c.event_start_at + (p_date - c.event_start) * interval '1 day',
+    'event_end_at', c.event_end_at + (p_date - c.event_start) * interval '1 day',
+    'is_all_day', c.is_all_day
+  ) || coalesce((select coalesce((select jsonb_object_agg(k, v) from jsonb_each(o.fields) as f(k, v)
+      where k = any(array['event_start', 'event_end', 'event_start_at', 'event_end_at', 'is_all_day'])), '{}'::jsonb)
+                 from public.site_content_occurrences o
+                 where o.series_id = c.id and o.occurrence_date = p_date
+                   and c.recurrence_frequency is not null), '{}'::jsonb)
+  from public.site_content c where c.id = p_series_id;
+$$;
+revoke all on function public.attendance_schedule_snapshot(uuid, date) from public, anon, authenticated;
+
+create or replace function public.invalidate_stale_attendance_sessions()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if tg_table_name = 'site_content' then
+    update public.event_attendance_sessions s set is_valid = false
+    where s.series_id = new.id and s.is_valid
+      and (not public.event_occurrence_is_open(s.series_id, s.occurrence_date)
+        or s.schedule_snapshot is distinct from public.attendance_schedule_snapshot(s.series_id, s.occurrence_date));
+  else
+    update public.event_attendance_sessions s set is_valid = false
+    where s.is_valid
+      and ((tg_op <> 'INSERT' and s.series_id = old.series_id and s.occurrence_date = old.occurrence_date)
+        or (tg_op <> 'DELETE' and s.series_id = new.series_id and s.occurrence_date = new.occurrence_date))
+      and (not public.event_occurrence_is_open(s.series_id, s.occurrence_date)
+        or s.schedule_snapshot is distinct from public.attendance_schedule_snapshot(s.series_id, s.occurrence_date));
+  end if;
+  return null;
+end;
+$$;
+revoke all on function public.invalidate_stale_attendance_sessions() from public, anon, authenticated;
+
+-- Serialize occurrence edits with opening and submitting sessions for the same series.
+create or replace function public.lock_attendance_series_for_occurrence()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  perform 1 from public.site_content
+  where id in (case when tg_op <> 'INSERT' then old.series_id end,
+               case when tg_op <> 'DELETE' then new.series_id end)
+  order by id for update;
+  return coalesce(new, old);
+end;
+$$;
+revoke all on function public.lock_attendance_series_for_occurrence() from public, anon, authenticated;
+create trigger attendance_schedule_occurrence_lock
+  before insert or update or delete on public.site_content_occurrences
+  for each row execute function public.lock_attendance_series_for_occurrence();
+create trigger attendance_schedule_content_changed
+  after update of content_type, is_published, event_start, event_end, event_start_at, event_end_at, is_all_day,
+    recurrence_frequency, recurrence_weekdays, recurrence_ordinal, recurrence_weekday, recurrence_until
+  on public.site_content for each row execute function public.invalidate_stale_attendance_sessions();
+create trigger attendance_schedule_occurrence_changed
+  after insert or update or delete on public.site_content_occurrences
+  for each row execute function public.invalidate_stale_attendance_sessions();
 
 create or replace function public.open_attendance_session(p_series_id uuid, p_date date, p_opens_at timestamptz, p_closes_at timestamptz)
 returns table (session_id uuid, entry_token uuid)
@@ -196,14 +291,17 @@ begin
   if not public.has_admin_permission('site_content.manage') then
     raise exception 'Content management permission required' using errcode = '42501';
   end if;
-  if p_closes_at <= p_opens_at or not public.event_occurrence_is_open(p_series_id, p_date) then
+  perform 1 from public.site_content where id = p_series_id for share;
+  if p_date is null or p_opens_at is null or p_closes_at is null
+    or p_closes_at <= p_opens_at or not public.event_occurrence_is_open(p_series_id, p_date) then
     raise exception 'Event occurrence is not available for check-in' using errcode = '22023';
   end if;
   return query
-  insert into public.event_attendance_sessions as s (series_id, occurrence_date, opens_at, closes_at)
-  values (p_series_id, p_date, p_opens_at, p_closes_at)
+  insert into public.event_attendance_sessions as s (series_id, occurrence_date, opens_at, closes_at, schedule_snapshot)
+  values (p_series_id, p_date, p_opens_at, p_closes_at, public.attendance_schedule_snapshot(p_series_id, p_date))
   on conflict (series_id, occurrence_date)
-  do update set opens_at = excluded.opens_at, closes_at = excluded.closes_at
+  do update set opens_at = excluded.opens_at, closes_at = excluded.closes_at,
+    schedule_snapshot = excluded.schedule_snapshot, is_valid = true
   returning s.id, s.entry_token;
 end;
 $$;
@@ -217,8 +315,9 @@ security definer
 set search_path = public
 as $$
   select c.title, s.occurrence_date,
-    now() between s.opens_at and s.closes_at
+    s.is_valid and now() between s.opens_at and s.closes_at
       and public.event_occurrence_is_open(s.series_id, s.occurrence_date)
+      and s.schedule_snapshot = public.attendance_schedule_snapshot(s.series_id, s.occurrence_date)
   from public.event_attendance_sessions s
   join public.site_content c on c.id = s.series_id
   where s.entry_token = p_token;
@@ -234,10 +333,18 @@ set search_path = public
 as $$
 declare
   target public.event_attendance_sessions;
+  locked_series uuid;
 begin
   select * into target from public.event_attendance_sessions where entry_token = p_token;
-  if not found or now() not between target.opens_at and target.closes_at
-    or not public.event_occurrence_is_open(target.series_id, target.occurrence_date) then
+  while found loop
+    locked_series := target.series_id;
+    perform 1 from public.site_content where id = locked_series for share;
+    select * into target from public.event_attendance_sessions where entry_token = p_token;
+    exit when not found or target.series_id = locked_series;
+  end loop;
+  if not found or not target.is_valid or now() not between target.opens_at and target.closes_at
+    or not public.event_occurrence_is_open(target.series_id, target.occurrence_date)
+    or target.schedule_snapshot is distinct from public.attendance_schedule_snapshot(target.series_id, target.occurrence_date) then
     raise exception 'Check-in is closed' using errcode = '22023';
   end if;
   -- Serialize per session so the limits below cannot be raced.
@@ -369,18 +476,27 @@ $$;
 create or replace function public.split_event_series(p_series_id uuid, p_from date, p_changes jsonb)
 returns uuid
 language plpgsql
-security invoker
+security definer
 set search_path = public
 as $$
 declare
   base public.site_content;
   merged public.site_content;
 begin
+  if not public.has_admin_permission('site_content.manage') then
+    raise exception 'Content management permission required' using errcode = '42501';
+  end if;
+  if jsonb_typeof(p_changes) is distinct from 'object'
+    or (p_changes - array['title', 'category', 'summary', 'body', 'body_format', 'url', 'discussion_urls',
+      'location', 'location_latitude', 'location_longitude', 'is_all_day',
+      'event_start', 'event_end', 'event_start_at', 'event_end_at']) <> '{}'::jsonb then
+    raise exception 'Invalid series changes' using errcode = '22023';
+  end if;
   select * into base from public.site_content where id = p_series_id for update;
   if not found or base.content_type <> 'event' or base.recurrence_frequency is null then
     raise exception 'Series not found';
   end if;
-  if p_from <= base.event_start then
+  if p_from is null or p_from <= base.event_start then
     raise exception 'Use the series editor for the first occurrence';
   end if;
 
@@ -395,7 +511,7 @@ begin
   delete from public.site_content_occurrences where series_id = base.id and occurrence_date = p_from;
   update public.site_content_occurrences set series_id = merged.id
   where series_id = base.id and occurrence_date > p_from;
-  update public.event_attendance_sessions set series_id = merged.id
+  update public.event_attendance_sessions set series_id = merged.id, is_valid = false
   where series_id = base.id and occurrence_date >= p_from;
   return merged.id;
 end;

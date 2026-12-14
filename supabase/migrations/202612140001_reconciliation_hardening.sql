@@ -543,13 +543,124 @@ begin
 end;
 $$;
 
-revoke all on function public.reconciliation_cash_expected(bigint, jsonb),
+alter table public.screening_stock_counts
+  add column if not exists correction_movement_id uuid unique references public.screening_stock_movements(id);
+
+create or replace function public.stock_count_rows()
+returns table (
+  lot_id uuid, kit text, lot text, available integer,
+  counted integer, expected integer, counted_at timestamptz, variance integer
+)
+language sql
+stable
+security definer
+set search_path = pg_catalog
+as $$
+  select stock.id, stock.kit, stock.lot, stock.available, latest.counted, latest.expected, latest.counted_at,
+    (case when latest.id is null then null
+      when latest.correction_movement_id is not null or latest.counted = latest.expected then 0
+      else greatest(-2147483648::numeric, least(2147483647::numeric,
+        latest.counted::numeric - latest.expected - coalesce((
+          select sum(movement.delta) from public.screening_stock_movements as movement
+          where movement.lot_id = stock.id and movement.action = 'correction' and movement.created_at > latest.counted_at
+        ), 0))) end)::integer
+  from public.screening_stock_lots as stock
+  left join lateral (
+    select c.id, c.counted, c.expected, c.counted_at, c.correction_movement_id
+    from public.screening_stock_counts as c
+    where c.lot_id = stock.id
+    order by c.counted_at desc, c.id desc limit 1
+  ) as latest on true;
+$$;
+
+create or replace function public.list_stock_count_status()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = pg_catalog
+as $$
+begin
+  if not public.has_admin_permission('inventory.manage') then
+    raise exception 'Inventory management permission required' using errcode = '42501';
+  end if;
+  return (
+    select coalesce(jsonb_agg(jsonb_build_object(
+      'lot_id', sc.lot_id, 'kit', sc.kit, 'lot', sc.lot, 'available', sc.available,
+      'count_id', latest.id, 'counted', sc.counted, 'expected', sc.expected,
+      'counted_at', sc.counted_at, 'variance', sc.variance
+    ) order by sc.kit, sc.lot, sc.lot_id), '[]'::jsonb)
+    from public.stock_count_rows() as sc
+    left join lateral (
+      select c.id from public.screening_stock_counts as c where c.lot_id = sc.lot_id
+      order by c.counted_at desc, c.id desc limit 1
+    ) as latest on true
+    where sc.available > 0 or coalesce(sc.variance, 0) <> 0
+  );
+end;
+$$;
+
+create or replace function public.apply_screening_stock_count(p_count_id uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = pg_catalog
+as $$
+declare
+  selected_count public.screening_stock_counts%rowtype;
+  latest_id uuid;
+  stock public.screening_stock_lots%rowtype;
+  difference numeric;
+  balance numeric;
+  movement_id uuid;
+begin
+  if not public.has_admin_permission('inventory.manage') then
+    raise exception 'Inventory management permission required' using errcode = '42501';
+  end if;
+  if p_count_id is null then
+    raise exception 'Stock count required' using errcode = '22023';
+  end if;
+  select * into selected_count from public.screening_stock_counts where id = p_count_id;
+  if not found then
+    raise exception 'Stock count does not exist' using errcode = 'P0002';
+  end if;
+  select * into stock from public.screening_stock_lots where id = selected_count.lot_id for update;
+  select * into selected_count from public.screening_stock_counts where id = p_count_id;
+  select id into latest_id from public.screening_stock_counts
+    where lot_id = stock.id order by counted_at desc, id desc limit 1;
+  if selected_count.correction_movement_id is not null then
+    raise exception 'Stock count already applied' using errcode = '22023';
+  end if;
+  if latest_id is distinct from p_count_id then
+    raise exception 'Stock count is no longer the latest' using errcode = '22023';
+  end if;
+  difference := case when selected_count.counted = selected_count.expected then 0 else
+    selected_count.counted::numeric - selected_count.expected - coalesce((
+      select sum(m.delta) from public.screening_stock_movements as m
+      where m.lot_id = stock.id and m.action = 'correction' and m.created_at > selected_count.counted_at
+    ), 0) end;
+  balance := stock.available::numeric + difference;
+  if difference = 0 or difference not between -9999999 and 9999999
+      or balance not between 0 and 2147483647 then
+    raise exception 'Stock count has no applicable variance or correction is out of range' using errcode = '22023';
+  end if;
+  update public.screening_stock_lots set available = balance::integer where id = stock.id;
+  insert into public.screening_stock_movements (lot_id, delta, action, actor_id)
+    values (stock.id, difference::integer, 'correction', auth.uid()) returning id into movement_id;
+  update public.screening_stock_counts set correction_movement_id = movement_id where id = p_count_id;
+  return jsonb_build_object('movement_id', movement_id, 'lot_id', stock.id, 'difference', difference);
+end;
+$$;
+
+revoke all on function public.stock_count_rows(), public.list_stock_count_status(),
+  public.apply_screening_stock_count(uuid), public.reconciliation_cash_expected(bigint, jsonb),
   public.reconciliation_items(timestamptz, timestamptz), public.build_reconciliation_report(date),
   public.get_reconciliation_overview(), public.list_reconciliation_items(date, boolean),
   public.set_reconciliation_resolution(text, bigint, text, boolean, text),
   public.suggest_cash_receipt_matches(text)
   from public, anon, authenticated, service_role;
-grant execute on function public.get_reconciliation_overview(), public.list_reconciliation_items(date, boolean),
+grant execute on function public.list_stock_count_status(), public.apply_screening_stock_count(uuid),
+  public.get_reconciliation_overview(), public.list_reconciliation_items(date, boolean),
   public.set_reconciliation_resolution(text, bigint, text, boolean, text),
   public.suggest_cash_receipt_matches(text)
   to authenticated;

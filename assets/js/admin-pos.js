@@ -20,7 +20,7 @@
     .pos-void{opacity:.5;text-decoration:line-through}
     .pos-tile:focus-visible,.pos-chip:focus-visible,.pos-bar button:focus-visible{outline:3px solid #fbbf24}
     @media(prefers-reduced-motion:reduce){.pos-tile:active:not(.out){transform:none}}
-    @media print{body *{visibility:hidden}.pos-receipt,.pos-receipt *{visibility:visible}.pos-receipt{position:absolute;left:0;top:0;width:58mm;font-size:11px}}`;
+    @media print{body.pos-print *{visibility:hidden}body.pos-print .pos-receipt,body.pos-print .pos-receipt *{visibility:visible}body.pos-print .pos-receipt{position:absolute;left:0;top:0;width:58mm;font-size:11px}}`;
 
   const errorText = error => ({
     '42501': '沒有權限', '23505': '已有進行中的班次', P0002: '找不到資料'
@@ -66,6 +66,8 @@
     let tender = 'cash';
     let received = null;
     let requestId = null;
+    let checkingOut = false;
+    let summaryVersion = 0;
     const grid = node('div', '', { className: 'pos-grid' });
     const bar = node('div', '', { className: 'pos-bar' });
     const done = node('div');
@@ -74,49 +76,66 @@
       const amount = model.total(cart, list);
       grid.replaceChildren(...list.map(item => {
         const level = model.stockLevel(item.on_hand - (cart[item.id] || 0));
-        const tile = node('button', '', { type: 'button', className: `pos-tile ${model.stockLevel(item.on_hand)}`, style: `background:${item.color}`, disabled: item.on_hand <= 0, ariaLabel: `${item.label} ${money(item.price)}` });
+        const tile = node('button', '', { type: 'button', className: `pos-tile ${model.stockLevel(item.on_hand)}`, style: `background:${item.color}`, disabled: checkingOut || item.on_hand <= 0, ariaLabel: `${item.label} ${money(item.price)}` });
         tile.append(node('span', item.label), node('b', money(item.price)), node('span', String(item.on_hand - (cart[item.id] || 0)), { className: 'pos-badge', style: level === 'out' ? 'background:#6b7280' : '' }));
         if (cart[item.id]) tile.append(node('span', `×${cart[item.id]}`, { className: 'pos-qty' }));
-        tile.addEventListener('click', () => { cart = model.add(cart, item.id, item.on_hand); requestId = null; draw(); });
-        tile.addEventListener('contextmenu', event => { event.preventDefault(); cart = model.add(cart, item.id, item.on_hand, -1); requestId = null; draw(); });
+        tile.addEventListener('click', () => { if (checkingOut) return; cart = model.add(cart, item.id, item.on_hand); requestId = null; draw(); });
+        tile.addEventListener('contextmenu', event => { event.preventDefault(); if (checkingOut) return; cart = model.add(cart, item.id, item.on_hand, -1); requestId = null; draw(); });
         return tile;
       }));
       bar.replaceChildren(node('span', money(amount), { className: 'pos-total' }));
-      const undo = node('button', '', { type: 'button', ariaLabel: '清空', disabled: !amount });
+      const undo = node('button', '', { type: 'button', ariaLabel: '清空', disabled: checkingOut || !amount });
       undo.append(icon('delete_sweep'));
-      undo.addEventListener('click', () => { cart = {}; received = null; requestId = null; draw(); });
+      undo.addEventListener('click', () => { if (checkingOut) return; cart = {}; received = null; requestId = null; draw(); });
       bar.append(undo);
       Object.entries(model.TENDERS).forEach(([key, meta]) => {
-        const chip = node('button', '', { type: 'button', className: key === tender ? 'on' : '', ariaLabel: meta.label, title: meta.label });
+        const chip = node('button', '', { type: 'button', className: key === tender ? 'on' : '', ariaLabel: meta.label, title: meta.label, disabled: checkingOut });
         chip.append(icon(meta.icon));
-        chip.addEventListener('click', () => { tender = key; received = key === 'cash' ? received : null; draw(); });
+        chip.addEventListener('click', () => { if (checkingOut) return; if (tender !== key) requestId = null; tender = key; received = key === 'cash' ? received : null; draw(); });
         bar.append(chip);
       });
       if (tender === 'cash' && amount) {
         model.quickCash(amount).forEach(value => {
-          const cash = node('button', money(value), { type: 'button', className: received === value ? 'on' : '' });
-          cash.addEventListener('click', () => { received = value; draw(); });
+          const cash = node('button', money(value), { type: 'button', className: received === value ? 'on' : '', disabled: checkingOut });
+          cash.addEventListener('click', () => { if (checkingOut) return; if (received !== value) requestId = null; received = value; draw(); });
           bar.append(cash);
         });
         const given = model.change(received, amount);
         if (given !== null) bar.append(node('span', `找 ${money(given)}`));
       }
-      const go = node('button', '', { type: 'button', className: 'go', ariaLabel: '結帳', disabled: !amount || (tender === 'cash' && model.change(received, amount) === null) });
+      const go = node('button', '', { type: 'button', className: 'go', ariaLabel: '結帳', disabled: checkingOut || !amount || (tender === 'cash' && model.change(received, amount) === null) });
       go.append(icon('check_circle'), node('span', '結帳'));
       go.addEventListener('click', async () => {
-        go.disabled = true;
+        if (checkingOut) return;
+        checkingOut = true;
+        summaryVersion++;
         requestId = requestId || crypto.randomUUID();
-        const { data, error } = await db.rpc('pos_checkout', { p_shift: shiftId, p_request_id: requestId, p_items: model.lines(cart), p_tender: tender, p_received: tender === 'cash' ? received : null });
-        if (error) { say(`✕ ${errorText(error)}`); go.disabled = false; return; }
-        const receipt = node('div', '', { className: 'pos-done pos-receipt' });
-        receipt.append(node('div', `${data.receipt_no}`), node('b', money(data.total)), node('div', tender === 'cash' ? `找零 ${money(data.change)}` : model.TENDERS[tender].label));
-        const print = node('button', '', { type: 'button', className: 'pos-chip', ariaLabel: '列印收據' });
-        print.append(icon('print'));
-        print.addEventListener('click', () => root.print());
-        done.replaceChildren(receipt, print);
         const sold = { ...cart };
-        list.forEach(item => { item.on_hand -= sold[item.id] || 0; });
-        cart = {}; received = null; requestId = null; say('✓'); draw();
+        const saleTender = tender;
+        const args = { p_shift: shiftId, p_request_id: requestId, p_items: model.lines(sold), p_tender: saleTender, p_received: saleTender === 'cash' ? received : null };
+        draw();
+        try {
+          const { data, error } = await db.rpc('pos_checkout', args);
+          if (error) { say(`✕ ${errorText(error)}`); return; }
+          const receipt = node('div', '', { className: 'pos-done pos-receipt' });
+          receipt.append(node('div', `${data.receipt_no}`), node('b', money(data.total)), node('div', saleTender === 'cash' ? `找零 ${money(data.change)}` : model.TENDERS[saleTender].label));
+          const print = node('button', '', { type: 'button', className: 'pos-chip', ariaLabel: '列印收據' });
+          print.append(icon('print'));
+          print.addEventListener('click', () => {
+            document.body.classList.add('pos-print');
+            try { root.print(); } finally { document.body.classList.remove('pos-print'); }
+          });
+          done.replaceChildren(receipt, print);
+          list.forEach(item => { item.on_hand -= sold[item.id] || 0; });
+          cart = {}; received = null; requestId = null;
+          say('✓');
+          await refreshSummary();
+        } catch (error) {
+          say(`✕ ${errorText(error)}`);
+        } finally {
+          checkingOut = false;
+          draw();
+        }
       });
       bar.append(go);
     };
@@ -129,6 +148,7 @@
     closeRow.append(counted, close);
     closeRow.addEventListener('submit', async event => {
       event.preventDefault();
+      if (checkingOut) return;
       const { data, error } = await db.rpc('pos_close_shift', { p_shift: shiftId, p_counted: Math.trunc(counted.valueAsNumber) });
       if (error) { say(`✕ ${errorText(error)}`); return; }
       const diff = model.variance(data.expected_cash, data.counted_cash);
@@ -137,22 +157,44 @@
     });
 
     const sales = node('details');
-    sales.append(node('summary', `本班 ${summary?.sale_count || 0} 筆 · 作廢 ${summary?.void_count || 0}`));
-    (summary?.sales || []).forEach(sale => {
-      const row = node('div', '', { className: `pos-row${sale.voided ? ' pos-void' : ''}` });
-      row.append(node('span', `${sale.receipt_no} ${money(sale.total)}`));
-      if (isAdmin && !sale.voided) {
-        const reason = node('input', '', { placeholder: '作廢原因', maxLength: 100, ariaLabel: '作廢原因' });
-        const button = node('button', '', { type: 'button', className: 'pos-chip', ariaLabel: '作廢' });
-        button.append(icon('undo'));
-        button.addEventListener('click', async () => {
-          const { error } = await db.rpc('pos_void_sale', { p_sale: sale.id, p_reason: reason.value.trim() });
-          if (error) say(`✕ ${errorText(error)}`); else reload();
-        });
-        row.append(reason, button);
+    const renderSummary = current => {
+      counted.placeholder = `應有現金 ${money(current?.expected_cash)}`;
+      sales.replaceChildren(node('summary', `本班 ${current?.sale_count || 0} 筆 · 作廢 ${current?.void_count || 0}`));
+      (current?.sales || []).forEach(sale => {
+        const row = node('div', '', { className: `pos-row${sale.voided ? ' pos-void' : ''}` });
+        row.append(node('span', `${sale.receipt_no} ${money(sale.total)}`));
+        if (isAdmin && !sale.voided) {
+          const reason = node('input', '', { placeholder: '作廢原因', maxLength: 100, ariaLabel: '作廢原因' });
+          const button = node('button', '', { type: 'button', className: 'pos-chip', ariaLabel: '作廢' });
+          button.append(icon('undo'));
+          button.addEventListener('click', async () => {
+            if (checkingOut) return;
+            const { error } = await db.rpc('pos_void_sale', { p_sale: sale.id, p_reason: reason.value.trim() });
+            if (error) say(`✕ ${errorText(error)}`); else reload();
+          });
+          row.append(reason, button);
+        }
+        sales.append(row);
+      });
+    };
+    const refreshSummary = async () => {
+      const version = ++summaryVersion;
+      try {
+        const { data, error } = await db.rpc('pos_shift_summary', { p_shift: shiftId });
+        if (version !== summaryVersion) return;
+        if (error) throw error;
+        renderSummary(data);
+      } catch (error) {
+        if (version !== summaryVersion) return;
+        counted.placeholder = '無法更新應有現金';
+        sales.replaceChildren(node('summary', '無法更新班次摘要'));
+        const retry = node('button', '重新載入摘要', { type: 'button', className: 'pos-chip' });
+        retry.addEventListener('click', refreshSummary);
+        sales.append(retry);
+        say(`✕ ${errorText(error)}`);
       }
-      sales.append(row);
-    });
+    };
+    renderSummary(summary);
     const restock = node('form', '', { className: 'pos-row' });
     if (isAdmin || root.StaffAccess.canAccess(profile, 'inventory.manage')) {
       const pick = node('select', '', { ariaLabel: '補貨商品' });
@@ -163,6 +205,7 @@
       restock.append(pick, qty, add);
       restock.addEventListener('submit', async event => {
         event.preventDefault();
+        if (checkingOut) return;
         const delta = Math.trunc(qty.valueAsNumber);
         const { error } = await db.rpc('pos_restock', { p_item: pick.value, p_delta: delta, p_reason: delta > 0 ? 'restock' : 'adjust' });
         if (error) say(`✕ ${errorText(error)}`); else reload();

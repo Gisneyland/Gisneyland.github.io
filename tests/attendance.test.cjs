@@ -165,3 +165,103 @@ test('stamps are bound to their owner, used only by the owner and every use is l
   assert.match(ui, /電子用印/);
   assert.doesNotMatch(ui, /Math\.random/);
 });
+
+test('check-in links resolve beside admin and a successful signature refreshes the signed list', () => {
+  const ui = read('assets/js/admin-attendance.js');
+  assert.match(ui, /new URL\('\.\.\/checkin\/', document\.baseURI\)/);
+  assert.equal(new URL('../checkin/', 'https://example.test/project/admin/').href, 'https://example.test/project/checkin/');
+  assert.match(ui, /form\.reset\(\); pad\.clear\(\); draw\(\); refreshSigned\(\)/);
+  assert.match(ui, /const refreshSigned = signedSection\(panel, profile\)/);
+});
+
+test('session defaults use a moved occurrence while preserving the original date identity', async () => {
+  class Element {
+    constructor(tag) { this.tag = tag; this.children = []; this.listeners = {}; this.value = ''; this.style = {}; }
+    append(...children) { this.children.push(...children); if (this.tag === 'select' && !this.value && this.children[0]) this.value = this.children[0].value; }
+    replaceChildren(...children) { this.children = []; this.value = ''; this.append(...children); }
+    addEventListener(name, fn) { this.listeners[name] = fn; }
+  }
+  const all = [];
+  const document = { createElement: tag => { const el = new Element(tag); all.push(el); return el; },
+    querySelector: () => null, addEventListener() {} };
+  const occurrence = { series_id: 'series', occurrence_date: '2026-01-05',
+    fields: { event_start: '2026-01-06', event_end: '2026-01-06' } };
+  const window = { StaffAccess: { canAccess: () => false }, SiteCalendarModel: require('../assets/js/calendar-model.js') };
+  vm.runInNewContext(read('assets/js/attendance-model.js'), { window, Date });
+  window.questionnaireSupabase = {
+    from(table) {
+      const query = {
+        select() { return this; }, eq() { return this; }, lte() { return this; }, order() { return this; }, limit() { return this; },
+        maybeSingle: async () => ({ data: occurrence }),
+        then(resolve) {
+          resolve({ data: table === 'site_content' ? [{ id: 'series', title: 'event', content_type: 'event',
+            recurrence_frequency: 'weekly', event_start: '2026-01-05', event_end: '2026-01-05', is_all_day: true }] : [] });
+        }
+      };
+      return query;
+    }
+  };
+  const source = read('assets/js/admin-attendance.js').replace("  document.addEventListener('DOMContentLoaded', () => {",
+    "  root.testSessionsSection = sessionsSection;\n  document.addEventListener('DOMContentLoaded', () => {");
+  vm.runInNewContext(source, { window, document, Date, URL });
+  window.testSessionsSection(new Element('div'), {});
+  await new Promise(resolve => setImmediate(resolve));
+  const date = all.find(el => el.type === 'date');
+  const times = all.filter(el => el.type === 'datetime-local');
+  assert.equal(date.value, '2026-01-05');
+  assert.equal(times[0].value, '2026-01-06T08:00');
+  assert.equal(times[1].value, '2026-01-06T12:00');
+});
+
+function pdfHarness(stamp = false) {
+  const images = [];
+  const calls = [];
+  const ctx = {
+    fillRect() {}, fillText() {}, measureText: text => ({ width: text.length * 20 }),
+    drawImage: (...args) => images.push(args)
+  };
+  const document = {
+    addEventListener() {},
+    createElement(tag) {
+      if (tag === 'canvas') return { getContext: () => ctx, toBlob: callback => callback({ arrayBuffer: async () => new ArrayBuffer(4) }) };
+      return { click() { calls.push('download'); } };
+    }
+  };
+  class Image {
+    set src(value) { this.url = value; this.onload(); }
+  }
+  const window = {
+    StaffAccess: {}, AttendanceModel: {},
+    HealthPdf: { build: () => new Uint8Array([1]) },
+    questionnaireSupabase: {
+      from: () => ({ select() { return this; }, eq() { return this; }, maybeSingle: async () => ({ data: stamp ? { storage_path: 'stamp' } : null }) }),
+      storage: { from: () => ({ createSignedUrl: async () => ({ data: { signedUrl: 'stamp-url' } }) }) },
+      rpc: async () => { calls.push('stamp'); return {}; }
+    }
+  };
+  const source = read('assets/js/admin-attendance.js').replace("  document.addEventListener('DOMContentLoaded', () => {",
+    "  root.testExportPdf = exportPdf;\n  document.addEventListener('DOMContentLoaded', () => {");
+  vm.runInNewContext(source, { window, document, Image, Blob, URL: { createObjectURL: () => 'blob:test', revokeObjectURL() {} } });
+  return { window, images, calls };
+}
+
+test('PDF export renders saved PNG signature and rejects overflow before logging or downloading', async () => {
+  const doc = { id: 'doc', signed_by: 'owner', signed_at: '2026-01-01T00:00:00Z', signing_method: 'electronic',
+    signature: 'data:image/png;base64,abc', field_values: { value: 'ok' },
+    template_snapshot: { authority: 'A', name: 'N', version: 1, fields: [{ key: 'value', label: 'Value' }], layout: { signature_position: 'right' } } };
+  const page = pdfHarness();
+  const output = {};
+  await page.window.testExportPdf(doc, null, 'other', output);
+  assert.equal(page.images.length, 1);
+  assert.equal(page.images[0][0].url, doc.signature);
+  assert.equal(page.images[0][1], 1588 - 120 - 600);
+  assert.deepEqual(page.calls, ['download']);
+  const overflow = pdfHarness(true);
+  await overflow.window.testExportPdf({ ...doc, field_values: { value: 'long\n'.repeat(100) } }, null, 'owner', output);
+  assert.match(output.textContent, /超過單頁/);
+  assert.deepEqual(overflow.calls, []);
+  const invalid = pdfHarness();
+  await invalid.window.testExportPdf({ ...doc, signature: 'data:image/svg+xml,bad' }, null, 'other', output);
+  assert.match(output.textContent, /簽名格式無效/);
+  assert.deepEqual(invalid.calls, []);
+});

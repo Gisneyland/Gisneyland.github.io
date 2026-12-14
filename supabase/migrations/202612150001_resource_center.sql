@@ -124,6 +124,26 @@ on conflict do nothing;
 update public.screening_stock_lots as lot set catalog_item_id = item.id
   from public.catalog_items as item where item.kit_code = lot.kit and lot.catalog_item_id is null;
 
+-- Receipt creates lots through an existing RPC; map new lots without changing
+-- that RPC's signature or overwriting an explicitly assigned product.
+create or replace function public.map_stock_lot_catalog_item()
+returns trigger
+language plpgsql
+security definer
+set search_path = pg_catalog
+as $$
+begin
+  if new.catalog_item_id is null then
+    select item.id into new.catalog_item_id from public.catalog_items as item where item.kit_code = new.kit;
+  end if;
+  return new;
+end;
+$$;
+revoke all on function public.map_stock_lot_catalog_item() from public, anon, authenticated, service_role;
+drop trigger if exists map_stock_lot_catalog_item on public.screening_stock_lots;
+create trigger map_stock_lot_catalog_item before insert on public.screening_stock_lots
+  for each row execute function public.map_stock_lot_catalog_item();
+
 insert into public.finance_accounts (label, kind)
   values ('現金', 'cash'), ('銀行帳戶', 'bank'), ('LINE Pay', 'line_pay') on conflict do nothing;
 

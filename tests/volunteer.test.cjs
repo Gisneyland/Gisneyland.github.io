@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
+const vm = require('node:vm');
 const model = require('../assets/js/volunteer-model.js');
 
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
@@ -114,4 +115,180 @@ test('push tables are private and delivery functions are service-role only', () 
   assert.match(extra, /grant execute on function public\.volunteer_due_notifications\(\), public\.volunteer_mark_notified\(uuid, uuid, text\),\s+public\.volunteer_drop_push\(text\) to service_role/);
   assert.equal((extra.match(/set search_path = pg_catalog/g) || []).length, (extra.match(/security definer/g) || []).length);
   assert.match(read('sw.js'), /addEventListener\('push'/);
+});
+
+class Element {
+  constructor(tag) {
+    this.tag = tag;
+    this.children = [];
+    this.listeners = {};
+    const classes = new Set();
+    this.classList = { add: name => classes.add(name), remove: name => classes.delete(name), contains: name => classes.has(name) };
+  }
+  append(...children) { this.children.push(...children); }
+  prepend(...children) { this.children.unshift(...children); }
+  replaceChildren(...children) { this.children = children; }
+  addEventListener(type, fn) { this.listeners[type] = fn; }
+  hasChildNodes() { return this.children.length > 0; }
+}
+const descendants = element => [element, ...(element.children || []).flatMap(child => typeof child === 'object' ? descendants(child) : [])];
+const find = (element, predicate) => descendants(element).find(predicate);
+const deferred = () => {
+  let resolve;
+  const promise = new Promise(done => { resolve = done; });
+  return { promise, resolve };
+};
+const tick = () => new Promise(resolve => setImmediate(resolve));
+
+function portalHarness(rpc, options = {}) {
+  const document = { body: new Element('body'), createElement: tag => new Element(tag) };
+  const calls = [];
+  const db = {
+    auth: { getSession: async () => ({ data: { session: options.session === undefined ? { user: { id: 'a' } } : options.session } }), signOut: async () => { calls.push('signOut'); } },
+    rpc: async (name, args) => { calls.push([name, args]); return rpc(name, args); }
+  };
+  const root = { questionnaireSupabase: db, VolunteerModel: model, VolunteerBoard: { render() {} } };
+  const location = { reload: () => calls.push('reload') };
+  vm.runInNewContext(read('assets/js/volunteer-portal.js'), { window: root, document, navigator: {}, location, Date: options.Date || Date, Set, WeakMap });
+  return { root, document, db, calls, box: new Element('div') };
+}
+const summary = { name: 'Alice', hours: 2, shifts: 1, badges: [] };
+function portalData(overrides = {}) {
+  return name => ({ data: ({ volunteer_my_summary: summary, volunteer_my_groups: [], volunteer_my_slots: [], volunteer_board: { groups: [] }, volunteer_my_invites: [], ...overrides })[name] });
+}
+
+test('portal invalidation prevents in-flight responses and stale reloads from rendering', async () => {
+  const pending = deferred();
+  const h = portalHarness(name => name === 'volunteer_my_summary' ? pending.promise : portalData()(name));
+  const loading = h.root.VolunteerPortal.start(h.box);
+  await tick();
+  h.root.VolunteerPortal.invalidate(h.box);
+  pending.resolve({ data: summary });
+  await loading;
+  assert.equal(h.box.children.length, 0);
+
+  const pendingGroups = deferred();
+  const h2 = portalHarness(name => name === 'volunteer_my_groups' ? pendingGroups.promise : portalData()(name));
+  const loadingGroups = h2.root.VolunteerPortal.start(h2.box);
+  await tick();
+  h2.root.VolunteerPortal.invalidate(h2.box);
+  pendingGroups.resolve({ data: [] });
+  await loadingGroups;
+  assert.equal(h2.box.children.length, 0);
+
+  const saved = deferred();
+  const h3 = portalHarness(name => name === 'volunteer_join_group' ? saved.promise : portalData({ volunteer_my_groups: [{ id: 'g', label: 'group', my_status: null }] })(name));
+  await h3.root.VolunteerPortal.start(h3.box);
+  const joining = find(h3.box, el => el.ariaLabel === '加入').listeners.click();
+  h3.root.VolunteerPortal.invalidate(h3.box);
+  saved.resolve({ data: null });
+  await joining;
+  assert.equal(h3.box.children.length, 0);
+});
+
+test('invited non-active members can accept invitations and checked-in shifts remain available for checkout', async () => {
+  const now = Date.parse('2026-12-20T07:00:00Z');
+  class Clock extends Date { static now() { return now; } }
+  const groups = ['pending', 'removed', 'active'].map((my_status, index) => ({ id: String(index), label: my_status, my_status, color: 'blue' }));
+  const slots = [
+    { slot_id: 'checkout', event: 'service', group: 'group', my_status: 'confirmed', arrived_at: '2026-12-20T02:00:00Z', starts_at: '2026-12-20T02:00:00Z', ends_at: '2026-12-20T06:00:00Z' },
+    { slot_id: 'expired', event: 'expired', group: 'group', my_status: 'confirmed', arrived_at: '2026-12-19T02:00:00Z', starts_at: '2026-12-19T02:00:00Z', ends_at: '2026-12-19T06:00:00Z' }
+  ];
+  const h = portalHarness(portalData({ volunteer_my_groups: groups, volunteer_my_slots: slots, volunteer_my_invites: ['0', '1', '2'] }), { Date: Clock });
+  await h.root.VolunteerPortal.start(h.box);
+  const buttons = descendants(h.box).filter(el => el.ariaLabel === '加入');
+  assert.equal(buttons.length, 2);
+  await buttons[0].listeners.click();
+  assert.ok(h.calls.some(call => Array.isArray(call) && call[0] === 'volunteer_join_group' && call[1].p_group === '0'));
+  assert.ok(find(h.box, el => el.ariaLabel === '簽退'));
+  assert.equal(find(h.box, el => el.tag === 'strong' && el.textContent?.startsWith('expired')), undefined);
+});
+
+test('registration and error views offer logout', async () => {
+  for (const code of ['42501', 'other']) {
+    const h = portalHarness(() => ({ error: { code } }));
+    await h.root.VolunteerPortal.start(h.box);
+    const logout = find(h.box, el => el.ariaLabel === '登出');
+    assert.ok(logout);
+    await logout.listeners.click();
+    assert.deepEqual(h.calls.slice(-2), ['signOut', 'reload']);
+  }
+});
+
+test('certificate print mode is scoped to the requested print and cleaned up', async () => {
+  const h = portalHarness(portalData({ volunteer_my_summary: { ...summary, badges: [{ earned: true, label: 'badge', color: 'blue', icon: 'star' }] } }));
+  await h.root.VolunteerPortal.start(h.box);
+  const style = find(h.box, el => el.tag === 'style').textContent;
+  assert.match(style, /body\.vp-print \*/);
+  const cert = find(h.box, el => el.className === 'vp-cert');
+  h.root.print = () => {
+    assert.equal(h.document.body.classList.contains('vp-print'), true);
+    assert.equal(cert.classList.contains('vp-print-target'), true);
+  };
+  find(h.box, el => el.ariaLabel === '列印感謝狀').listeners.click();
+  assert.equal(h.document.body.classList.contains('vp-print'), false);
+  assert.equal(cert.classList.contains('vp-print-target'), false);
+});
+
+test('staff board only offers slot creation when events are available', () => {
+  const document = { createElement: tag => new Element(tag) };
+  const root = { VolunteerModel: model };
+  vm.runInNewContext(read('assets/js/volunteer-board.js'), { window: root, document });
+  const group = { id: 'g', label: 'group', access: 'staff', members: [], slots: [] };
+  const box = new Element('div');
+  const ctx = { board: { groups: [group] }, events: [], staff: [], db: {}, reload() {} };
+  root.VolunteerBoard.render(box, ctx);
+  assert.equal(find(box, el => el.ariaLabel === '新增時段'), undefined);
+  ctx.events = [{ id: 'event', title: 'Event' }];
+  root.VolunteerBoard.render(box, ctx);
+  assert.ok(find(box, el => el.ariaLabel === '新增時段'));
+});
+
+test('owner board loads readable events and invalidates pending loads on identity change', async () => {
+  const events = {};
+  const panel = new Element('div');
+  const document = {
+    createElement: tag => new Element(tag),
+    getElementById: () => panel,
+    addEventListener: (name, listener) => { events[name] = listener; }
+  };
+  const pending = deferred();
+  let auth;
+  let eventQueries = 0;
+  let rendered;
+  const db = {
+    auth: { onAuthStateChange: fn => { auth = fn; } },
+    rpc: () => pending.promise,
+    from: () => { eventQueries++; return { select() { return this; }, eq() { return this; }, order() { return this; }, limit: async () => ({ data: [{ id: 'event' }] }) }; }
+  };
+  const root = { questionnaireSupabase: db, StaffAccess: { canAccess: () => false }, VolunteerBoard: { render: (box, ctx) => { rendered = ctx; } } };
+  vm.runInNewContext(read('assets/js/admin-volunteers.js'), { window: root, document, Promise });
+  events.DOMContentLoaded();
+  auth('INITIAL_SESSION', { user: { id: 'a' } });
+  events['staff-profile-ready']({ detail: { approval_status: 'approved', privacy_consent_at: 'yes' } });
+  assert.equal(eventQueries, 1);
+  auth('SIGNED_IN', { user: { id: 'b' } });
+  pending.resolve({ data: { groups: [] } });
+  await tick();
+  assert.equal(rendered, undefined);
+  assert.equal(panel.children.length, 0);
+  events['staff-profile-ready']({ detail: { approval_status: 'approved', privacy_consent_at: 'yes' } });
+  await tick();
+  assert.equal(rendered.events[0].id, 'event');
+});
+
+test('common admin tab selection initializes the volunteer portal', () => {
+  const source = read('assets/js/admin.js');
+  const select = source.slice(source.indexOf('  function selectAdminTab('), source.indexOf('  function cashShortcutTab('));
+  let starts = 0;
+  const panel = new Element('div');
+  const tab = { id: 'admin-tab-my-volunteer', hidden: false, disabled: false, setAttribute() {}, getAttribute: () => 'my-volunteer' };
+  const context = {
+    adminTabs: [tab], document: { getElementById: () => panel },
+    window: { VolunteerPortal: { start: () => { starts++; panel.append(new Element('div')); } } },
+    refreshScreeningPlanOutlook() {}
+  };
+  vm.runInNewContext(`${select}\nselectAdminTab(adminTabs[0]); selectAdminTab(adminTabs[0]);`, context);
+  assert.equal(starts, 1);
+  assert.match(source, /selectAdminTab\(nextTab\)/);
 });

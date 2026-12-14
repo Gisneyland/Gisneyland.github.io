@@ -182,10 +182,9 @@
         if (state === 'variance') {
           const fix = node('button', `依盤點更正（${row.variance > 0 ? '+' : ''}${row.variance}）`, { type: 'button' });
           fix.addEventListener('click', async () => {
-            if (!root.confirm(`將 ${row.lot} 的庫存更正 ${row.variance}？此動作會留下庫存更正紀錄。`)) return;
-            const done = await call(output, 'record_screening_stock', {
-              p_lot_id: row.lot_id, p_action: 'correction', p_quantity: row.variance, p_response_id: null,
-              p_request_id: root.crypto.randomUUID()
+            if (!root.confirm(`依此盤點更正 ${row.lot}？目前顯示差異 ${row.variance}，實際更正數會依最新庫存紀錄計算。`)) return;
+            const done = await call(output, 'apply_screening_stock_count', {
+              p_count_id: row.count_id
             }, '已更正庫存。');
             if (done) { load(); refreshOverview(); }
           });

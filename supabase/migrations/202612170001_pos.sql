@@ -232,7 +232,7 @@ language plpgsql
 security definer
 set search_path = pg_catalog
 as $$
-declare sale_row public.pos_sales%rowtype; line record;
+declare sale_row public.pos_sales%rowtype; shift_id uuid; shift_closed_at timestamptz; line record;
 begin
   if public.require_pos_staff() <> 'administrator' then
     raise exception 'Administrator required' using errcode = '42501';
@@ -240,12 +240,18 @@ begin
   if p_reason is null or char_length(btrim(p_reason)) not between 1 and 100 then
     raise exception 'Void reason required' using errcode = '22023';
   end if;
+  select s.shift_id into shift_id from public.pos_sales as s where s.id = p_sale;
+  if not found then
+    raise exception 'Sale cannot be voided' using errcode = '22023';
+  end if;
+  -- Match checkout and close lock order: shift before sale.
+  select closed_at into shift_closed_at from public.pos_shifts where id = shift_id for update;
+  if not found or shift_closed_at is not null then
+    raise exception 'Shift already closed' using errcode = '22023';
+  end if;
   select * into sale_row from public.pos_sales where id = p_sale for update;
   if not found or sale_row.voided_at is not null then
     raise exception 'Sale cannot be voided' using errcode = '22023';
-  end if;
-  if exists (select 1 from public.pos_shifts where id = sale_row.shift_id and closed_at is not null) then
-    raise exception 'Shift already closed' using errcode = '22023';
   end if;
   update public.pos_sales set voided_at = clock_timestamp(), voided_by = auth.uid(), void_reason = btrim(p_reason)
     where id = p_sale;
@@ -343,7 +349,7 @@ begin
   if public.require_pos_staff() <> 'administrator' and shift_row.opened_by <> auth.uid() then
     raise exception 'Not your shift' using errcode = '42501';
   end if;
-  -- Serialize with checkout, which locks the shift row before inserting sales.
+  -- Serialize with checkout and void, which also lock the shift row.
   expected := shift_row.opening_float + coalesce((select sum(total) from public.pos_sales
     where shift_id = p_shift and voided_at is null and tender = 'cash'), 0);
   update public.pos_shifts set closed_at = clock_timestamp(), closed_by = auth.uid(),

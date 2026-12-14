@@ -220,8 +220,10 @@ language plpgsql
 security definer
 set search_path = pg_catalog
 as $$
-declare slot_row public.volunteer_slots%rowtype; taken integer; result text; previous text;
+declare slot_row public.volunteer_slots%rowtype; slot_group uuid; taken integer; result text; previous text;
 begin
+  select group_id into slot_group from public.volunteer_slots where id = p_slot;
+  perform 1 from public.volunteer_groups where id = slot_group for update;
   select * into slot_row from public.volunteer_slots where id = p_slot and enabled for update;
   if not found or slot_row.ends_at <= clock_timestamp() then
     raise exception 'Slot is not open' using errcode = '22023';
@@ -263,21 +265,24 @@ begin
 end;
 $$;
 
-create or replace function public.volunteer_cancel(p_slot uuid)
+-- Callers already hold the slot lock. Eligibility is checked under that lock,
+-- as membership removal takes the same locks before changing membership.
+create or replace function public.volunteer_promote_waiter(p_slot uuid)
 returns void
 language plpgsql
 security definer
 set search_path = pg_catalog
 as $$
-declare me uuid := public.volunteer_require_profile(); next_up uuid;
+declare next_up uuid;
 begin
-  perform 1 from public.volunteer_slots where id = p_slot for update;
-  update public.volunteer_assignments set status = 'cancelled', hours = null, changed_by = me, changed_at = clock_timestamp()
-    where slot_id = p_slot and volunteer_id = me and status <> 'cancelled';
-  if not found then raise exception 'No active sign-up' using errcode = 'P0002'; end if;
-  -- A freed place goes to the longest-waiting volunteer.
   select a.volunteer_id into next_up from public.volunteer_assignments as a
-    where a.slot_id = p_slot and a.status = 'waitlist' order by a.changed_at limit 1;
+    join public.volunteer_slots as s on s.id = a.slot_id and s.enabled and s.ends_at > clock_timestamp()
+    join public.volunteer_groups as g on g.id = s.group_id and g.enabled
+    where a.slot_id = p_slot and exists (
+      select 1 from public.volunteer_group_members as m
+      join public.volunteer_profiles as v on v.user_id = m.volunteer_id and not v.suspended
+      where m.group_id = s.group_id and m.volunteer_id = a.volunteer_id and m.status = 'active'
+    ) and a.status = 'waitlist' order by a.changed_at limit 1;
   if next_up is not null and (select count(*) from public.volunteer_assignments where slot_id = p_slot and status = 'confirmed')
       < (select needed from public.volunteer_slots where id = p_slot) then
     update public.volunteer_assignments set status = 'confirmed', changed_at = clock_timestamp()
@@ -286,8 +291,49 @@ begin
 end;
 $$;
 
+create or replace function public.volunteer_cancel_assignment(p_slot uuid, p_volunteer uuid, p_actor uuid, p_skip_closed boolean)
+returns boolean
+language plpgsql
+security definer
+set search_path = pg_catalog
+as $$
+declare slot_row public.volunteer_slots%rowtype; slot_group uuid; previous text;
+begin
+  select group_id into slot_group from public.volunteer_slots where id = p_slot;
+  perform 1 from public.volunteer_groups where id = slot_group for update;
+  select * into slot_row from public.volunteer_slots where id = p_slot for update;
+  if not found or slot_row.ends_at <= clock_timestamp() then
+    if p_skip_closed then return false; end if;
+    raise exception 'Slot is not open' using errcode = '22023';
+  end if;
+  select status into previous from public.volunteer_assignments
+    where slot_id = p_slot and volunteer_id = p_volunteer;
+  if previous is null or previous = 'cancelled' then return false; end if;
+  update public.volunteer_assignments set status = 'cancelled', hours = null, hours_source = null,
+    changed_by = p_actor, changed_at = clock_timestamp()
+    where slot_id = p_slot and volunteer_id = p_volunteer;
+  if previous = 'confirmed' then perform public.volunteer_promote_waiter(p_slot); end if;
+  return true;
+end;
+$$;
+
+create or replace function public.volunteer_cancel(p_slot uuid)
+returns void
+language plpgsql
+security definer
+set search_path = pg_catalog
+as $$
+declare me uuid := public.volunteer_require_profile();
+begin
+  if not public.volunteer_cancel_assignment(p_slot, me, me, false) then
+    raise exception 'No active sign-up' using errcode = 'P0002';
+  end if;
+end;
+$$;
+
 revoke all on function public.volunteer_staff_role(uuid), public.volunteer_group_access(uuid, uuid),
   public.volunteer_require_profile(), public.volunteer_place(uuid, uuid, text, uuid),
+  public.volunteer_promote_waiter(uuid), public.volunteer_cancel_assignment(uuid, uuid, uuid, boolean),
   public.volunteer_register(text, text, text), public.volunteer_my_groups(), public.volunteer_join_group(uuid),
   public.volunteer_my_slots(), public.volunteer_signup(uuid), public.volunteer_cancel(uuid)
   from public, anon, authenticated, service_role;

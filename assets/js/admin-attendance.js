@@ -44,26 +44,46 @@
     const opens = node('input', '', { type: 'datetime-local', required: true });
     const closes = node('input', '', { type: 'datetime-local', required: true });
     const form = node('form');
-    form.append(labelled('活動', events), labelled('場次日期', date), labelled('簽到開始', opens),
+    form.append(labelled('活動', events), labelled('原定場次日期（改期時仍填原日期）', date), labelled('簽到開始', opens),
       labelled('簽到結束', closes), node('button', '建立／更新簽到入口', { type: 'submit' }));
     const reasonInput = node('input', '', { maxLength: 500, placeholder: '申請刪除原因' });
     const approvals = node('ul');
     const expiring = node('ul');
     const tabLabel = document.querySelector('#admin-tab-attendance .admin-tab-label');
     let eventRows = new Map();
+    let defaultsRun = 0;
 
     // Defaults follow the selected event so most check-ins need one click.
-    function applyDefaults(resetDate) {
+    async function applyDefaults(resetDate) {
+      const current = ++defaultsRun;
       const event = eventRows.get(events.value);
       if (!event) return;
       if (resetDate || !date.value) date.value = event.event_start || '';
       if (!date.value) return;
-      const window = model.defaultWindow(event, date.value);
+      let override;
+      if (root.SiteCalendarModel.isRecurring(event)) {
+        const result = await client().from('site_content_occurrences').select('series_id,occurrence_date,is_cancelled,fields')
+          .eq('series_id', events.value).eq('occurrence_date', date.value).maybeSingle();
+        if (current !== defaultsRun) return;
+        if (result.error) {
+          opens.value = ''; closes.value = '';
+          output.textContent = '無法讀取場次變更，請手動設定簽到時間。';
+          return;
+        }
+        override = result.data;
+      }
+      const effective = root.SiteCalendarModel.isRecurring(event)
+        ? root.SiteCalendarModel.instanceRecord(event, date.value, override) : event;
+      const effectiveDate = !effective.is_all_day && effective.event_start_at
+        ? root.SiteCalendarModel.dateKey(effective.event_start_at) : effective.event_start;
+      const window = model.defaultWindow(effective, effectiveDate || date.value);
       opens.value = window.opens;
       closes.value = window.closes;
     }
     events.addEventListener('change', () => applyDefaults(true));
     date.addEventListener('change', () => applyDefaults(false));
+    opens.addEventListener('input', () => { defaultsRun += 1; });
+    closes.addEventListener('input', () => { defaultsRun += 1; });
 
     function deletionButton(ids, reason, label) {
       const button = node('button', label, { type: 'button' });
@@ -76,8 +96,8 @@
 
     async function load() {
       const [titles, sessions, records, requests, due] = await Promise.all([
-        client().from('site_content').select('id,title,event_start,event_start_at,event_end_at,is_all_day').eq('content_type', 'event').order('title'),
-        client().from('event_attendance_sessions').select('id,series_id,occurrence_date,entry_token').order('occurrence_date', { ascending: false }).limit(50),
+        client().from('site_content').select('id,title,content_type,event_start,event_end,event_start_at,event_end_at,is_all_day,recurrence_frequency').eq('content_type', 'event').order('title'),
+        client().from('event_attendance_sessions').select('id,series_id,occurrence_date,entry_token,is_valid').order('occurrence_date', { ascending: false }).limit(50),
         client().from('event_attendance_records').select('id,session_id,attendee_name,organization,checked_in_at').order('checked_in_at', { ascending: false }).limit(500),
         client().from('attendance_deletion_requests').select('*').eq('status', 'pending'),
         client().from('event_attendance_records').select('id,attendee_name,retain_until,session_id').lte('retain_until', model.expiringBefore(60)).order('retain_until').limit(500)
@@ -94,8 +114,8 @@
       const names = new Map(titles.data.map(row => [row.id, row.title]));
       const sessionOf = new Map(sessions.data.map(row => [row.id, row]));
       list.replaceChildren(...sessions.data.map(session => {
-        const item = node('li', `${names.get(session.series_id) || '活動'} ${session.occurrence_date}`);
-        const url = new URL('checkin/', document.baseURI);
+        const item = node('li', `${names.get(session.series_id) || '活動'} ${session.occurrence_date}${session.is_valid ? '' : '（場次已變更，請重新設定簽到入口）'}`);
+        const url = new URL('../checkin/', document.baseURI);
         url.searchParams.set('t', session.entry_token);
         item.append(' ', node('a', '簽到網址', { href: url.href }), qrCanvas(url.href));
         const sub = node('ul');
@@ -188,7 +208,7 @@
     return { element, rows: () => [...list.children].map(row => row.value()) };
   }
 
-  function documentsSection(panel, profile) {
+  function documentsSection(panel, profile, refreshSigned) {
     const section = node('section');
     const output = node('p', '', { role: 'status' });
     const select = node('select');
@@ -319,7 +339,7 @@
       if (await run(output, () => client().rpc('sign_health_document', {
         p_template_id: select.value, p_event_id: events.value || null, p_values: values,
         p_signature: pad.toDataURL(), p_method: method.value
-      }), '已簽署並留存；範本之後改版不會影響此文件。')) { form.reset(); pad.clear(); draw(); }
+      }), '已簽署並留存；範本之後改版不會影響此文件。')) { form.reset(); pad.clear(); draw(); refreshSigned(); }
     });
     section.append(node('h3', '衛生局文件簽署（尚未確認電子簽署被接受前，請維持紙本或人工處理）'), form);
 
@@ -371,7 +391,7 @@
   });
 
   // Draws the document on an A4 canvas (2 px per CSS px). The stamp goes in a fixed corner and is captioned as an electronic seal.
-  function renderCanvas(doc, voided, stamp) {
+  function renderCanvas(doc, voided, signature, hasStamp) {
     const layout = doc.template_snapshot.layout || {};
     const landscape = layout.orientation === 'landscape';
     const width = (landscape ? 1123 : 794) * 2;
@@ -382,16 +402,23 @@
     ctx.fillRect(0, 0, width, height);
     ctx.fillStyle = '#000';
     const margin = 120;
+    const bottom = hasStamp ? height - margin - 340 : height - margin;
     let y = margin;
+    const reserve = amount => {
+      if (y + amount > bottom) throw new Error('PDF_OVERFLOW');
+    };
     const line = (text, size, bold) => {
       ctx.font = `${bold ? 'bold ' : ''}${size}px "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif`;
-      let rest = text;
-      while (rest) {
-        let count = rest.length;
-        while (count > 1 && ctx.measureText(rest.slice(0, count)).width > width - margin * 2) count -= 1;
-        y += size * 1.5;
-        ctx.fillText(rest.slice(0, count), margin, y);
-        rest = rest.slice(count);
+      for (let rest of String(text).split(/\r\n|\r|\n/)) {
+        do {
+          let count = rest.length;
+          while (count > 1 && ctx.measureText(rest.slice(0, count)).width > width - margin * 2) count -= 1;
+          if (count && ctx.measureText(rest.slice(0, count)).width > width - margin * 2) throw new Error('PDF_OVERFLOW');
+          reserve(size * 1.5);
+          y += size * 1.5;
+          ctx.fillText(rest.slice(0, count), margin, y);
+          rest = rest.slice(count);
+        } while (rest);
       }
     };
     const snapshot = doc.template_snapshot;
@@ -402,6 +429,15 @@
     line(`簽署方式：${doc.signing_method === 'electronic' ? '電子簽名' : '紙本親簽後掃描留存'}`, 32);
     line(`簽署時間：${new Date(doc.signed_at).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei' })}`, 32);
     line(`文件編號：${doc.id}`, 28);
+    if (signature) {
+      const signatureWidth = Math.min(600, width - margin * 2);
+      const signatureHeight = 200;
+      reserve(signatureHeight + 20);
+      const x = layout.signature_position === 'right' ? width - margin - signatureWidth
+        : layout.signature_position === 'center' ? (width - signatureWidth) / 2 : margin;
+      ctx.drawImage(signature, x, y + 20, signatureWidth, signatureHeight);
+      y += signatureHeight + 20;
+    }
     if (layout.footer) line(layout.footer, 28);
     return { canvas, ctx, width, height, margin, y };
   }
@@ -416,10 +452,21 @@
       const { data: signed } = await client().storage.from('health-document-files').createSignedUrl(stampRow.storage_path, 60);
       if (signed) stampImage = await loadImage(signed.signedUrl).catch(() => null);
       if (!stampImage) { output.textContent = '無法讀取您的印章，未產生 PDF。'; return; }
-      const { error } = await client().rpc('record_stamp_use', { p_document_id: doc.id });
-      if (error) { output.textContent = '無法登記用印，未產生 PDF。'; return; }
     }
-    const page = renderCanvas(doc, voided);
+    let signature = null;
+    if (doc.signature) {
+      if (typeof doc.signature !== 'string' || !doc.signature.startsWith(pngPrefix)) {
+        output.textContent = '簽名格式無效，未產生 PDF。'; return;
+      }
+      signature = await loadImage(doc.signature).catch(() => null);
+      if (!signature) { output.textContent = '無法讀取簽名，未產生 PDF。'; return; }
+    }
+    let page;
+    try { page = renderCanvas(doc, voided, signature, Boolean(stampImage)); }
+    catch (error) {
+      if (error.message !== 'PDF_OVERFLOW') throw error;
+      output.textContent = '文件內容超過單頁 PDF 範圍，請使用輸出／列印功能。'; return;
+    }
     if (stampImage) {
       const size = 280;
       const x = page.width - page.margin - size;
@@ -431,6 +478,10 @@
     }
     const pdf = root.HealthPdf.build(await jpegBytes(page.canvas), page.width, page.height,
       page.width > page.height ? 842 : 595, page.width > page.height ? 595 : 842);
+    if (stampImage) {
+      const { error } = await client().rpc('record_stamp_use', { p_document_id: doc.id });
+      if (error) { output.textContent = '無法登記用印，未產生 PDF。'; return; }
+    }
     const link = node('a', '', { href: URL.createObjectURL(new Blob([pdf], { type: 'application/pdf' })), download: `${doc.id}.pdf` });
     link.click();
     URL.revokeObjectURL(link.href);
@@ -562,8 +613,8 @@
       panel.replaceChildren();
       if (can(profile, 'site_content.manage')) {
         sessionsSection(panel, profile);
-        documentsSection(panel, profile);
-        signedSection(panel, profile);
+        const refreshSigned = signedSection(panel, profile);
+        documentsSection(panel, profile, refreshSigned);
         if (can(profile, 'staff.manage')) stampSection(panel);
       }
     }

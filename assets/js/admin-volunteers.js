@@ -2,16 +2,17 @@
   const node = (tag, text, props) => Object.assign(document.createElement(tag), text ? { textContent: text } : {}, props);
   const client = () => root.questionnaireSupabase;
 
-  async function load(panel, profile) {
+  async function load(panel, profile, isCurrent) {
     const db = client();
     const isManager = profile.account_role === 'administrator' || root.StaffAccess.canAccess(profile, 'site_content.manage');
     const [board, events, staff, badges] = await Promise.all([
       db.rpc('volunteer_board'),
-      isManager ? db.from('site_content').select('id,title').eq('content_type', 'event').order('created_at', { ascending: false }).limit(100) : { data: [] },
+      db.from('site_content').select('id,title').eq('content_type', 'event').order('created_at', { ascending: false }).limit(100),
       isManager ? db.rpc('volunteer_staff_options') : { data: [] },
       isManager ? db.rpc('volunteer_list_badges') : { data: [] }
     ]);
-    const reload = () => load(panel, profile);
+    if (!isCurrent()) return;
+    const reload = () => { if (isCurrent()) load(panel, profile, isCurrent); };
     const body = node('div');
     root.VolunteerBoard.render(body, { db, board: board.data || { groups: [] }, events: events.data || [], staff: staff.data || [], reload });
     const status = node('span', '', { role: 'status' });
@@ -51,11 +52,18 @@
   document.addEventListener('DOMContentLoaded', () => {
     const panel = document.getElementById('volunteers');
     if (!panel || !client() || !root.VolunteerBoard) return;
+    let generation = 0;
     const reset = profile => {
+      const current = ++generation;
       panel.replaceChildren();
-      if (profile?.approval_status === 'approved' && profile.privacy_consent_at) load(panel, profile);
+      if (profile?.approval_status === 'approved' && profile.privacy_consent_at) load(panel, profile, () => generation === current);
     };
     document.addEventListener('staff-profile-ready', event => reset(event.detail));
-    client().auth.onAuthStateChange(event => { if (event === 'SIGNED_OUT') reset(null); });
+    let identity;
+    client().auth.onAuthStateChange((event, session) => {
+      const next = session?.user?.id || null;
+      if (event === 'SIGNED_OUT' || (identity !== undefined && next !== identity)) reset(null);
+      identity = next;
+    });
   });
 })(window);

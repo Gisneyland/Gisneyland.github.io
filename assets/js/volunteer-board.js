@@ -157,7 +157,7 @@
         card.append(edit);
       }
       group.slots.forEach(slot => card.append(slotView(group, slot, ctx, status)));
-      if (group.access === 'staff') card.append(slotForm(group, ctx, status));
+      if (group.access === 'staff' && ctx.events.length) card.append(slotForm(group, ctx, status));
       return card;
     });
     const extra = ctx.board.is_manager ? [node('h3', '新增組別'), groupForm(ctx, status)] : [];

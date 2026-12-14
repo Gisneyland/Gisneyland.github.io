@@ -60,18 +60,34 @@
 
   const list = rows => rows || [];
 
+  async function loadStockLots(db) {
+    const lots = [];
+    let cursor = '';
+    while (true) {
+      let query = db.from('screening_stock_lots').select('id,kit,lot,available,catalog_item_id')
+        .gt('available', 0).order('id').limit(500);
+      if (cursor) query = query.gt('id', cursor);
+      const { data, error } = await query;
+      if (error) return { data: [], error };
+      lots.push(...list(data));
+      if (!data || data.length < 500) return { data: lots };
+      cursor = data[data.length - 1].id;
+    }
+  }
+
   async function load(panel, profile) {
     const db = client();
     const isAdmin = profile.account_role === 'administrator';
     const canProduct = isAdmin || root.StaffAccess.canAccess(profile, 'inventory.manage');
     const canEvents = isAdmin || root.StaffAccess.canAccess(profile, 'site_content.manage');
     const none = { data: [] };
-    const [health, accounts, codes, categories, items, rules, materials, profiles, contents, relations, links] = await Promise.all([
+    const [health, accounts, codes, categories, items, lots, rules, materials, profiles, contents, relations, links] = await Promise.all([
       isAdmin ? db.rpc('get_center_health') : { data: [] },
       isAdmin ? db.from('finance_accounts').select('*').order('label') : { data: [] },
       isAdmin ? db.from('accounting_codes').select('*').order('code') : { data: [] },
       db.from('resource_categories').select('*').order('sort_order').order('label'),
       db.from('catalog_items').select('*').order('label'),
+      canProduct ? loadStockLots(db) : none,
       isAdmin ? db.from('reconciliation_rules').select('*').order('item_kind') : { data: [] },
       canEvents ? db.from('activity_materials').select('*').order('label') : none,
       canEvents ? db.from('activity_profiles').select('*') : none,
@@ -83,6 +99,7 @@
     const eventCategories = list(categories.data).filter(c => c.domain === 'event');
     const reload = () => load(panel, profile);
     const status = node('span', '', { role: 'status' });
+    if (lots.error) status.textContent = `✕ ${lots.error.message}`;
     const sections = {};
     const section = (id, title, glyph) => {
       const el = node('details', '', { id: `rc-${id}`, open: true });
@@ -115,6 +132,21 @@
     if (isAdmin) {
       accountsSection.append(
         chips(list(accounts.data), 'finance_accounts', 'id', a => `${a.label}${a.accounting_code ? ` · ${a.accounting_code}` : ''}`, reload, status),
+        ...list(accounts.data).map(account => {
+          const form = node('form', '', { className: 'rc-add' });
+          const select = node('select', '', { ariaLabel: `${account.label}的會計科目` });
+          const options = [['', '未指定科目'], ...list(codes.data).filter(c => c.enabled || c.code === account.accounting_code)
+            .map(c => [c.code, `${c.code} ${c.label}${c.enabled ? '' : '（已停用）'}`])];
+          options.forEach(([value, label]) => select.append(node('option', label, { value })));
+          select.value = account.accounting_code || '';
+          const save = node('button', '儲存科目', { type: 'submit', className: 'admin-button' });
+          form.append(node('span', account.label), select, save);
+          form.addEventListener('submit', async event => {
+            event.preventDefault();
+            if (await run(status, () => db.from('finance_accounts').update({ accounting_code: select.value || null }).eq('id', account.id))) reload();
+          });
+          return form;
+        }),
         addForm([{ label: '帳戶名稱' }, { label: '類型', options: Object.entries(KINDS) }, { label: '科目', options: codeOptions, required: false }],
           ([label, kind, code]) => db.from('finance_accounts').insert({ label, kind, accounting_code: code || null }), status, reload),
         chips(list(codes.data), 'accounting_codes', 'code', c => `${c.code} ${c.label}`, reload, status),
@@ -148,6 +180,22 @@
             return price !== '' && !sell ? { error: { message: '價格需為 0–999999 整數' } }
               : db.from('catalog_items').insert({ label, unit, category_id: category, ...(sell ? { price: Number(price), sellable: true } : {}) });
           }, status, reload));
+      const activeItems = list(items.data).filter(item => item.enabled);
+      const needsProduct = list(lots.data).filter(lot => !list(items.data).some(item => item.id === lot.catalog_item_id && item.enabled));
+      if (needsProduct.length) productsSection.append(node('h3', '指定庫存批次產品'));
+      productsSection.append(...needsProduct.map(lot => {
+        const form = node('form', '', { className: 'rc-add' });
+        const select = node('select', '', { ariaLabel: `批次 ${lot.kit} ${lot.lot} 的產品`, required: true });
+        select.append(node('option', '選擇產品', { value: '' }), ...activeItems.map(item => node('option', item.label, { value: item.id })));
+        const save = node('button', '指定產品', { type: 'submit', className: 'admin-button', disabled: !activeItems.length });
+        form.append(node('span', `${lot.kit} · ${lot.lot}（${lot.available}）`), select, save);
+        form.addEventListener('submit', async event => {
+          event.preventDefault();
+          if (!select.value) return;
+          if (await run(status, () => db.rpc('assign_stock_lot_item', { p_lot_id: lot.id, p_item_id: select.value }))) reload();
+        });
+        return form;
+      }));
     }
 
     const activitiesSection = section('activities', model.SECTIONS.activities, 'event');
