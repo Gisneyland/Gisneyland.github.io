@@ -57,7 +57,7 @@ test('admin shell exposes the register to staff and loads the model first', () =
   assert.match(read('assets/js/admin.js'), /\['admin-tab-pos', canReceiveCash\]/);
 });
 
-function posHarness() {
+function posHarness(options = {}) {
   const events = {};
   const classes = new Set();
   const element = tag => ({
@@ -69,18 +69,22 @@ function posHarness() {
   const panel = element('section');
   const pending = [];
   const calls = [];
+  let authChange;
   let summary = { expected_cash: 50, sale_count: 0, void_count: 0, sales: [] };
   let summaryError = null;
   const db = {
-    auth: { onAuthStateChange() {} },
+    auth: { onAuthStateChange(handler) { authChange = handler; } },
     rpc(name, args) {
       calls.push({ name, args });
+      const overridden = options.rpc?.(name, args);
+      if (overridden !== undefined) return overridden;
       if (name === 'pos_current_shift') return Promise.resolve({ data: 'shift' });
-      if (name === 'pos_list_items') return Promise.resolve({ data: [{ id: 'item', label: 'Item', price: 100, on_hand: 5 }] });
+      if (name === 'pos_list_items') return Promise.resolve({ data: options.items || [{ id: 'item', label: 'Item', price: 100, on_hand: 5 }] });
       if (name === 'pos_shift_summary') return Promise.resolve(summaryError ? { error: summaryError } : { data: summary });
       if (name === 'pos_checkout') return new Promise(resolve => pending.push(resolve));
       throw new Error(`Unexpected RPC: ${name}`);
-    }
+    },
+    from() { return { select() { return this; }, eq() { return this; }, order() { return this; }, limit() { return options.events?.() || Promise.resolve({ data: [] }); } }; }
   };
   let printing = false;
   const document = {
@@ -97,8 +101,143 @@ function posHarness() {
   const all = (root = panel) => [root, ...root.children.flatMap(all)];
   const find = predicate => all().find(predicate);
   return { panel, pending, calls, classes, find, all, isPrinting: () => printing,
+    profile: detail => events['staff-profile-ready']({ detail }),
+    auth: (event, session) => authChange(event, session),
     setSummary: value => { summary = value; }, setSummaryError: value => { summaryError = value; } };
 }
+
+test('free items can be cleared or checked out with zero cash, but empty carts cannot', async () => {
+  const h = posHarness({ items: [{ id: 'item', label: 'Free', price: 0, on_hand: 5 }] });
+  await nextTurn();
+  assert.equal(h.find(node => node.ariaLabel === '結帳').disabled, true);
+  h.find(node => node.className?.startsWith('pos-tile')).events.click();
+  assert.equal(h.find(node => node.ariaLabel === '清空').disabled, false);
+  assert.equal(h.find(node => node.ariaLabel === '結帳').disabled, false);
+  h.find(node => node.ariaLabel === '清空').events.click();
+  assert.equal(h.find(node => node.ariaLabel === '結帳').disabled, true);
+  h.find(node => node.className?.startsWith('pos-tile')).events.click();
+  const checkout = h.find(node => node.ariaLabel === '結帳').events.click();
+  const args = h.calls.find(call => call.name === 'pos_checkout').args;
+  assert.equal(args.p_received, 0);
+  assert.equal(args.p_tender, 'cash');
+  assert.deepEqual(JSON.parse(JSON.stringify(args.p_items)), [{ item_id: 'item', qty: 1 }]);
+  h.pending.shift()({ data: { receipt_no: 'free', total: 0, change: 0 } });
+  await checkout;
+  assert.equal(h.find(node => node.ariaLabel === '結帳').disabled, true);
+  h.find(node => node.className?.startsWith('pos-tile')).events.click();
+  h.find(node => node.ariaLabel === '轉帳').events.click();
+  const transfer = h.find(node => node.ariaLabel === '結帳').events.click();
+  assert.equal(h.calls.filter(call => call.name === 'pos_checkout')[1].args.p_received, null);
+  h.pending.shift()({ data: { receipt_no: 'free2', total: 0, change: 0 } });
+  await transfer;
+});
+
+test('profile changes invalidate delayed shift and item loads and identity changes clear the panel', async () => {
+  let resolveShift;
+  let resolveItems;
+  let shiftCalls = 0;
+  const h = posHarness({ rpc(name) {
+    if (name === 'pos_current_shift' && ++shiftCalls === 1) return new Promise(resolve => { resolveShift = resolve; });
+    if (name === 'pos_list_items') return new Promise(resolve => { resolveItems = resolve; });
+  } });
+  h.profile({ account_role: 'administrator', approval_status: 'approved', privacy_consent_at: 'now' });
+  await nextTurn();
+  resolveShift({ data: 'old-shift' });
+  await nextTurn();
+  assert.equal(h.calls.filter(call => call.name === 'pos_list_items').length, 1);
+  h.auth('SIGNED_IN', { user: { id: 'first' } });
+  h.auth('SIGNED_IN', { user: { id: 'second' } });
+  resolveItems({ data: [{ id: 'item', label: 'stale', price: 0, on_hand: 1 }] });
+  await nextTurn();
+  assert.equal(h.panel.children.length, 0);
+});
+
+test('auth callbacks compare with the current profile even when the profile arrives first', async () => {
+  let resolveItems;
+  const h = posHarness({ rpc(name) {
+    if (name === 'pos_list_items') return new Promise(resolve => { resolveItems = resolve; });
+  } });
+  h.profile({ user_id: 'old', account_role: 'administrator', approval_status: 'approved', privacy_consent_at: 'now' });
+  await nextTurn();
+  h.auth('INITIAL_SESSION', { user: { id: 'new' } });
+  resolveItems({ data: [{ id: 'item', label: 'stale', price: 0, on_hand: 1 }] });
+  await nextTurn();
+  assert.equal(h.panel.children.length, 0);
+
+  const matching = posHarness();
+  matching.profile({ user_id: 'new', account_role: 'administrator', approval_status: 'approved', privacy_consent_at: 'now' });
+  await nextTurn();
+  matching.auth('INITIAL_SESSION', { user: { id: 'new' } });
+  assert.ok(matching.find(node => node.ariaLabel === '結帳'));
+
+  matching.auth('SIGNED_IN', { user: { id: 'old' } });
+  matching.profile({ user_id: 'new', account_role: 'administrator', approval_status: 'approved', privacy_consent_at: 'now' });
+  await nextTurn();
+  matching.auth('SIGNED_IN', { user: { id: 'new' } });
+  assert.ok(matching.find(node => node.ariaLabel === '結帳'));
+});
+
+test('delayed open-shift events and alerts cannot render after profile reset', async () => {
+  let resolveEvents;
+  let resolveAlerts;
+  let eventsCalls = 0;
+  const h = posHarness({
+    rpc(name) {
+      if (name === 'pos_current_shift') return Promise.resolve({ data: null });
+      if (name === 'pos_open_shift_alerts') return new Promise(resolve => { resolveAlerts = resolve; });
+    },
+    events() {
+      if (++eventsCalls === 1) return new Promise(resolve => { resolveEvents = resolve; });
+      return Promise.resolve({ data: [] });
+    }
+  });
+  await nextTurn();
+  h.profile({ account_role: 'administrator', approval_status: 'approved', privacy_consent_at: 'now' });
+  await nextTurn();
+  resolveEvents({ data: [{ id: 'old', title: 'stale' }] });
+  await nextTurn();
+  assert.equal(h.find(node => node.textContent === 'stale'), undefined);
+  h.auth('SIGNED_OUT', null);
+  resolveAlerts({ data: 2 });
+  await nextTurn();
+  assert.equal(h.panel.children.length, 0);
+});
+
+test('pending mutations and checkout cannot reload or render after profile changes', async () => {
+  let resolveRestock;
+  const h = posHarness({ rpc(name) {
+    if (name === 'pos_restock') return new Promise(resolve => { resolveRestock = resolve; });
+  } });
+  await nextTurn();
+  const restockForm = h.all().find(node => node.tag === 'form' && node.children.some(child => child.ariaLabel === '補貨'));
+  const restockRequest = restockForm.events.submit({ preventDefault() {} });
+  h.find(node => node.className?.startsWith('pos-tile')).events.click();
+  h.find(node => node.ariaLabel === '轉帳').events.click();
+  const checkout = h.find(node => node.ariaLabel === '結帳').events.click();
+  h.profile(null);
+  resolveRestock({ data: null });
+  h.pending.shift()({ data: { receipt_no: 'old', total: 100, change: 0 } });
+  await Promise.all([restockRequest, checkout]);
+  assert.equal(h.panel.children.length, 0);
+  assert.equal(h.calls.filter(call => call.name === 'pos_current_shift').length, 1);
+});
+
+test('a close-shift reload cannot append a notice after the profile is cleared', async () => {
+  let shifts = 0;
+  let resolveReload;
+  const h = posHarness({ rpc(name) {
+    if (name === 'pos_current_shift' && ++shifts === 2) return new Promise(resolve => { resolveReload = resolve; });
+    if (name === 'pos_close_shift') return Promise.resolve({ data: { expected_cash: 50, counted_cash: 50 } });
+  } });
+  await nextTurn();
+  const closeForm = h.all().find(node => node.tag === 'form' && node.children.some(child => child.ariaLabel === '結班'));
+  const close = closeForm.events.submit({ preventDefault() {} });
+  await nextTurn();
+  h.profile(null);
+  resolveReload({ data: null });
+  await close;
+  assert.equal(h.panel.children.length, 0);
+});
 
 test('checkout freezes cart and tender, then refreshes summary without losing receipt', async () => {
   const h = posHarness();

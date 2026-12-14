@@ -68,6 +68,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!allowed) panel.open = false;
     methods = [];
     hasLoaded = false;
+    if (account_id) account_id.replaceChildren(new Option('未指定', ''));
     render();
     showStatus('');
     setBusy(false);
@@ -76,13 +77,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
   async function loadAccounts() {
     const [accounts, links] = await Promise.all([
-      client.from('finance_accounts').select('id,label').eq('enabled', true).order('label'),
+      client.from('finance_accounts').select('id,label,enabled').order('label'),
       client.from('payment_methods').select('id,account_id')
     ]);
     if (accounts.error || links.error) throw accounts.error || links.error;
-    account_id.replaceChildren(new Option('未指定', ''), ...accounts.data.map(row => new Option(row.label, row.id)));
-    const byId = new Map(links.data.map(row => [row.id, row.account_id]));
-    methods = methods.map(item => ({ ...item, account_id: byId.get(item.id) || '' }));
+    return { accounts: accounts.data, links: links.data };
   }
 
   async function load() {
@@ -94,8 +93,21 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       const data = await window.PaymentMethods.load(client, { includeDisabled: true });
       if (version !== sessionVersion) return;
-      methods = data;
-      if (account_id) await loadAccounts();
+      const accountData = account_id ? await loadAccounts() : null;
+      if (version !== sessionVersion) return;
+      if (accountData) {
+        const byId = new Map(accountData.links.map(row => [row.id, row.account_id]));
+        methods = data.map(item => ({ ...item, account_id: byId.get(item.id) || '' }));
+        const linkedIds = new Set(methods.map(item => item.account_id));
+        const options = accountData.accounts.filter(row => row.enabled || linkedIds.has(row.id)).map(row => {
+          const option = new Option(`${row.label}${row.enabled ? '' : '（已停用）'}`, row.id);
+          option.disabled = !row.enabled;
+          return option;
+        });
+        account_id.replaceChildren(new Option('未指定', ''), ...options);
+      } else {
+        methods = data;
+      }
       hasLoaded = true;
       render(selectedId);
       showStatus(`共 ${methods.length} 種付款方式。`);

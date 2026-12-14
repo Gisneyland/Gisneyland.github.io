@@ -223,7 +223,10 @@ as $$
 declare slot_row public.volunteer_slots%rowtype; slot_group uuid; taken integer; result text; previous text;
 begin
   select group_id into slot_group from public.volunteer_slots where id = p_slot;
-  perform 1 from public.volunteer_groups where id = slot_group for update;
+  perform 1 from public.volunteer_groups where id = slot_group and enabled for update;
+  if not found then
+    raise exception 'Slot is not open' using errcode = '22023';
+  end if;
   select * into slot_row from public.volunteer_slots where id = p_slot and enabled for update;
   if not found or slot_row.ends_at <= clock_timestamp() then
     raise exception 'Slot is not open' using errcode = '22023';

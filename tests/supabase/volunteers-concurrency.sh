@@ -136,6 +136,28 @@ reset_assignments
 race "$member" "$cancel" "$manager" "$remove"
 check_result
 
+# A placement waiting behind a group disable must recheck the enabled flag.
+disable="perform public.volunteer_save_group('$grp', '$grp', '#2563eb', '$manager', '', '', false);"
+deny_signup="begin
+  perform public.volunteer_signup('$slot');
+  raise exception 'Signup accepted for disabled group';
+exception when invalid_parameter_value then null; end;"
+deny_placement="begin
+  perform public.volunteer_assign('$slot', '$newcomer', 'confirmed');
+  raise exception 'Assignment accepted for disabled group';
+exception when invalid_parameter_value then null; end;"
+race "$manager" "$disable" "$newcomer" "$deny_signup"
+"${db[@]}" -c "update public.volunteer_groups set enabled = true where id = '$grp'"
+race "$manager" "$disable" "$manager" "$deny_placement"
+"${db[@]}" <<SQL
+do \$\$ begin
+  if exists (select 1 from public.volunteer_assignments where slot_id = '$slot' and volunteer_id = '$newcomer') then
+    raise exception 'Disabled group gained an assignment';
+  end if;
+end \$\$;
+update public.volunteer_groups set enabled = true where id = '$grp';
+SQL
+
 # The previous owner passes the first access check, then blocks behind an
 # ownership change. Both RPCs must recheck after acquiring the group lock.
 revoke_owner="perform public.volunteer_save_group('$grp', '$grp', '#2563eb', '$manager', '', '', true);"

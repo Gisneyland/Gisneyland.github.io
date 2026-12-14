@@ -407,16 +407,16 @@
     const reserve = amount => {
       if (y + amount > bottom) throw new Error('PDF_OVERFLOW');
     };
-    const line = (text, size, bold) => {
+    const line = (text, size, bold, x = margin, lineWidth = width - margin * 2) => {
       ctx.font = `${bold ? 'bold ' : ''}${size}px "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif`;
       for (let rest of String(text).split(/\r\n|\r|\n/)) {
         do {
           let count = rest.length;
-          while (count > 1 && ctx.measureText(rest.slice(0, count)).width > width - margin * 2) count -= 1;
-          if (count && ctx.measureText(rest.slice(0, count)).width > width - margin * 2) throw new Error('PDF_OVERFLOW');
+          while (count > 1 && ctx.measureText(rest.slice(0, count)).width > lineWidth) count -= 1;
+          if (count && ctx.measureText(rest.slice(0, count)).width > lineWidth) throw new Error('PDF_OVERFLOW');
           reserve(size * 1.5);
           y += size * 1.5;
-          ctx.fillText(rest.slice(0, count), margin, y);
+          ctx.fillText(rest.slice(0, count), x, y);
           rest = rest.slice(count);
         } while (rest);
       }
@@ -425,7 +425,23 @@
     if (layout.header) line(layout.header, 32);
     line(`${snapshot.authority}｜${snapshot.name}（v${snapshot.version}）`, 52, true);
     if (voided) line(`已作廢：${voided.reason}`, 36, true);
-    snapshot.fields.forEach(field => line(`${field.label}：${doc.field_values[field.key] || ''}`, 36));
+    if (layout.columns === '2') {
+      const gap = 40;
+      const columnWidth = (width - margin * 2 - gap) / 2;
+      for (let i = 0; i < snapshot.fields.length; i += 2) {
+        const rowStart = y;
+        let rowEnd = y;
+        snapshot.fields.slice(i, i + 2).forEach((field, column) => {
+          y = rowStart;
+          line(`${field.label}：${doc.field_values[field.key] || ''}`, 36, false,
+            margin + column * (columnWidth + gap), columnWidth);
+          rowEnd = Math.max(rowEnd, y);
+        });
+        y = rowEnd;
+      }
+    } else {
+      snapshot.fields.forEach(field => line(`${field.label}：${doc.field_values[field.key] || ''}`, 36));
+    }
     line(`簽署方式：${doc.signing_method === 'electronic' ? '電子簽名' : '紙本親簽後掃描留存'}`, 32);
     line(`簽署時間：${new Date(doc.signed_at).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei' })}`, 32);
     line(`文件編號：${doc.id}`, 28);
@@ -496,8 +512,6 @@
     const form = node('form');
     form.append(node('h3', '工作人員印章（綁定個人；僅本人匯出 PDF 時套用，每次用印皆留紀錄）'),
       labelled('工作人員', staff), labelled('印章圖檔（PNG／JPG，5 MB 以內）', file), node('button', '指派印章', { type: 'submit' }));
-    const { data } = await client().from('admin_profiles').select('user_id,nickname').eq('approval_status', 'approved').order('nickname');
-    staff.replaceChildren(...(data || []).map(row => node('option', row.nickname || row.user_id, { value: row.user_id })));
     form.addEventListener('submit', async event => {
       event.preventDefault();
       const chosen = file.files[0];
@@ -515,6 +529,8 @@
     });
     section.append(form, output);
     panel.append(section);
+    const { data } = await client().from('admin_profiles').select('user_id,nickname').eq('approval_status', 'approved').order('nickname');
+    staff.replaceChildren(...(data || []).map(row => node('option', row.nickname || row.user_id, { value: row.user_id })));
   }
 
   const pngPrefix = 'data:image/png;base64,';
@@ -527,7 +543,8 @@
     const layout = doc.template_snapshot.layout || {};
     const style = page.createElement('style');
     style.textContent = `@page { size: A4 ${layout.orientation === 'landscape' ? 'landscape' : 'portrait'}; }
-      .fields { column-count: ${layout.columns === '2' ? 2 : 1}; }
+      .fields { display: grid; grid-template-columns: repeat(${layout.columns === '2' ? 2 : 1}, minmax(0, 1fr)); column-gap: 20px; }
+      .fields p { overflow-wrap: anywhere; }
       .signature { text-align: ${['center', 'right'].includes(layout.signature_position) ? layout.signature_position : 'left'}; }`;
     page.head.append(style);
     page.title = `${doc.template_snapshot.authority} ${doc.template_snapshot.name}`;

@@ -36,6 +36,8 @@
       if (failure) {
         submit.disabled = false;
         if (failure.code === '23505') {
+          form.reset();
+          pad.clear();
           form.hidden = true;
           return status(output, '此姓名與單位已簽到過，無需重複簽到。');
         }

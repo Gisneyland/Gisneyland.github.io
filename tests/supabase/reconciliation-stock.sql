@@ -24,6 +24,31 @@ end $$;
 
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000e1","role":"authenticated"}', true);
+reset role;
+insert into public.questionnaire_responses (status, response_data)
+values ('submitted', '{"screener":"test","screening_interpretation":["hiv_negative","syphilis_negative"],"hiv_window_period":"1_month"}')
+returning id as response_id \gset
+set local role authenticated;
+select public.set_reconciliation_resolution('stock_unrecorded', :'response_id', 'hiv', true, 'Checked');
+select public.set_reconciliation_resolution('stock_unrecorded', :'response_id', 'syphilis', true, 'Checked');
+reset role;
+update public.questionnaire_responses set response_data = jsonb_set(response_data, '{hiv_window_period}', '"3_months"')
+where id = :'response_id';
+select pg_temp.assert_ok((select not resolved and changed from public.reconciliation_items(null, null)
+  where item_kind = 'stock_unrecorded' and response = :'response_id' and subject_key = 'hiv'),
+  'HIV kit change did not reopen stock exception');
+select pg_temp.assert_ok((select resolved and not changed from public.reconciliation_items(null, null)
+  where item_kind = 'stock_unrecorded' and response = :'response_id' and subject_key = 'syphilis'),
+  'HIV kit change reopened syphilis exception');
+set local role authenticated;
+select public.set_reconciliation_resolution('stock_unrecorded', :'response_id', 'hiv', true, 'Checked again');
+reset role;
+update public.questionnaire_responses set response_data = response_data - 'hiv_window_period'
+where id = :'response_id';
+select pg_temp.assert_ok((select resolved and not changed from public.reconciliation_items(null, null)
+  where item_kind = 'stock_unrecorded' and response = :'response_id' and subject_key = 'hiv'),
+  'Equivalent default HIV kit reopened stock exception');
+set local role authenticated;
 select public.receive_screening_stock('hiv_1_month', 'RECONCILIATION-TEST', 10, null, null, gen_random_uuid()) ->> 'lot_id' as lot_id \gset
 select public.record_screening_stock_count(:'lot_id', 7, gen_random_uuid()) ->> 'count_id' as old_count \gset
 select public.record_screening_stock_count(:'lot_id', 6, gen_random_uuid()) ->> 'count_id' as count_id \gset

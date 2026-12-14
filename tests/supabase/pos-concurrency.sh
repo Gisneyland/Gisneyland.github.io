@@ -3,6 +3,9 @@
 set -euo pipefail
 db=(psql -X -q -v ON_ERROR_STOP=1 "${1:?PostgreSQL connection string required}")
 actor=$("${db[@]}" -Atc 'select gen_random_uuid()')
+category=$("${db[@]}" -Atc 'select gen_random_uuid()')
+item=$("${db[@]}" -Atc 'select gen_random_uuid()')
+request=$("${db[@]}" -Atc 'select gen_random_uuid()')
 
 cleanup() {
   "${db[@]}" <<SQL
@@ -10,6 +13,8 @@ delete from public.pos_stock_movements where actor_id = '$actor';
 delete from public.pos_sale_items where sale_id in (select id from public.pos_sales where cashier_id = '$actor');
 delete from public.pos_sales where cashier_id = '$actor';
 delete from public.pos_shifts where opened_by = '$actor';
+delete from public.catalog_items where id = '$item';
+delete from public.resource_categories where id = '$category';
 delete from auth.users where id = '$actor';
 SQL
 }
@@ -21,6 +26,11 @@ values ('$actor', 'authenticated', 'authenticated', '$actor@example.test',
   '{"nickname":"pos-race","privacy_consent":true,"privacy_notice_version":"staff-privacy-2026-10-v1"}');
 update public.admin_profiles set account_role = 'administrator', approval_status = 'approved', privacy_consent_at = now()
 where user_id = '$actor';
+insert into public.resource_categories (id, domain, label) values ('$category', 'product', '$category');
+insert into public.catalog_items (id, category_id, label, price, sellable)
+values ('$item', '$category', 'Race item', 100, true);
+insert into public.pos_stock_movements (item_id, delta, reason, actor_id)
+values ('$item', 1, 'restock', '$actor');
 insert into public.pos_shifts (opened_by, location, opening_float)
 values ('$actor', 'POS race', 50) returning id as shift_id \gset
 insert into public.pos_sales (shift_id, receipt_no, cashier_id, request_id, tender, total, received)
@@ -59,7 +69,8 @@ SQL
   pid=$!
   for ((i = 0; i < 100; i++)); do
     if [[ $("${db[@]}" -Atc "select exists (select from pg_locks join pg_stat_activity using (pid)
-      where locktype = 'advisory' and granted and application_name = '$leader')") == t ]]; then
+      where locktype = 'advisory' and granted and application_name = '$leader'
+        and classid = 0 and objid = pg_stat_activity.pid::oid and objsubid = 1)") == t ]]; then
       ready=1
       break
     fi
@@ -105,6 +116,34 @@ do \$\$ begin
   if not exists (select from public.pos_shifts where id = '$shift' and expected_cash = 50)
     or not exists (select from public.pos_sales where id = '$sale' and voided_at is not null) then
     raise exception 'Void-first balance is inconsistent';
+  end if;
+end \$\$;
+SQL
+
+# Retry must return the original result, even if it races with a different shift
+# and the first sale consumes the last item.
+"${db[@]}" -c "update public.pos_shifts set closed_at = null, closed_by = null, counted_cash = null, expected_cash = null where id = '$shift'"
+items="[{\"item_id\":\"$item\",\"qty\":1}]"
+race "public.pos_checkout('$shift', '$request', '$items', 'cash', 100)" \
+  "public.pos_checkout('00000000-0000-0000-0000-000000000000', '$request', '$items', 'cash', 100)" 00000
+"${db[@]}" <<SQL
+do \$\$ begin
+  if (select count(*) from public.pos_sales where cashier_id = '$actor' and request_id = '$request') <> 1
+    or (select sum(delta) from public.pos_stock_movements where item_id = '$item') <> 0 then
+    raise exception 'Concurrent retry duplicated the sale or stock movement';
+  end if;
+end \$\$;
+insert into public.pos_stock_movements (item_id, delta, reason, actor_id) values ('$item', 2, 'restock', '$actor');
+select setval('public.pos_receipt_seq', 99999);
+set role authenticated;
+set request.jwt.claims = '{"sub":"$actor","role":"authenticated"}';
+select public.pos_checkout('$shift', gen_random_uuid(), '$items', 'cash', 100);
+select public.pos_checkout('$shift', gen_random_uuid(), '$items', 'cash', 100);
+reset role;
+do \$\$ begin
+  if (select count(*) from public.pos_sales where cashier_id = '$actor'
+    and receipt_no ~ '^P[0-9]{6}-10000[01]$') <> 2 then
+    raise exception 'Six-digit receipt sequence was truncated';
   end if;
 end \$\$;
 SQL

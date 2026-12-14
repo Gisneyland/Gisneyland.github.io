@@ -186,7 +186,9 @@ as $$
         where payment.response_id = r.id and payment.kind = k.kind
           and payment.confirmed_at is not null and payment.refunded_amount < payment.amount
       ) as paid,
-      ''::text as basis
+      case when k.kind = 'hiv' then
+        case when r.response_data ->> 'hiv_window_period' = '1_month' then 'hiv_1_month' else 'hiv_3_months' end
+        else '' end as basis
     from public.questionnaire_responses as r
     cross join kinds as k
     where r.status = 'submitted'

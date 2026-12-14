@@ -26,19 +26,20 @@
     '42501': '沒有權限', '23505': '已有進行中的班次', P0002: '找不到資料'
   }[error.code] || (/Insufficient stock/.test(error.message) ? '庫存不足' : /Open your own shift/.test(error.message) ? '請先開班' : error.message));
 
-  async function load(panel, profile) {
+  async function load(panel, profile, isCurrent, reload, notice) {
     const db = client();
     const isAdmin = profile.account_role === 'administrator';
     const shiftId = (await db.rpc('pos_current_shift')).data;
+    if (!isCurrent()) return;
     const status = node('span', '', { role: 'status' });
     const say = text => { status.textContent = text; };
-    const reload = () => load(panel, profile);
     const head = node('h2', '義賣收銀');
     const guide = node('div', '', { className: 'pos-row' });
     guide.append(...model.GUIDE.map(step => { const chip = node('span', '', { className: 'pos-chip' }); chip.append(icon(step.icon), node('span', step.text)); return chip; }));
 
     if (!shiftId) {
       const events = (await db.from('site_content').select('id,title').eq('content_type', 'event').order('created_at', { ascending: false }).limit(50)).data || [];
+      if (!isCurrent()) return;
       const form = node('form', '', { className: 'pos-row' });
       const place = node('input', '', { placeholder: '攤位／地點', maxLength: 40, required: true, ariaLabel: '攤位或地點' });
       const float = node('input', '', { type: 'number', min: 0, max: 999999, value: 0, required: true, title: '零用金（元）', ariaLabel: '零用金' });
@@ -49,18 +50,22 @@
       form.append(place, float, event, open);
       form.addEventListener('submit', async submitEvent => {
         submitEvent.preventDefault();
+        if (!isCurrent()) return;
         const { error } = await db.rpc('pos_open_shift', { p_location: place.value.trim(), p_float: Math.trunc(float.valueAsNumber) || 0, p_content_id: event.value || null });
+        if (!isCurrent()) return;
         if (error) say(`✕ ${errorText(error)}`); else reload();
       });
       panel.replaceChildren(node('style', STYLE), head, guide, form, status);
+      if (notice) panel.append(node('p', notice));
       if (isAdmin) {
         const alerts = (await db.rpc('pos_open_shift_alerts')).data;
-        if (alerts > 0) panel.append(node('p', `⚠ ${alerts} 個班次超過一天未結`));
+        if (isCurrent() && alerts > 0) panel.append(node('p', `⚠ ${alerts} 個班次超過一天未結`));
       }
       return;
     }
 
     const [{ data: items }, { data: summary }] = await Promise.all([db.rpc('pos_list_items'), db.rpc('pos_shift_summary', { p_shift: shiftId })]);
+    if (!isCurrent()) return;
     const list = (items || []).map(item => ({ ...item, on_hand: Number(item.on_hand) }));
     let cart = {};
     let tender = 'cash';
@@ -74,6 +79,8 @@
 
     const draw = () => {
       const amount = model.total(cart, list);
+      const hasItems = Object.keys(cart).length > 0;
+      const cashReceived = amount === 0 ? 0 : received;
       grid.replaceChildren(...list.map(item => {
         const level = model.stockLevel(item.on_hand - (cart[item.id] || 0));
         const tile = node('button', '', { type: 'button', className: `pos-tile ${model.stockLevel(item.on_hand)}`, style: `background:${item.color}`, disabled: checkingOut || item.on_hand <= 0, ariaLabel: `${item.label} ${money(item.price)}` });
@@ -84,7 +91,7 @@
         return tile;
       }));
       bar.replaceChildren(node('span', money(amount), { className: 'pos-total' }));
-      const undo = node('button', '', { type: 'button', ariaLabel: '清空', disabled: checkingOut || !amount });
+      const undo = node('button', '', { type: 'button', ariaLabel: '清空', disabled: checkingOut || !hasItems });
       undo.append(icon('delete_sweep'));
       undo.addEventListener('click', () => { if (checkingOut) return; cart = {}; received = null; requestId = null; draw(); });
       bar.append(undo);
@@ -103,19 +110,20 @@
         const given = model.change(received, amount);
         if (given !== null) bar.append(node('span', `找 ${money(given)}`));
       }
-      const go = node('button', '', { type: 'button', className: 'go', ariaLabel: '結帳', disabled: checkingOut || !amount || (tender === 'cash' && model.change(received, amount) === null) });
+      const go = node('button', '', { type: 'button', className: 'go', ariaLabel: '結帳', disabled: checkingOut || !hasItems || (tender === 'cash' && model.change(cashReceived, amount) === null) });
       go.append(icon('check_circle'), node('span', '結帳'));
       go.addEventListener('click', async () => {
-        if (checkingOut) return;
+        if (!isCurrent() || checkingOut || !hasItems || (tender === 'cash' && model.change(cashReceived, amount) === null)) return;
         checkingOut = true;
         summaryVersion++;
         requestId = requestId || crypto.randomUUID();
         const sold = { ...cart };
         const saleTender = tender;
-        const args = { p_shift: shiftId, p_request_id: requestId, p_items: model.lines(sold), p_tender: saleTender, p_received: saleTender === 'cash' ? received : null };
+        const args = { p_shift: shiftId, p_request_id: requestId, p_items: model.lines(sold), p_tender: saleTender, p_received: saleTender === 'cash' ? cashReceived : null };
         draw();
         try {
           const { data, error } = await db.rpc('pos_checkout', args);
+          if (!isCurrent()) return;
           if (error) { say(`✕ ${errorText(error)}`); return; }
           const receipt = node('div', '', { className: 'pos-done pos-receipt' });
           receipt.append(node('div', `${data.receipt_no}`), node('b', money(data.total)), node('div', saleTender === 'cash' ? `找零 ${money(data.change)}` : model.TENDERS[saleTender].label));
@@ -131,10 +139,10 @@
           say('✓');
           await refreshSummary();
         } catch (error) {
-          say(`✕ ${errorText(error)}`);
+          if (isCurrent()) say(`✕ ${errorText(error)}`);
         } finally {
           checkingOut = false;
-          draw();
+          if (isCurrent()) draw();
         }
       });
       bar.append(go);
@@ -148,12 +156,12 @@
     closeRow.append(counted, close);
     closeRow.addEventListener('submit', async event => {
       event.preventDefault();
-      if (checkingOut) return;
+      if (!isCurrent() || checkingOut) return;
       const { data, error } = await db.rpc('pos_close_shift', { p_shift: shiftId, p_counted: Math.trunc(counted.valueAsNumber) });
+      if (!isCurrent()) return;
       if (error) { say(`✕ ${errorText(error)}`); return; }
       const diff = model.variance(data.expected_cash, data.counted_cash);
-      await reload();
-      panel.append(node('p', diff === 0 ? '✓ 帳實相符' : `⚠ 差額 ${diff > 0 ? '+' : ''}${money(diff)}`));
+      await reload(diff === 0 ? '✓ 帳實相符' : `⚠ 差額 ${diff > 0 ? '+' : ''}${money(diff)}`);
     });
 
     const sales = node('details');
@@ -168,8 +176,9 @@
           const button = node('button', '', { type: 'button', className: 'pos-chip', ariaLabel: '作廢' });
           button.append(icon('undo'));
           button.addEventListener('click', async () => {
-            if (checkingOut) return;
+            if (!isCurrent() || checkingOut) return;
             const { error } = await db.rpc('pos_void_sale', { p_sale: sale.id, p_reason: reason.value.trim() });
+            if (!isCurrent()) return;
             if (error) say(`✕ ${errorText(error)}`); else reload();
           });
           row.append(reason, button);
@@ -178,14 +187,15 @@
       });
     };
     const refreshSummary = async () => {
+      if (!isCurrent()) return;
       const version = ++summaryVersion;
       try {
         const { data, error } = await db.rpc('pos_shift_summary', { p_shift: shiftId });
-        if (version !== summaryVersion) return;
+        if (!isCurrent() || version !== summaryVersion) return;
         if (error) throw error;
         renderSummary(data);
       } catch (error) {
-        if (version !== summaryVersion) return;
+        if (!isCurrent() || version !== summaryVersion) return;
         counted.placeholder = '無法更新應有現金';
         sales.replaceChildren(node('summary', '無法更新班次摘要'));
         const retry = node('button', '重新載入摘要', { type: 'button', className: 'pos-chip' });
@@ -205,23 +215,39 @@
       restock.append(pick, qty, add);
       restock.addEventListener('submit', async event => {
         event.preventDefault();
-        if (checkingOut) return;
+        if (!isCurrent() || checkingOut) return;
         const delta = Math.trunc(qty.valueAsNumber);
         const { error } = await db.rpc('pos_restock', { p_item: pick.value, p_delta: delta, p_reason: delta > 0 ? 'restock' : 'adjust' });
+        if (!isCurrent()) return;
         if (error) say(`✕ ${errorText(error)}`); else reload();
       });
     }
     panel.replaceChildren(node('style', STYLE), head, node('p', `${summary?.location || ''}`), guide, grid, done, bar, sales, restock, closeRow, status);
+    if (notice) panel.append(node('p', notice));
   }
 
   document.addEventListener('DOMContentLoaded', () => {
     const panel = document.getElementById('pos');
     if (!panel || !client() || !model) return;
+    let generation = 0;
+    let profileIdentity = null;
+    const start = (profile, notice) => {
+      const current = ++generation;
+      const isCurrent = () => generation === current;
+      return load(panel, profile, isCurrent, message => isCurrent() ? start(profile, message) : undefined, notice);
+    };
     const reset = profile => {
+      generation++;
+      profileIdentity = profile?.user_id || null;
       panel.replaceChildren();
-      if (profile?.approval_status === 'approved' && profile.privacy_consent_at) load(panel, profile);
+      if (profile?.approval_status === 'approved' && profile.privacy_consent_at) start(profile);
     };
     document.addEventListener('staff-profile-ready', event => reset(event.detail));
-    client().auth.onAuthStateChange(event => { if (event === 'SIGNED_OUT') reset(null); });
+    let identity;
+    client().auth.onAuthStateChange((event, session) => {
+      const next = session?.user?.id || null;
+      if (event === 'SIGNED_OUT' || (profileIdentity ? next !== profileIdentity : identity !== undefined && next !== identity)) reset(null);
+      identity = next;
+    });
   });
 })(window);

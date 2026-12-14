@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
+const vm = require('node:vm');
 const model = require('../assets/js/reconciliation-model.js');
 
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
@@ -43,6 +44,49 @@ test('report lines include open items and never questionnaire content', () => {
   assert.match(text, /已有判讀但未登記庫存領用 2/);
   assert.equal(model.openTotal(report), 3);
   assert.doesNotMatch(text, /問卷 #/);
+});
+
+test('printing a report copies only the aggregate report to a separate document', async () => {
+  const element = tag => ({
+    tag, children: [], events: {},
+    append(...children) { this.children.push(...children); },
+    prepend(...children) { this.children.unshift(...children); },
+    replaceChildren(...children) { this.children = children; },
+    addEventListener(name, fn) { this.events[name] = fn; },
+    cloneNode() { const clone = element(this.tag); clone.children = this.children.map(child => ({ textContent: child.textContent })); return clone; }
+  });
+  const panel = element('section');
+  const document = Object.assign(element('document'), { createElement: element, getElementById: () => panel });
+  const printedBody = element('body');
+  let printed = false;
+  const db = {
+    auth: { onAuthStateChange() {} },
+    rpc(name) {
+      const data = name === 'list_reconciliation_items' ? { items: [], total: 0 }
+        : name === 'get_reconciliation_overview' ? {}
+          : name === 'get_reconciliation_report' ? {
+            month: '2026-11-01', screenings: {}, stock: [], line_pay: {}, cash: {}, open_items: {}, stock_counts: {}
+          } : [];
+      return Promise.resolve({ data });
+    }
+  };
+  const window = {
+    questionnaireSupabase: db, ReconciliationModel: model, StaffAccess: { canAccess: () => false },
+    open: () => ({ document: { body: printedBody }, focus() {}, print() { printed = true; } })
+  };
+  vm.runInNewContext(ui, { document, window });
+  document.events.DOMContentLoaded();
+  document.events['staff-profile-ready']({ detail: {
+    approval_status: 'approved', privacy_consent_at: 'yes', account_role: 'administrator'
+  } });
+  const report = panel.children.find(section => section.children[0].textContent === '去識別化月報與月結');
+  await report.children.find(child => child.textContent === '產生月報').events.click();
+  report.children.find(child => child.textContent === '列印').events.click();
+  assert.equal(printed, true);
+  assert.equal(printedBody.children.length, 1);
+  assert.equal(printedBody.children[0].tag, 'ul');
+  assert.ok(printedBody.children[0].children.length > 0);
+  assert.equal(printedBody.children[0].children.some(child => /問卷 #|收據/.test(child.textContent)), false);
 });
 
 test('reconciliation SQL exposes only definer functions with locked-down grants', () => {

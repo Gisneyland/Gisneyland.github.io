@@ -34,16 +34,17 @@ test('signature pad returns an empty string until drawn and clears', () => {
 
 function checkinPage(rpc, search = '?t=abc') {
   const elements = {
-    form: { hidden: false, elements: { name: { value: 'A' }, organization: { value: '' } }, reset() { this.wasReset = true; }, reportValidity: () => true, listeners: {},
+    form: { hidden: false, elements: { name: { value: 'A' }, organization: { value: 'Org' } }, reset() { this.wasReset = true; this.elements.name.value = ''; this.elements.organization.value = ''; }, reportValidity: () => true, listeners: {},
       addEventListener(name, fn) { this.listeners[name] = fn; },
       querySelector: selector => selector === 'canvas' ? fakeCanvas() : { disabled: false, addEventListener() {} } },
     status: {}, event: {}
   };
   elements.form.querySelector = selector => selector === 'canvas' ? fakeCanvas() : { disabled: false, addEventListener() {} };
   let ready;
+  const pad = { clears: 0, clear() { this.clears++; }, toDataURL: () => 'signature' };
   const window = {
     questionnaireSupabase: { rpc },
-    SignaturePad: { create: () => ({ clear() {}, toDataURL: () => '' }) }
+    SignaturePad: { create: () => pad }
   };
   const document = {
     addEventListener: (name, fn) => { ready = fn; },
@@ -52,7 +53,7 @@ function checkinPage(rpc, search = '?t=abc') {
   vm.runInNewContext(read('assets/js/attendance-checkin.js'), {
     window, document, location: { search }, URLSearchParams, crypto: { randomUUID: () => 'req-1' }
   });
-  return { elements, start: () => ready() };
+  return { elements, pad, start: () => ready() };
 }
 
 test('check-in form stays hidden outside the window', async () => {
@@ -76,7 +77,23 @@ test('check-in submits once with a stable request id and clears the shared devic
   assert.equal(calls[1][0], 'submit_event_attendance');
   assert.equal(calls[1][1].p_request_id, 'req-1');
   assert.equal(page.elements.form.wasReset, true);
+  assert.equal(page.pad.clears, 1);
   assert.equal(page.elements.form.hidden, true);
+});
+
+test('duplicate check-in clears shared-device data, while retryable errors preserve it', async () => {
+  for (const [code, cleared] of [['23505', true], ['53400', false]]) {
+    const page = checkinPage(async name => name === 'get_attendance_entry'
+      ? { data: [{ title: 'E', occurrence_date: '2026-12-12', is_open: true }] }
+      : { error: { code } });
+    await page.start();
+    await page.elements.form.listeners.submit({ preventDefault() {} });
+    assert.equal(page.elements.form.hidden, cleared);
+    assert.equal(page.elements.form.elements.name.value, cleared ? '' : 'A');
+    assert.equal(page.elements.form.elements.organization.value, cleared ? '' : 'Org');
+    assert.equal(page.pad.clears, cleared ? 1 : 0);
+    assert.match(page.elements.status.textContent, cleared ? /已簽到過/ : /稍候/);
+  }
 });
 
 test('check-in without a token never calls the server', async () => {
@@ -213,11 +230,61 @@ test('session defaults use a moved occurrence while preserving the original date
   assert.equal(times[1].value, '2026-01-06T12:00');
 });
 
+test('pending stamp sections cannot reappear after a profile change or sign-out', async () => {
+  class Element {
+    constructor(tag) { this.tag = tag; this.children = []; this.style = {}; this.value = ''; }
+    append(...children) { this.children.push(...children); }
+    replaceChildren(...children) { this.children = children; }
+    addEventListener() {}
+  }
+  const panel = new Element('div');
+  const handlers = {};
+  const document = {
+    createElement: tag => new Element(tag), querySelector: () => null,
+    getElementById: () => panel, addEventListener: (name, fn) => { handlers[name] = fn; }
+  };
+  const pending = [];
+  let authChange;
+  const never = new Promise(() => {});
+  const window = {
+    StaffAccess: { canAccess: (profile, permission) => Boolean(profile?.[permission]) },
+    AttendanceModel: { TYPES: [], PREFILLS: {}, expiringBefore: () => '' },
+    SignaturePad: { create: () => ({ clear() {} }) },
+    questionnaireSupabase: {
+      auth: { onAuthStateChange: fn => { authChange = fn; } },
+      from(table) {
+        const result = table === 'admin_profiles' ? new Promise(resolve => pending.push(resolve)) : never;
+        const query = { select() { return this; }, eq() { return this; }, lte() { return this; },
+          order() { return this; }, limit() { return this; }, then: result.then.bind(result) };
+        return query;
+      }
+    }
+  };
+  vm.runInNewContext(read('assets/js/admin-attendance.js'), { window, document });
+  handlers.DOMContentLoaded();
+  const admin = { 'site_content.manage': true, 'staff.manage': true };
+  const staff = { 'site_content.manage': true };
+  const hasStamp = () => panel.children.some(section => section.children.some(child =>
+    child.children?.some(item => item.textContent?.includes('工作人員印章'))));
+  handlers['staff-profile-ready']({ detail: admin });
+  assert.equal(hasStamp(), true);
+  handlers['staff-profile-ready']({ detail: staff });
+  pending[0]({ data: [{ user_id: 'a', nickname: 'A' }] });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(hasStamp(), false);
+  handlers['staff-profile-ready']({ detail: admin });
+  authChange('SIGNED_OUT');
+  pending[1]({ data: [{ user_id: 'b', nickname: 'B' }] });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(panel.children.length, 0);
+});
+
 function pdfHarness(stamp = false) {
   const images = [];
   const calls = [];
+  const text = [];
   const ctx = {
-    fillRect() {}, fillText() {}, measureText: text => ({ width: text.length * 20 }),
+    fillRect() {}, fillText: (...args) => text.push(args), measureText: text => ({ width: text.length * 20 }),
     drawImage: (...args) => images.push(args)
   };
   const document = {
@@ -242,7 +309,7 @@ function pdfHarness(stamp = false) {
   const source = read('assets/js/admin-attendance.js').replace("  document.addEventListener('DOMContentLoaded', () => {",
     "  root.testExportPdf = exportPdf;\n  document.addEventListener('DOMContentLoaded', () => {");
   vm.runInNewContext(source, { window, document, Image, Blob, URL: { createObjectURL: () => 'blob:test', revokeObjectURL() {} } });
-  return { window, images, calls };
+  return { window, images, calls, text };
 }
 
 test('PDF export renders saved PNG signature and rejects overflow before logging or downloading', async () => {
@@ -264,4 +331,69 @@ test('PDF export renders saved PNG signature and rejects overflow before logging
   await invalid.window.testExportPdf({ ...doc, signature: 'data:image/svg+xml,bad' }, null, 'other', output);
   assert.match(output.textContent, /簽名格式無效/);
   assert.deepEqual(invalid.calls, []);
+});
+
+test('PDF export lays out two-column fields with wrapping and reserves the taller row', async () => {
+  const doc = { id: 'doc', signed_by: 'owner', signed_at: '2026-01-01T00:00:00Z', signing_method: 'electronic',
+    field_values: { a: 'x'.repeat(40), b: 'short', c: 'short', d: 'z'.repeat(40), e: 'last' },
+    template_snapshot: { authority: 'A', name: 'N', version: 1,
+      fields: [{ key: 'a', label: 'First' }, { key: 'b', label: 'Second' }, { key: 'c', label: 'Third' },
+        { key: 'd', label: 'Fourth' }, { key: 'e', label: 'Fifth' }],
+      layout: { columns: '2', footer: 'Footer' } } };
+  const page = pdfHarness();
+  await page.window.testExportPdf(doc, null, 'other', {});
+  const first = page.text.find(row => row[0].startsWith('First：'));
+  const second = page.text.find(row => row[0].startsWith('Second：'));
+  const third = page.text.find(row => row[0].startsWith('Third：'));
+  const continuation = page.text.find(row => /^x+$/.test(row[0]));
+  const fourth = page.text.find(row => row[0].startsWith('Fourth：'));
+  const fourthContinuation = page.text.find(row => /^z+$/.test(row[0]));
+  const fifth = page.text.find(row => row[0].startsWith('Fifth：'));
+  assert.ok(second[1] > first[1]);
+  assert.equal(second[2], first[2]);
+  assert.ok(continuation[2] > first[2]);
+  assert.ok(third[2] > continuation[2]);
+  assert.equal(third[1], first[1]);
+  assert.equal(fourth[1], second[1]);
+  assert.equal(fourth[2], third[2]);
+  assert.ok(fourthContinuation[2] > fourth[2]);
+  assert.equal(fifth[1], first[1]);
+  assert.ok(fifth[2] > fourthContinuation[2]);
+  assert.ok(page.text.find(row => row[0] === 'Footer')[2] > fifth[2]);
+  for (const row of [first, second, third, fourth, continuation, fourthContinuation, fifth]) {
+    assert.ok(row[0].length * 20 <= (1588 - 240 - 40) / 2);
+  }
+  assert.deepEqual(page.calls, ['download']);
+  const single = pdfHarness();
+  await single.window.testExportPdf({ ...doc, template_snapshot: { ...doc.template_snapshot, layout: {} } }, null, 'other', {});
+  const singleFirst = single.text.find(row => row[0].startsWith('First：'));
+  const singleSecond = single.text.find(row => row[0].startsWith('Second：'));
+  assert.equal(singleFirst[1], singleSecond[1]);
+  assert.ok(singleSecond[2] > singleFirst[2]);
+  const overflow = pdfHarness(true);
+  const output = {};
+  await overflow.window.testExportPdf({ ...doc, field_values: { ...doc.field_values, b: 'long\n'.repeat(100) } }, null, 'owner', output);
+  assert.match(output.textContent, /超過單頁/);
+  assert.deepEqual(overflow.calls, []);
+});
+
+test('print layout uses the same row-major field ordering as the PDF', () => {
+  class Element {
+    constructor(tag) { this.tag = tag; this.children = []; }
+    append(...children) { this.children.push(...children); }
+  }
+  const page = { head: new Element('head'), body: new Element('body'), createElement: tag => new Element(tag) };
+  let printed = false;
+  const window = { StaffAccess: {}, AttendanceModel: {}, open: () => ({ document: page, print() { printed = true; } }) };
+  const document = { addEventListener() {} };
+  const source = read('assets/js/admin-attendance.js').replace("  document.addEventListener('DOMContentLoaded', () => {",
+    "  root.testPrintDocument = printDocument;\n  document.addEventListener('DOMContentLoaded', () => {");
+  vm.runInNewContext(source, { window, document });
+  window.testPrintDocument({ id: 'doc', signed_at: '2026-01-01T00:00:00Z', field_values: {},
+    template_snapshot: { authority: 'A', name: 'N', version: 1, layout: { columns: '2' },
+      fields: [{ key: 'a', label: 'First' }, { key: 'b', label: 'Second' }, { key: 'c', label: 'Third' }] } }, null);
+  assert.equal(printed, true);
+  assert.match(page.head.children[0].textContent, /grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
+  const fields = page.body.children.find(element => element.className === 'fields');
+  assert.deepEqual(fields.children.map(element => element.textContent), ['First：', 'Second：', 'Third：']);
 });

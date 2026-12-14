@@ -142,7 +142,14 @@
       return result && { start, report: result.data };
     }
     view.addEventListener('click', fetchReport);
-    print.addEventListener('click', () => root.print());
+    print.addEventListener('click', () => {
+      const win = root.open('', '_blank');
+      if (!win) { output.textContent = '無法開啟列印視窗，請允許彈出視窗。'; return; }
+      win.document.title = '去識別化月報';
+      win.document.body.append(body.cloneNode(true));
+      win.focus();
+      win.print();
+    });
     close.addEventListener('click', async () => {
       const current = await fetchReport();
       if (!current) return;

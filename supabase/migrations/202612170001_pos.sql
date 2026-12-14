@@ -169,6 +169,8 @@ begin
     raise exception 'Invalid sale' using errcode = '22023';
   end if;
 
+  -- Retries must wait before checking for an existing sale, even across shifts.
+  perform pg_advisory_xact_lock(hashtextextended(actor::text || ':' || p_request_id::text, 0));
   select * into existing from public.pos_sales where cashier_id = actor and request_id = p_request_id;
   if found then
     return jsonb_build_object('sale_id', existing.id, 'receipt_no', existing.receipt_no, 'total', existing.total,
@@ -206,8 +208,9 @@ begin
     raise exception 'Received cash is below the total' using errcode = '22023';
   end if;
 
+  receipt := nextval('public.pos_receipt_seq')::text;
   receipt := 'P' || to_char(clock_timestamp() at time zone 'Asia/Taipei', 'YYMMDD') || '-'
-    || lpad(nextval('public.pos_receipt_seq')::text, 5, '0');
+    || lpad(receipt, greatest(5, length(receipt)), '0');
   insert into public.pos_sales (shift_id, receipt_no, cashier_id, request_id, tender, total, received)
     values (p_shift, receipt, actor, p_request_id, p_tender, total, case when p_tender = 'cash' then p_received end)
     returning id into sale_id;

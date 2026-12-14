@@ -44,6 +44,16 @@ end $$;
 
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"10000000-0000-0000-0000-000000000002","role":"authenticated"}', true);
+reset role;
+update public.volunteer_groups set enabled = false where id = '20000000-0000-0000-0000-000000000001';
+set local role authenticated;
+select pg_temp.expect_state('22023', $$select public.volunteer_signup('40000000-0000-0000-0000-000000000005')$$);
+select set_config('request.jwt.claims', '{"sub":"10000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+select pg_temp.expect_state('22023', $$select public.volunteer_assign('40000000-0000-0000-0000-000000000005','10000000-0000-0000-0000-000000000007','confirmed')$$);
+reset role;
+update public.volunteer_groups set enabled = true where id = '20000000-0000-0000-0000-000000000001';
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"10000000-0000-0000-0000-000000000002","role":"authenticated"}', true);
 select pg_temp.expect_state('22023', $$select public.volunteer_cancel('40000000-0000-0000-0000-000000000001')$$);
 select pg_temp.expect_state('42501', $$select public.volunteer_promote_waiter('40000000-0000-0000-0000-000000000003')$$);
 select pg_temp.expect_state('42501', $$select public.volunteer_assign('40000000-0000-0000-0000-000000000004','10000000-0000-0000-0000-000000000002','cancelled')$$);

@@ -16,15 +16,17 @@
     @media(prefers-reduced-motion:reduce){.rc-chip:active,.rc-card:active{transform:none}}
     .rc-bar{height:.5rem;border-radius:1rem;background:rgba(127,127,127,.25);overflow:hidden}.rc-bar i{display:block;height:100%;background:#16a34a}`;
 
-  async function run(status, task) {
+  async function runTask(status, task, isCurrent, isIdentityCurrent) {
+    if (!isCurrent()) return false;
     status.textContent = '…';
     const { error } = await task();
-    status.textContent = error ? `✕ ${error.code === '23505' ? '重複' : error.code === '42501' ? '沒有權限' : error.message}` : '✓';
+    if (!isIdentityCurrent()) return false;
+    if (isCurrent()) status.textContent = error ? `✕ ${error.code === '23505' ? '重複' : error.code === '42501' ? '沒有權限' : error.message}` : '✓';
     return !error;
   }
 
   // Chip list: tap toggles enabled, so retiring never deletes referenced rows.
-  function chips(rows, table, key, labelOf, reload, status, colorOf) {
+  function chips(rows, table, key, labelOf, reload, status, run, colorOf) {
     const wrap = node('div');
     wrap.append(...rows.map(row => {
       const chip = node('button', '', { type: 'button', className: `rc-chip${row.enabled ? '' : ' off'}`, title: row.enabled ? '點一下停用' : '點一下啟用' });
@@ -38,7 +40,7 @@
     return wrap;
   }
 
-  function addForm(fields, submit, status, reload) {
+  function addForm(fields, submit, status, reload, run) {
     const form = node('form', '', { className: 'rc-add' });
     const inputs = fields.map(field => {
       const input = field.options
@@ -60,7 +62,7 @@
 
   const list = rows => rows || [];
 
-  async function loadStockLots(db) {
+  async function loadStockLots(db, isCurrent) {
     const lots = [];
     let cursor = '';
     while (true) {
@@ -68,6 +70,7 @@
         .gt('available', 0).order('id').limit(500);
       if (cursor) query = query.gt('id', cursor);
       const { data, error } = await query;
+      if (!isCurrent()) return { data: [] };
       if (error) return { data: [], error };
       lots.push(...list(data));
       if (!data || data.length < 500) return { data: lots };
@@ -75,7 +78,7 @@
     }
   }
 
-  async function load(panel, profile) {
+  async function load(panel, profile, isCurrent, isIdentityCurrent, reload) {
     const db = client();
     const isAdmin = profile.account_role === 'administrator';
     const canProduct = isAdmin || root.StaffAccess.canAccess(profile, 'inventory.manage');
@@ -87,7 +90,7 @@
       isAdmin ? db.from('accounting_codes').select('*').order('code') : { data: [] },
       db.from('resource_categories').select('*').order('sort_order').order('label'),
       db.from('catalog_items').select('*').order('label'),
-      canProduct ? loadStockLots(db) : none,
+      canProduct ? loadStockLots(db, isCurrent) : none,
       isAdmin ? db.from('reconciliation_rules').select('*').order('item_kind') : { data: [] },
       canEvents ? db.from('activity_materials').select('*').order('label') : none,
       canEvents ? db.from('activity_profiles').select('*') : none,
@@ -95,9 +98,10 @@
       canEvents ? db.from('content_relations').select('*') : none,
       db.from('resource_links').select('*')
     ]);
+    if (!isCurrent()) return;
     const productCategories = list(categories.data).filter(c => c.domain === 'product');
     const eventCategories = list(categories.data).filter(c => c.domain === 'event');
-    const reload = () => load(panel, profile);
+    const run = (status, task) => runTask(status, task, isCurrent, isIdentityCurrent);
     const status = node('span', '', { role: 'status' });
     if (lots.error) status.textContent = `✕ ${lots.error.message}`;
     const sections = {};
@@ -131,7 +135,7 @@
 
     if (isAdmin) {
       accountsSection.append(
-        chips(list(accounts.data), 'finance_accounts', 'id', a => `${a.label}${a.accounting_code ? ` · ${a.accounting_code}` : ''}`, reload, status),
+        chips(list(accounts.data), 'finance_accounts', 'id', a => `${a.label}${a.accounting_code ? ` · ${a.accounting_code}` : ''}`, reload, status, run),
         ...list(accounts.data).map(account => {
           const form = node('form', '', { className: 'rc-add' });
           const select = node('select', '', { ariaLabel: `${account.label}的會計科目` });
@@ -148,11 +152,11 @@
           return form;
         }),
         addForm([{ label: '帳戶名稱' }, { label: '類型', options: Object.entries(KINDS) }, { label: '科目', options: codeOptions, required: false }],
-          ([label, kind, code]) => db.from('finance_accounts').insert({ label, kind, accounting_code: code || null }), status, reload),
-        chips(list(codes.data), 'accounting_codes', 'code', c => `${c.code} ${c.label}`, reload, status),
+          ([label, kind, code]) => db.from('finance_accounts').insert({ label, kind, accounting_code: code || null }), status, reload, run),
+        chips(list(codes.data), 'accounting_codes', 'code', c => `${c.code} ${c.label}`, reload, status, run),
         addForm([{ label: '科目代碼', max: 20 }, { label: '科目名稱' }],
           ([code, label]) => model.validCode(code) ? db.from('accounting_codes').insert({ code: model.normalizeCode(code), label }) : { error: { message: '代碼格式不符' } },
-          status, reload));
+          status, reload, run));
       rulesSection.append(...list(rules.data).map(rule => {
         const label = node('label', '', { className: 'rc-chip' });
         const box = node('input', '', { type: 'checkbox', checked: rule.enabled });
@@ -170,16 +174,16 @@
     }
     if (canProduct) {
       productsSection.append(
-        chips(productCategories, 'resource_categories', 'id', c => c.label, reload, status, c => c.color),
+        chips(productCategories, 'resource_categories', 'id', c => c.label, reload, status, run, c => c.color),
         addForm([{ label: '類別名稱' }, { label: '顏色', type: 'color', value: '#2563eb' }],
-          ([label, color]) => db.from('resource_categories').insert({ domain: 'product', label, color }), status, reload),
-        chips(list(items.data), 'catalog_items', 'id', i => `${i.label}（${i.unit}）${i.sellable ? ` $${i.price}` : ''}`, reload, status),
+          ([label, color]) => db.from('resource_categories').insert({ domain: 'product', label, color }), status, reload, run),
+        chips(list(items.data), 'catalog_items', 'id', i => `${i.label}（${i.unit}）${i.sellable ? ` $${i.price}` : ''}`, reload, status, run),
         addForm([{ label: '產品名稱', max: 60 }, { label: '單位', max: 10 }, { label: '類別', options: categoryOptions }, { label: '義賣價（元，空白＝不賣）', type: 'number', max: 6, required: false }],
           ([label, unit, category, price]) => {
             const sell = price !== '' && Number.isInteger(Number(price)) && Number(price) >= 0 && Number(price) <= 999999;
             return price !== '' && !sell ? { error: { message: '價格需為 0–999999 整數' } }
               : db.from('catalog_items').insert({ label, unit, category_id: category, ...(sell ? { price: Number(price), sellable: true } : {}) });
-          }, status, reload));
+          }, status, reload, run));
       const activeItems = list(items.data).filter(item => item.enabled);
       const needsProduct = list(lots.data).filter(lot => !list(items.data).some(item => item.id === lot.catalog_item_id && item.enabled));
       if (needsProduct.length) productsSection.append(node('h3', '指定庫存批次產品'));
@@ -205,12 +209,12 @@
       const news = list(contents.data).filter(c => c.content_type === 'news');
       const profileOf = id => list(profiles.data).find(p => p.content_id === id);
       activitiesSection.append(
-        chips(eventCategories, 'resource_categories', 'id', c => c.label, reload, status, c => c.color),
+        chips(eventCategories, 'resource_categories', 'id', c => c.label, reload, status, run, c => c.color),
         addForm([{ label: '活動類別' }, { label: '顏色', type: 'color', value: '#dc2626' }],
-          ([label, color]) => db.from('resource_categories').insert({ domain: 'event', label, color }), status, reload),
-        chips(list(materials.data), 'activity_materials', 'id', m => m.label, reload, status),
+          ([label, color]) => db.from('resource_categories').insert({ domain: 'event', label, color }), status, reload, run),
+        chips(list(materials.data), 'activity_materials', 'id', m => m.label, reload, status, run),
         addForm([{ label: '材料名稱', max: 60 }, { label: '種類', options: [['form', '表單'], ['handout', '講義'], ['poster', '海報'], ['other', '其他']] }, { label: 'https 連結（選填）', type: 'url', max: 2048, required: false }],
-          ([label, kind, url]) => db.from('activity_materials').insert({ label, kind, url: url || null }), status, reload));
+          ([label, kind, url]) => db.from('activity_materials').insert({ label, kind, url: url || null }), status, reload, run));
 
       const eventSelect = node('select', '', { ariaLabel: '選擇活動' });
       events.forEach(e => eventSelect.append(node('option', e.title, { value: e.id })));
@@ -254,9 +258,9 @@
 
     // Shared picker: tap a resource to attach it to an activity or a screening kind.
     const resourceChoices = [
-      ...list(items.data).filter(i => i.enabled).map(i => ({ type: 'catalog_item', id: i.id, label: i.label, glyph: 'inventory_2' })),
-      ...list(accounts.data).filter(a => a.enabled).map(a => ({ type: 'finance_account', id: a.id, label: a.label, glyph: 'account_balance_wallet' })),
-      ...list(materials.data).filter(m => m.enabled).map(m => ({ type: 'material', id: m.id, label: m.label, glyph: 'description' }))
+      ...list(items.data).map(i => ({ type: 'catalog_item', id: i.id, label: i.label, enabled: i.enabled, glyph: 'inventory_2' })),
+      ...list(accounts.data).map(a => ({ type: 'finance_account', id: a.id, label: a.label, enabled: a.enabled, glyph: 'account_balance_wallet' })),
+      ...list(materials.data).map(m => ({ type: 'material', id: m.id, label: m.label, enabled: m.enabled, glyph: 'description' }))
     ];
     const picker = (contextType, contexts) => {
       const box = node('div');
@@ -265,10 +269,10 @@
       const draw = () => {
         const attached = list(links.data).filter(l => l.context_type === contextType && l.context_key === pick.value);
         const row = node('div');
-        row.append(...resourceChoices.map(choice => {
+        row.append(...resourceChoices.filter(choice => choice.enabled || attached.some(l => l.resource_type === choice.type && l.resource_id === choice.id)).map(choice => {
           const link = attached.find(l => l.resource_type === choice.type && l.resource_id === choice.id);
           const chip = node('button', '', { type: 'button', className: `rc-chip${link ? '' : ' off'}`, ariaPressed: String(Boolean(link)) });
-          chip.append(icon(choice.glyph), node('span', choice.label), icon(link ? 'check_circle' : 'radio_button_unchecked'));
+          chip.append(icon(choice.glyph), node('span', `${choice.label}${choice.enabled ? '' : '（已停用）'}`), icon(link ? 'check_circle' : 'radio_button_unchecked'));
           chip.addEventListener('click', async () => {
             const ok = await run(status, () => link
               ? db.from('resource_links').delete().eq('id', link.id)
@@ -307,14 +311,35 @@
   document.addEventListener('DOMContentLoaded', () => {
     const panel = document.getElementById('resource-center');
     if (!panel || !client()) return;
+    let generation = 0;
+    let panelProfileId = null;
+    let authIdentity;
     const reset = profile => {
+      const identity = ++generation;
+      panelProfileId = profile?.user_id || null;
       panel.replaceChildren();
       const ok = profile?.approval_status === 'approved' && profile.privacy_consent_at
         && (profile.account_role === 'administrator' || root.StaffAccess.canAccess(profile, 'inventory.manage')
           || root.StaffAccess.canAccess(profile, 'site_content.manage'));
-      if (ok) load(panel, profile);
+      if (ok) {
+        let revision = 0;
+        const reload = () => {
+          if (identity !== generation) return;
+          const current = ++revision;
+          load(panel, profile, () => identity === generation && current === revision, () => identity === generation, reload);
+        };
+        reload();
+      }
     };
-    document.addEventListener('staff-profile-ready', event => reset(event.detail));
-    client().auth.onAuthStateChange(event => { if (event === 'SIGNED_OUT') reset(null); });
+    document.addEventListener('staff-profile-ready', event => {
+      if (event.detail?.user_id && authIdentity !== undefined && event.detail.user_id !== authIdentity) return;
+      reset(event.detail);
+    });
+    client().auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_OUT' || session?.user?.id) {
+        authIdentity = session?.user?.id || null;
+        if (event === 'SIGNED_OUT' || (panelProfileId && authIdentity !== panelProfileId)) reset(null);
+      }
+    });
   });
 })(window);
