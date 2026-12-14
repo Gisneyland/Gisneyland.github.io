@@ -29,7 +29,7 @@ test('payment settings load and save an optional verified provider while retaini
   const form = nodes['payment-method-settings-form'];
   const panel = nodes['payment-method-settings'];
   form.elements = Object.fromEntries(['method', 'label', 'follow_up_type', 'follow_up_label', 'account_display',
-    'checkout_provider', 'payment_url', 'sort_order', 'enabled'].map(name => [name, element()]));
+    'checkout_provider', 'settlement', 'payment_url', 'sort_order', 'enabled'].map(name => [name, element()]));
   form.elements.sort_order.valueAsNumber = 100;
   form.reportValidity = () => true;
   const { checkout_provider, payment_url } = form.elements;

@@ -58,8 +58,8 @@ begin
     and payment_url is not null) then
     raise exception 'payment seeds must not have links';
   end if;
-  insert into public.payment_methods (label, follow_up_label, follow_up_type, account_display, payment_url)
-    values ('Test method', 'Reference', 'text', 'Staff display only', checkout_url) returning id into saved_id;
+  insert into public.payment_methods (label, follow_up_label, follow_up_type, account_display, payment_url, settlement)
+    values ('Test method', 'Reference', 'text', 'Staff display only', checkout_url, 'other') returning id into saved_id;
   if not exists (select 1 from public.payment_methods where id = saved_id and payment_url = checkout_url) then
     raise exception 'admin could not insert checkout link';
   end if;
@@ -100,6 +100,16 @@ begin
   begin
     insert into public.payment_methods (label, follow_up_label) values ('Invalid config', 'Reference');
     raise exception 'follow-up label without type should be rejected';
+  exception when check_violation then null;
+  end;
+  begin
+    insert into public.payment_methods (label) values ('Unclassified');
+    raise exception 'a method without a settlement should be rejected';
+  exception when check_violation then null;
+  end;
+  begin
+    insert into public.payment_methods (label, checkout_provider, settlement) values ('Wrong settlement', 'line_pay', 'cash');
+    raise exception 'a verified provider must settle through line_pay';
   exception when check_violation then null;
   end;
   begin

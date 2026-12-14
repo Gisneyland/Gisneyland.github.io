@@ -1,0 +1,27 @@
+---
+layout: default
+title: 活動簽到
+description: 活動現場電子簽到。
+permalink: /checkin/
+sitemap: false
+---
+
+<section class="card">
+  <div class="card-content">
+    <p class="eyebrow">活動簽到</p>
+    <h1>活動簽到</h1>
+    <p id="attendance-event"></p>
+    <p id="attendance-status" role="status"></p>
+    <form id="attendance-form" hidden>
+      <label>姓名或代稱<input name="name" required maxlength="80" autocomplete="off"></label>
+      <label>單位（選填）<input name="organization" maxlength="120" autocomplete="off"></label>
+      <p>簽名（選填）</p>
+      <canvas width="600" height="200" style="width:100%;max-width:600px;border:1px solid #888" aria-label="簽名區"></canvas>
+      <p>
+        <button type="button" data-clear-signature>清除簽名</button>
+        <button type="submit">送出簽到</button>
+      </p>
+      <p>簽到資料與篩檢問卷分開保存，預設保存三年，僅限授權工作人員查看。</p>
+    </form>
+  </div>
+</section>

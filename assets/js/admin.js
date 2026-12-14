@@ -685,6 +685,15 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   document.getElementById('show-signup').addEventListener('click', () => showAuthForm(signupForm));
+  document.getElementById('show-volunteer-signup').addEventListener('click', async () => {
+    if (!loginForm.reportValidity()) return;
+    const { error } = await window.questionnaireSupabase.auth.signUp({
+      email: loginForm.elements.email.value.trim(),
+      password: loginForm.elements.password.value,
+      options: { emailRedirectTo: getAdminRedirectUrl(), data: { account_kind: 'volunteer' } }
+    });
+    showStatus(loginStatus, error ? '志工註冊失敗，請確認密碼至少 8 碼。' : '請到信箱點確認連結後，再用同一組帳密登入。', Boolean(error));
+  });
   const searchParams = new URLSearchParams(window.location.search);
   const openSignupAfterLoad = searchParams.get('signup') === '1';
   if (openSignupAfterLoad) {
@@ -991,6 +1000,11 @@ document.addEventListener('DOMContentLoaded', () => {
     return adminTabs.find(tab => tab.id === 'admin-tab-payments' && !tab.hidden && !tab.disabled);
   }
 
+  document.getElementById('admin-tab-my-volunteer').addEventListener('click', () => {
+    const box = document.getElementById('my-volunteer');
+    if (window.VolunteerPortal && !box.hasChildNodes()) window.VolunteerPortal.start(box);
+  });
+
   async function loadSession() {
     if (isPasswordRecovery()) {
       showAuthForm(passwordUpdateForm);
@@ -1007,6 +1021,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const { data: profile, error } = await SiteData.profiles.fetchOwn(data.session.user.id, SiteData.profiles.columns.session);
 
+    if (!error && !profile && data.session.user.user_metadata?.account_kind === 'volunteer' && window.VolunteerPortal) {
+      document.dispatchEvent(new CustomEvent('staff-profile-ready', { detail: null }));
+      showLogin();
+      loginPanel.hidden = true;
+      document.getElementById('volunteer-home').hidden = false;
+      window.VolunteerPortal.start(document.getElementById('volunteer-portal'));
+      return;
+    }
     if (error || !profile) {
       document.dispatchEvent(new CustomEvent('staff-profile-ready', { detail: null }));
       await window.questionnaireSupabase.auth.signOut();
@@ -1095,6 +1117,12 @@ document.addEventListener('DOMContentLoaded', () => {
       ['admin-tab-content', canManageContent],
       ['admin-tab-payments', canReceiveCash || canReadAccounting],
       ['admin-tab-inventory', window.StaffAccess.canAccess(profile, 'inventory.manage')],
+      ['admin-tab-attendance', canManageContent],
+      ['admin-tab-pos', canReceiveCash],
+      ['admin-tab-volunteers', isApproved && hasConsent],
+      ['admin-tab-my-volunteer', isApproved && hasConsent && Boolean(window.VolunteerPortal)],
+      ['admin-tab-reconciliation', isApproved && hasConsent && (profile.account_role === 'administrator' || window.StaffAccess.canAccess(profile, 'inventory.manage'))],
+      ['admin-tab-center', isApproved && hasConsent && (profile.account_role === 'administrator' || window.StaffAccess.canAccess(profile, 'inventory.manage') || window.StaffAccess.canAccess(profile, 'site_content.manage'))],
       ['admin-tab-settings', isApproved && hasConsent]
     ]);
     adminTabs.forEach(tab => { tab.hidden = !access.get(tab.id); });
@@ -1768,6 +1796,7 @@ document.addEventListener('DOMContentLoaded', () => {
     screeningPlanEditable = false;
     document.dispatchEvent(new CustomEvent('screening-plan-calendar-change', { detail: null }));
     loginPanel.hidden = false;
+    document.getElementById('volunteer-home').hidden = true;
     dashboard.hidden = true;
     signOutButton.hidden = true;
     openQuestionnaireButton.hidden = true;

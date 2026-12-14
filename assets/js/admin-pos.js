@@ -1,0 +1,184 @@
+(function (root) {
+  const node = (tag, text, props) => Object.assign(document.createElement(tag), text ? { textContent: text } : {}, props);
+  const icon = name => node('span', name, { className: 'material-icons notranslate', translate: false, ariaHidden: 'true' });
+  const client = () => root.questionnaireSupabase;
+  const model = root.PosModel;
+  const money = value => `$${Number(value || 0).toLocaleString('zh-TW')}`;
+  const STYLE = `
+    .pos-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(8rem,1fr));gap:.6rem;margin:.6rem 0}
+    .pos-tile{position:relative;border:0;border-radius:1rem;padding:.8rem;min-height:6rem;color:#fff;text-align:left;cursor:pointer;touch-action:manipulation;text-shadow:0 1px 2px rgba(0,0,0,.45)}
+    .pos-tile b{display:block;font-size:1.3rem}.pos-tile.out{opacity:.35;cursor:not-allowed}.pos-tile:active:not(.out){transform:scale(.95)}
+    .pos-tile.low .pos-badge{background:#d97706}.pos-tile.out .pos-badge{background:#6b7280}
+    .pos-badge{position:absolute;top:.4rem;right:.4rem;background:rgba(0,0,0,.45);border-radius:1rem;padding:0 .5rem;font-size:.85rem}
+    .pos-qty{position:absolute;bottom:.4rem;right:.4rem;background:#fff;color:#111;border-radius:1rem;min-width:1.8rem;text-align:center;font-weight:700;text-shadow:none}
+    .pos-bar{position:sticky;bottom:0;display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;padding:.6rem;border-radius:1rem;background:rgba(17,24,39,.9);color:#fff;backdrop-filter:blur(6px)}
+    .pos-bar button,.pos-chip{min-height:2.75rem;min-width:2.75rem;border:0;border-radius:2rem;padding:0 1rem;cursor:pointer;touch-action:manipulation;display:inline-flex;align-items:center;gap:.3rem;background:rgba(127,127,127,.2);color:inherit}
+    .pos-bar .on,.pos-chip.on{background:#2563eb;color:#fff}.pos-bar .go{background:#16a34a;color:#fff;font-weight:700}.pos-bar .go:disabled{opacity:.4}
+    .pos-total{font-size:1.6rem;font-weight:700;margin-right:auto}
+    .pos-row{display:flex;flex-wrap:wrap;gap:.4rem;margin:.5rem 0;align-items:center}.pos-row input,.pos-row select{min-height:2.75rem}
+    .pos-done{padding:1rem;border-radius:1rem;background:rgba(22,163,74,.18);margin:.6rem 0}.pos-done b{font-size:1.8rem}
+    .pos-void{opacity:.5;text-decoration:line-through}
+    .pos-tile:focus-visible,.pos-chip:focus-visible,.pos-bar button:focus-visible{outline:3px solid #fbbf24}
+    @media(prefers-reduced-motion:reduce){.pos-tile:active:not(.out){transform:none}}
+    @media print{body *{visibility:hidden}.pos-receipt,.pos-receipt *{visibility:visible}.pos-receipt{position:absolute;left:0;top:0;width:58mm;font-size:11px}}`;
+
+  const errorText = error => ({
+    '42501': '沒有權限', '23505': '已有進行中的班次', P0002: '找不到資料'
+  }[error.code] || (/Insufficient stock/.test(error.message) ? '庫存不足' : /Open your own shift/.test(error.message) ? '請先開班' : error.message));
+
+  async function load(panel, profile) {
+    const db = client();
+    const isAdmin = profile.account_role === 'administrator';
+    const shiftId = (await db.rpc('pos_current_shift')).data;
+    const status = node('span', '', { role: 'status' });
+    const say = text => { status.textContent = text; };
+    const reload = () => load(panel, profile);
+    const head = node('h2', '義賣收銀');
+    const guide = node('div', '', { className: 'pos-row' });
+    guide.append(...model.GUIDE.map(step => { const chip = node('span', '', { className: 'pos-chip' }); chip.append(icon(step.icon), node('span', step.text)); return chip; }));
+
+    if (!shiftId) {
+      const events = (await db.from('site_content').select('id,title').eq('content_type', 'event').order('created_at', { ascending: false }).limit(50)).data || [];
+      const form = node('form', '', { className: 'pos-row' });
+      const place = node('input', '', { placeholder: '攤位／地點', maxLength: 40, required: true, ariaLabel: '攤位或地點' });
+      const float = node('input', '', { type: 'number', min: 0, max: 999999, value: 0, required: true, title: '零用金（元）', ariaLabel: '零用金' });
+      const event = node('select', '', { ariaLabel: '關聯活動' });
+      event.append(node('option', '不關聯活動', { value: '' }), ...events.map(row => node('option', row.title, { value: row.id })));
+      const open = node('button', '', { type: 'submit', className: 'pos-chip on', ariaLabel: '開班' });
+      open.append(icon('storefront'), node('span', '開班'));
+      form.append(place, float, event, open);
+      form.addEventListener('submit', async submitEvent => {
+        submitEvent.preventDefault();
+        const { error } = await db.rpc('pos_open_shift', { p_location: place.value.trim(), p_float: Math.trunc(float.valueAsNumber) || 0, p_content_id: event.value || null });
+        if (error) say(`✕ ${errorText(error)}`); else reload();
+      });
+      panel.replaceChildren(node('style', STYLE), head, guide, form, status);
+      if (isAdmin) {
+        const alerts = (await db.rpc('pos_open_shift_alerts')).data;
+        if (alerts > 0) panel.append(node('p', `⚠ ${alerts} 個班次超過一天未結`));
+      }
+      return;
+    }
+
+    const [{ data: items }, { data: summary }] = await Promise.all([db.rpc('pos_list_items'), db.rpc('pos_shift_summary', { p_shift: shiftId })]);
+    const list = (items || []).map(item => ({ ...item, on_hand: Number(item.on_hand) }));
+    let cart = {};
+    let tender = 'cash';
+    let received = null;
+    let requestId = null;
+    const grid = node('div', '', { className: 'pos-grid' });
+    const bar = node('div', '', { className: 'pos-bar' });
+    const done = node('div');
+
+    const draw = () => {
+      const amount = model.total(cart, list);
+      grid.replaceChildren(...list.map(item => {
+        const level = model.stockLevel(item.on_hand - (cart[item.id] || 0));
+        const tile = node('button', '', { type: 'button', className: `pos-tile ${model.stockLevel(item.on_hand)}`, style: `background:${item.color}`, disabled: item.on_hand <= 0, ariaLabel: `${item.label} ${money(item.price)}` });
+        tile.append(node('span', item.label), node('b', money(item.price)), node('span', String(item.on_hand - (cart[item.id] || 0)), { className: 'pos-badge', style: level === 'out' ? 'background:#6b7280' : '' }));
+        if (cart[item.id]) tile.append(node('span', `×${cart[item.id]}`, { className: 'pos-qty' }));
+        tile.addEventListener('click', () => { cart = model.add(cart, item.id, item.on_hand); requestId = null; draw(); });
+        tile.addEventListener('contextmenu', event => { event.preventDefault(); cart = model.add(cart, item.id, item.on_hand, -1); requestId = null; draw(); });
+        return tile;
+      }));
+      bar.replaceChildren(node('span', money(amount), { className: 'pos-total' }));
+      const undo = node('button', '', { type: 'button', ariaLabel: '清空', disabled: !amount });
+      undo.append(icon('delete_sweep'));
+      undo.addEventListener('click', () => { cart = {}; received = null; requestId = null; draw(); });
+      bar.append(undo);
+      Object.entries(model.TENDERS).forEach(([key, meta]) => {
+        const chip = node('button', '', { type: 'button', className: key === tender ? 'on' : '', ariaLabel: meta.label, title: meta.label });
+        chip.append(icon(meta.icon));
+        chip.addEventListener('click', () => { tender = key; received = key === 'cash' ? received : null; draw(); });
+        bar.append(chip);
+      });
+      if (tender === 'cash' && amount) {
+        model.quickCash(amount).forEach(value => {
+          const cash = node('button', money(value), { type: 'button', className: received === value ? 'on' : '' });
+          cash.addEventListener('click', () => { received = value; draw(); });
+          bar.append(cash);
+        });
+        const given = model.change(received, amount);
+        if (given !== null) bar.append(node('span', `找 ${money(given)}`));
+      }
+      const go = node('button', '', { type: 'button', className: 'go', ariaLabel: '結帳', disabled: !amount || (tender === 'cash' && model.change(received, amount) === null) });
+      go.append(icon('check_circle'), node('span', '結帳'));
+      go.addEventListener('click', async () => {
+        go.disabled = true;
+        requestId = requestId || crypto.randomUUID();
+        const { data, error } = await db.rpc('pos_checkout', { p_shift: shiftId, p_request_id: requestId, p_items: model.lines(cart), p_tender: tender, p_received: tender === 'cash' ? received : null });
+        if (error) { say(`✕ ${errorText(error)}`); go.disabled = false; return; }
+        const receipt = node('div', '', { className: 'pos-done pos-receipt' });
+        receipt.append(node('div', `${data.receipt_no}`), node('b', money(data.total)), node('div', tender === 'cash' ? `找零 ${money(data.change)}` : model.TENDERS[tender].label));
+        const print = node('button', '', { type: 'button', className: 'pos-chip', ariaLabel: '列印收據' });
+        print.append(icon('print'));
+        print.addEventListener('click', () => root.print());
+        done.replaceChildren(receipt, print);
+        const sold = { ...cart };
+        list.forEach(item => { item.on_hand -= sold[item.id] || 0; });
+        cart = {}; received = null; requestId = null; say('✓'); draw();
+      });
+      bar.append(go);
+    };
+    draw();
+
+    const closeRow = node('form', '', { className: 'pos-row' });
+    const counted = node('input', '', { type: 'number', min: 0, max: 9999999, required: true, placeholder: `應有現金 ${money(summary?.expected_cash)}`, ariaLabel: '清點現金' });
+    const close = node('button', '', { type: 'submit', className: 'pos-chip', ariaLabel: '結班' });
+    close.append(icon('lock_clock'), node('span', '結班'));
+    closeRow.append(counted, close);
+    closeRow.addEventListener('submit', async event => {
+      event.preventDefault();
+      const { data, error } = await db.rpc('pos_close_shift', { p_shift: shiftId, p_counted: Math.trunc(counted.valueAsNumber) });
+      if (error) { say(`✕ ${errorText(error)}`); return; }
+      const diff = model.variance(data.expected_cash, data.counted_cash);
+      await reload();
+      panel.append(node('p', diff === 0 ? '✓ 帳實相符' : `⚠ 差額 ${diff > 0 ? '+' : ''}${money(diff)}`));
+    });
+
+    const sales = node('details');
+    sales.append(node('summary', `本班 ${summary?.sale_count || 0} 筆 · 作廢 ${summary?.void_count || 0}`));
+    (summary?.sales || []).forEach(sale => {
+      const row = node('div', '', { className: `pos-row${sale.voided ? ' pos-void' : ''}` });
+      row.append(node('span', `${sale.receipt_no} ${money(sale.total)}`));
+      if (isAdmin && !sale.voided) {
+        const reason = node('input', '', { placeholder: '作廢原因', maxLength: 100, ariaLabel: '作廢原因' });
+        const button = node('button', '', { type: 'button', className: 'pos-chip', ariaLabel: '作廢' });
+        button.append(icon('undo'));
+        button.addEventListener('click', async () => {
+          const { error } = await db.rpc('pos_void_sale', { p_sale: sale.id, p_reason: reason.value.trim() });
+          if (error) say(`✕ ${errorText(error)}`); else reload();
+        });
+        row.append(reason, button);
+      }
+      sales.append(row);
+    });
+    const restock = node('form', '', { className: 'pos-row' });
+    if (isAdmin || root.StaffAccess.canAccess(profile, 'inventory.manage')) {
+      const pick = node('select', '', { ariaLabel: '補貨商品' });
+      pick.append(...list.map(item => node('option', item.label, { value: item.id })));
+      const qty = node('input', '', { type: 'number', min: -99999, max: 99999, required: true, placeholder: '數量（負數＝盤損）', ariaLabel: '補貨數量' });
+      const add = node('button', '', { type: 'submit', className: 'pos-chip', ariaLabel: '補貨' });
+      add.append(icon('add_box'));
+      restock.append(pick, qty, add);
+      restock.addEventListener('submit', async event => {
+        event.preventDefault();
+        const delta = Math.trunc(qty.valueAsNumber);
+        const { error } = await db.rpc('pos_restock', { p_item: pick.value, p_delta: delta, p_reason: delta > 0 ? 'restock' : 'adjust' });
+        if (error) say(`✕ ${errorText(error)}`); else reload();
+      });
+    }
+    panel.replaceChildren(node('style', STYLE), head, node('p', `${summary?.location || ''}`), guide, grid, done, bar, sales, restock, closeRow, status);
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    const panel = document.getElementById('pos');
+    if (!panel || !client() || !model) return;
+    const reset = profile => {
+      panel.replaceChildren();
+      if (profile?.approval_status === 'approved' && profile.privacy_consent_at) load(panel, profile);
+    };
+    document.addEventListener('staff-profile-ready', event => reset(event.detail));
+    client().auth.onAuthStateChange(event => { if (event === 'SIGNED_OUT') reset(null); });
+  });
+})(window);

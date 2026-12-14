@@ -27,6 +27,10 @@ permalink: /admin/
     </div>
   </div>
 
+  <section id="volunteer-home" class="admin-panel" hidden aria-label="志工專區">
+    <div id="volunteer-portal"></div>
+  </section>
+
   <section id="admin-login" class="admin-panel" aria-labelledby="login-title">
     <h2 id="login-title">管理員登入</h2>
     <p>已核准的工作人員可登入；新帳號申請需由管理員審核後才能查看資料。</p>
@@ -53,6 +57,7 @@ permalink: /admin/
     </form>
     <div class="admin-auth-links">
       <button id="show-signup" class="admin-button secondary" type="button"><span class="material-icons notranslate" translate="no" aria-hidden="true">person_add</span>申請帳號</button>
+      <button id="show-volunteer-signup" class="admin-button secondary" type="button"><span class="material-icons notranslate" translate="no" aria-hidden="true">volunteer_activism</span>我是志工，註冊</button>
       <button id="show-password-reset" class="admin-button secondary" type="button"><span class="material-icons notranslate" translate="no" aria-hidden="true">help_outline</span>忘記密碼</button>
     </div>
     <form id="signup-form" class="admin-form" hidden>
@@ -124,6 +129,30 @@ permalink: /admin/
       <button id="admin-tab-inventory" class="admin-tab" type="button" role="tab" aria-label="試劑庫存" aria-selected="false" aria-controls="admin-panel-inventory" tabindex="-1" hidden>
         <span class="material-icons notranslate" translate="no" aria-hidden="true">inventory_2</span>
         <span class="admin-tab-label">試劑庫存</span>
+      </button>
+      <button id="admin-tab-attendance" class="admin-tab" type="button" role="tab" aria-label="簽到與文件" aria-selected="false" aria-controls="admin-panel-attendance" tabindex="-1" hidden>
+        <span class="material-icons notranslate" translate="no" aria-hidden="true">how_to_reg</span>
+        <span class="admin-tab-label">簽到與文件</span>
+      </button>
+      <button id="admin-tab-pos" class="admin-tab" type="button" role="tab" aria-label="義賣收銀" aria-selected="false" aria-controls="admin-panel-pos" tabindex="-1" hidden>
+        <span class="material-icons notranslate" translate="no" aria-hidden="true">point_of_sale</span>
+        <span class="admin-tab-label">收銀</span>
+      </button>
+      <button id="admin-tab-volunteers" class="admin-tab" type="button" role="tab" aria-label="志工管理" aria-selected="false" aria-controls="admin-panel-volunteers" tabindex="-1" hidden>
+        <span class="material-icons notranslate" translate="no" aria-hidden="true">volunteer_activism</span>
+        <span class="admin-tab-label">志工</span>
+      </button>
+      <button id="admin-tab-my-volunteer" class="admin-tab" type="button" role="tab" aria-label="我的志工身分" aria-selected="false" aria-controls="admin-panel-my-volunteer" tabindex="-1" hidden>
+        <span class="material-icons notranslate" translate="no" aria-hidden="true">military_tech</span>
+        <span class="admin-tab-label">我的志工</span>
+      </button>
+      <button id="admin-tab-reconciliation" class="admin-tab" type="button" role="tab" aria-label="對帳" aria-selected="false" aria-controls="admin-panel-reconciliation" tabindex="-1" hidden>
+        <span class="material-icons notranslate" translate="no" aria-hidden="true">fact_check</span>
+        <span class="admin-tab-label">對帳</span>
+      </button>
+      <button id="admin-tab-center" class="admin-tab" type="button" role="tab" aria-label="總務中心" aria-selected="false" aria-controls="admin-panel-center" tabindex="-1" hidden>
+        <span class="material-icons notranslate" translate="no" aria-hidden="true">hub</span>
+        <span class="admin-tab-label">總務</span>
       </button>
       <button id="admin-tab-settings" class="admin-tab" type="button" role="tab" aria-selected="false" aria-controls="admin-panel-settings" tabindex="-1">
         <span class="material-icons notranslate" translate="no" aria-hidden="true">settings</span>
@@ -665,6 +694,18 @@ permalink: /admin/
                   <option value="line_pay">LINE Pay</option>
                 </select>
               </label>
+              <label>款項實際入帳方式
+                <select name="settlement" required aria-describedby="payment-method-settlement-help">
+                  <option value="">請選擇</option>
+                  <option value="cash">現金（由現金帳冊收款）</option>
+                  <option value="bank_transfer">銀行轉帳</option>
+                  <option value="other">其他（不納入現金對帳）</option>
+                </select>
+              </label>
+              <p id="payment-method-settlement-help" class="admin-muted">對帳層只會把「現金」付款方式的捐款與現金收據比對；使用可驗證的付款服務時固定為 LINE Pay。</p>
+              <label>收款帳戶
+                <select name="account_id"><option value="">未指定</option></select>
+              </label>
               <label>固定付款連結（選填）
                 <input name="payment_url" type="url" maxlength="2048" autocomplete="off" placeholder="https://" aria-describedby="payment-method-url-help">
               </label>
@@ -795,6 +836,24 @@ permalink: /admin/
     </section>
     <section id="admin-panel-inventory" class="admin-tab-panel" role="tabpanel" aria-labelledby="admin-tab-inventory" tabindex="0" hidden>
       <section id="kit-inventory" class="admin-panel" aria-labelledby="kit-inventory-title"></section>
+    </section>
+    <section id="admin-panel-attendance" class="admin-tab-panel" role="tabpanel" aria-labelledby="admin-tab-attendance" tabindex="0" hidden>
+      <section id="attendance-documents" class="admin-panel"></section>
+    </section>
+    <section id="admin-panel-pos" class="admin-tab-panel" role="tabpanel" aria-labelledby="admin-tab-pos" tabindex="0" hidden>
+      <section id="pos" class="admin-panel"></section>
+    </section>
+    <section id="admin-panel-my-volunteer" class="admin-tab-panel" role="tabpanel" aria-labelledby="admin-tab-my-volunteer" tabindex="0" hidden>
+      <section id="my-volunteer" class="admin-panel"></section>
+    </section>
+    <section id="admin-panel-volunteers" class="admin-tab-panel" role="tabpanel" aria-labelledby="admin-tab-volunteers" tabindex="0" hidden>
+      <section id="volunteers" class="admin-panel"></section>
+    </section>
+    <section id="admin-panel-reconciliation" class="admin-tab-panel" role="tabpanel" aria-labelledby="admin-tab-reconciliation" tabindex="0" hidden>
+      <section id="reconciliation" class="admin-panel"></section>
+    </section>
+    <section id="admin-panel-center" class="admin-tab-panel" role="tabpanel" aria-labelledby="admin-tab-center" tabindex="0" hidden>
+      <section id="resource-center" class="admin-panel"></section>
     </section>
     <section id="admin-panel-settings" class="admin-tab-panel settings-panel" role="tabpanel" aria-labelledby="admin-tab-settings" tabindex="0" hidden>
       {{ account_settings }}
