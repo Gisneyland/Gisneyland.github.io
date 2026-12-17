@@ -232,20 +232,6 @@
   .payments-panel > p, .payments-panel .admin-muted { font-size: var(--text-md); font-weight: 400; }
 }
 
-/* Login page small fixes (issue #65): status sits by the active form's
-   buttons; long application forms keep their submit reachable on phones. */
-#admin-login .admin-status { margin: var(--space-3) 0 0; }
-@media (max-width: 640px) {
-  #signup-form > .admin-button[type="submit"],
-  #volunteer-signup-form > .admin-button[type="submit"] {
-    position: sticky;
-    bottom: calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
-    z-index: 2;
-    min-height: var(--touch-target);
-    box-shadow: var(--shadow);
-  }
-}
-
 /* Round 4: residual fixes after logged-in re-inspection. */
 @media (max-width: 640px) {
   /* Quick filters wrap instead of clipped scrolling; buttons keep a
