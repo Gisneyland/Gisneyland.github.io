@@ -88,7 +88,7 @@
 
   /* POS / resource grids fit small screens. */
   .pos-grid { grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); }
-  .rc-grid { grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); }
+  .rc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pos-total { font-size: 1.3rem; }
 }
 
@@ -204,7 +204,7 @@
     padding: var(--space-3); margin: 0 0 var(--space-2);
     overflow-wrap: anywhere; line-height: 1.5;
   }
-  :is(#admin-panel-inventory, #admin-panel-reconciliation) ul { padding-left: 0; }
+  :is(#admin-panel-inventory, #admin-panel-reconciliation, #admin-panel-attendance) ul { padding-left: 0; }
   .recon-item strong { display: block; margin-bottom: var(--space-1); }
   .recon-item .recon-meta { display: block; color: var(--text-muted); }
   .recon-item button { margin: var(--space-2) var(--space-2) 0 0; }
@@ -214,11 +214,12 @@
   /* Volunteer status chips span full width / two columns. */
   .vb-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .vb-chip { justify-content: center; width: 100%; }
-  /* Resource center: shorter status blocks, guide chips scroll. */
-  .rc-card { min-height: 3.5rem; padding: var(--space-2); }
-  .rc-card b { font-size: 1.2rem; }
-  .rc-add { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-  .rc-chip { flex: none; }
+  /* Resource center: two-column status cards that never overflow;
+     guide/account chips wrap instead of scrolling off-screen. */
+  .rc-card { padding: var(--space-2) var(--space-3); }
+  .rc-card b { font-size: 1.35rem; }
+  .rc-add { flex-wrap: wrap; overflow-x: visible; }
+  .rc-chip { flex: 0 1 auto; }
   /* Payments intro copy not oversized. */
   .payments-panel > p, .payments-panel .admin-muted { font-size: var(--text-md); font-weight: 400; }
 }
@@ -266,4 +267,30 @@
     display: flex; width: 100%;
   }
   .content-workspace-navigation .content-segmented-control button { flex: 1 1 0; }
+}
+
+/* Attendance readability: subnav wraps into a 2-column grid on phones
+   (the 4th pill was clipped), file inputs match the dark theme, and
+   section notes sit under short headings. */
+.admin-section-note { color: var(--text-muted); font-size: var(--text-sm); margin: var(--space-1) 0 var(--space-3); }
+.admin-body input[type="file"] {
+  width: 100%; max-width: 100%; box-sizing: border-box;
+  border: 1px dashed var(--border); border-radius: var(--radius-md);
+  background: var(--surface); color: var(--text);
+  padding: var(--space-2); min-height: var(--touch-target); font: inherit;
+}
+.admin-body input[type="file"]::file-selector-button {
+  min-height: var(--touch-target); margin-right: var(--space-3);
+  padding: var(--space-2) var(--space-3); border: 0; border-radius: var(--radius-md);
+  background: var(--button-bg); color: var(--button-text); font: inherit; font-weight: 700;
+  cursor: pointer;
+}
+@media (max-width: 640px) {
+  .attendance-subnav {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    overflow-x: visible; mask-image: none; -webkit-mask-image: none;
+    padding-inline-end: var(--card-padding);
+  }
+  .attendance-subnav a { justify-content: center; text-align: center; padding: var(--space-2); }
+  #attendance-documents h3 { scroll-margin-top: calc(var(--touch-target) * 2 + var(--space-5)); }
 }
