@@ -208,3 +208,66 @@
   /* Payments intro copy not oversized. */
   .payments-panel > p, .payments-panel .admin-muted { font-size: var(--text-md); font-weight: 400; }
 }
+
+/* Round 4: residual fixes after logged-in re-inspection. */
+/* Label/value definition lists replace pipe-separated sentences. */
+.admin-defs {
+  display: grid; grid-template-columns: 6.5rem minmax(0, 1fr);
+  gap: var(--space-1) var(--space-3); margin: 0;
+}
+.admin-defs dt { color: var(--text-muted); font-size: var(--text-xs); font-weight: 700; }
+.admin-defs dd { margin: 0; overflow-wrap: anywhere; }
+.recon-item { padding: var(--space-2) var(--space-3); }
+.recon-item strong { font-size: var(--text-sm); }
+
+@media (max-width: 899.98px) {
+  /* More drawer: shorter list-style sheet above the bottom nav,
+     nav stays visible, explicit close via the more button. */
+  .admin-nav.is-more-open .admin-tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-height: 38vh; margin-bottom: 3.6rem;
+    border-top: 1px solid var(--border, #b9c6c0);
+    box-shadow: 0 -8px 24px rgb(0 0 0 / 0.12);
+  }
+  .admin-nav.is-more-open .admin-nav-more { display: flex; }
+}
+
+@media (max-width: 640px) {
+  /* Quick filters wrap as a grid instead of clipped scrolling. */
+  .records-quick-filters {
+    flex-wrap: wrap; overflow-x: visible;
+    -webkit-mask-image: none; mask-image: none;
+  }
+  /* Record row checkbox: no white block, aligned with content. */
+  .records-table td:first-child { background: transparent; vertical-align: top; }
+  .records-table input[type="checkbox"] {
+    width: 1.25rem; height: 1.25rem; margin: 0; accent-color: var(--button-bg);
+    background: transparent; box-shadow: none;
+  }
+  /* Segmented controls: inset padding, single-line labels. */
+  .content-segmented-control { padding: var(--space-1); max-width: 100%; overflow-x: auto; }
+  .content-segmented-control button { white-space: nowrap; padding-inline: var(--space-2); }
+  #screening-map-toggle { white-space: nowrap; font-size: var(--text-sm); }
+  /* Content toolbar: one horizontally scrollable row on mobile. */
+  .site-content-toolbar, .content-workspace-navigation {
+    flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(to right, #000 94%, transparent);
+    mask-image: linear-gradient(to right, #000 94%, transparent);
+  }
+  .site-content-toolbar > *, .content-workspace-navigation > * { flex: none; }
+  .calendar-navigation { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .calendar-navigation > * { flex: none; }
+  /* Signature label + sticky attendance sub-navigation. */
+  .signature-label { font-weight: 700; margin: var(--space-3) 0 var(--space-1); }
+  .attendance-subnav {
+    position: sticky; top: 0; z-index: 4; display: flex; gap: var(--space-2);
+    overflow-x: auto; scrollbar-width: none; padding: var(--space-2) 0;
+    background: var(--surface, #fff);
+  }
+  .attendance-subnav a {
+    flex: none; min-height: var(--touch-target); display: inline-flex; align-items: center;
+    padding: 0 var(--space-3); border: 1px solid var(--border, #b9c6c0);
+    border-radius: var(--radius-pill); color: var(--text); text-decoration: none;
+    font-size: var(--text-sm); font-weight: 700;
+  }
+}

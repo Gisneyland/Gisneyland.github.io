@@ -87,7 +87,8 @@ function fixture({ lots = [lotRow(1)], movements = [] } = {}) {
   document.fire('DOMContentLoaded');
   const profile = (...permissions) => document.fire('staff-profile-ready', { detail: permissions });
   const buttons = text => descendants(panel, 'button').find(button => button.textContent === text);
-  const lists = () => descendants(panel, 'ul').map(list => list.children.map(row => row.textContent));
+  const textOf = node => (node.textContent || '') + (node.children || []).map(textOf).join('');
+  const lists = () => descendants(panel, 'ul').map(list => list.children.map(textOf));
   const moves = () => calls.filter(c => c.table === 'screening_stock_movements');
   return { panel, client, profile, signOut: () => auth('SIGNED_OUT'), calls, writes, buttons, lists, moves };
 }
@@ -99,7 +100,7 @@ function change(control, value) {
   control.value = value;
   control.fire('change');
 }
-const delta = row => Number(row.split('｜').at(-1));
+const delta = row => Number(row.match(/數量(-?\d+)$/)[1]);
 
 test('inventory stays permission-gated and aggregates all batches without date-filtering current totals or documents', async () => {
   const lots = Array.from({ length: 501 }, (_, i) => lotRow(i + 1));
@@ -111,9 +112,9 @@ test('inventory stays permission-gated and aggregates all batches without date-f
   inventory.profile('inventory.manage');
   await tick();
   const [totals, batches] = inventory.lists();
-  assert.deepEqual(totals, ['HIV 一個月空窗期｜可用 1000', 'HIV 三個月空窗期｜可用 0', '梅毒一個月空窗期｜可用 7']);
+  assert.deepEqual(totals, ['試劑HIV 一個月空窗期可用1000', '試劑HIV 三個月空窗期可用0', '試劑梅毒一個月空窗期可用7']);
   assert.equal(batches.length, 501);
-  assert.match(batches.find(row => row.includes('LOT-501')), /採購單 PO-1｜供應商發票 INV-1/);
+  assert.match(batches.find(row => row.includes('LOT-501')), /採購單PO-1供應商發票INV-1/);
   assert.deepEqual(inventory.calls.filter(c => c.table === 'screening_stock_lots').map(c => c.filters),
     [[], [['gt', 'id', uuid(500)]]]);
   const [start] = descendants(inventory.panel, 'input').filter(input => input.type === 'date');
@@ -257,7 +258,7 @@ test('existing write RPCs refresh the live batches and history without removing 
   lots[0] = lotRow(1, { available: 6 });
   await receive.fire('submit', { preventDefault() {} });
   await tick();
-  assert.match(inventory.lists()[0][0], /可用 6$/);
+  assert.match(inventory.lists()[0][0], /可用6$/);
   assert.deepEqual(inventory.writes[0], ['receive_screening_stock', {
     p_kit: 'hiv_1_month', p_lot: 'LOT-1', p_quantity: 4, p_purchase_order: 'PO-1',
     p_supplier_invoice: 'INV-1', p_request_id: uuid(1234)
@@ -268,7 +269,7 @@ test('existing write RPCs refresh the live batches and history without removing 
   lots[0] = lotRow(1, { available: 4 });
   await adjust.fire('submit', { preventDefault() {} });
   await tick();
-  assert.match(inventory.lists()[0][0], /可用 4$/);
+  assert.match(inventory.lists()[0][0], /可用4$/);
   assert.equal(batch.value, uuid(1));
   assert.deepEqual(inventory.writes[1], ['record_screening_stock', {
     p_lot_id: uuid(1), p_action: 'waste', p_quantity: 2, p_response_id: null, p_request_id: uuid(1234)

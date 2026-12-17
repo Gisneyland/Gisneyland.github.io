@@ -34,7 +34,7 @@ test('phase2: design tokens exist and hardcoded colors converged', () => {
 });
 
 test('phase3: shared AdminUI helper, migrated modules, deferred scripts, split css', () => {
-  assert.match(read('assets/js/admin-ui.js'), /global\.AdminUI = \{ el, button, card \}/);
+  assert.match(read('assets/js/admin-ui.js'), /global\.AdminUI = \{ el, button, card, definitionList }/);
   assert.match(read('assets/js/admin-screening-documents.js'), /AdminUI\.el/);
   assert.match(read('assets/js/admin-kit-inventory.js'), /AdminUI\.button/);
   const layout = read('_layouts/admin.html');

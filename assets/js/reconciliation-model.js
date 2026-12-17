@@ -28,6 +28,22 @@
     return `問卷 #${item.response_id}｜收據淨額 ${money(item.amount)}`;
   }
 
+  function describeItemPairs(item) {
+    const screening = SCREENINGS[item.subject] || item.subject;
+    if (item.item_kind === 'stock_unrecorded') {
+      return [['問卷', `#${item.response_id}`], ['篩檢', screening],
+        ['付款', item.paid ? '已確認付款，優先處理' : null]];
+    }
+    if (item.item_kind === 'payment_unverified') {
+      return [['問卷', `#${item.response_id}`], ['篩檢', screening],
+        ['問卷捐款', item.amount == null ? '—' : money(item.amount)]];
+    }
+    if (item.item_kind === 'receipt_unlinked') {
+      return [['收據', item.subject], ['淨額', money(item.amount)]];
+    }
+    return [['問卷', `#${item.response_id}`], ['收據淨額', money(item.amount)]];
+  }
+
   // Reserved stock is the count of unrecorded uses, so a shortage appears before the kits are handed out.
   function kitStatus(kit) {
     const pending = Number(kit.pending_use) || 0;
@@ -93,7 +109,7 @@
   }
 
   const api = {
-    KITS, ITEM_KINDS, describeItem, kitStatus, latestCompletedMonth, monthStart, isCompleted,
+    KITS, ITEM_KINDS, describeItem, describeItemPairs, kitStatus, latestCompletedMonth, monthStart, isCompleted,
     openTotal, reportLines, countState, money
   };
   if (typeof module === 'object' && module.exports) module.exports = api;

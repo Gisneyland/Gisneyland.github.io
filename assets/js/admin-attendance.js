@@ -224,7 +224,8 @@
     clear.addEventListener('click', () => pad.clear());
     const occurrence = node('input', '', { type: 'date' });
     form.append(labelled('範本', select), labelled('相關活動（選填；選後自動預填欄位）', events),
-      labelled('場次日期（預填日期與簽到人數用）', occurrence), fields, canvas, clear,
+      labelled('場次日期（預填日期與簽到人數用）', occurrence), fields,
+      node('p', '簽名（請在下方框內簽名）', { className: 'signature-label' }), canvas, clear,
       labelled('簽署方式', method), node('button', '簽署並留存', { type: 'submit' }));
     let templates = [];
     let eventRows = new Map();
@@ -636,6 +637,14 @@
         sessionsSection(panel, profile);
         const refreshSigned = signedSection(panel, profile);
         documentsSection(panel, profile, refreshSigned);
+        // Sticky sub-navigation for the long attendance page (mobile).
+        const subnav = node('nav', '', { className: 'attendance-subnav', ariaLabel: '簽到文件子導覽' });
+        [...(panel.querySelectorAll ? panel.querySelectorAll('h3') : [])].forEach((heading, index) => {
+          heading.id = heading.id || `attendance-section-${index}`;
+          const link = node('a', heading.textContent.split('（')[0], { href: `#${heading.id}` });
+          subnav.append(link);
+        });
+        if (subnav.children.length > 1 && panel.prepend) panel.prepend(subnav);
         if (can(profile, 'staff.manage')) stampSection(panel);
       }
     }

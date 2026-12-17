@@ -99,11 +99,13 @@
     function renderRows() {
       history.replaceChildren(...(pages[index]?.rows || []).map(row => {
         const stockLot = getLot(row.lot_id);
-        return node('li', [
-          new Date(row.created_at).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei' }),
-          stockLot ? lotLabel(stockLot) : row.lot_id,
-          actions[row.action] || row.action, row.delta
-        ].join('｜'));
+        const li = node('li');
+        li.append(root.AdminUI.definitionList([
+          ['時間', new Date(row.created_at).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei' })],
+          ['批次', stockLot ? `${kits[stockLot.kit]} ${stockLot.lot}` : row.lot_id],
+          ['動作', actions[row.action] || row.action], ['數量', row.delta]
+        ]));
+        return li;
       }));
     }
     function showPage(page) {
@@ -245,12 +247,22 @@
         byId = new Map(lots.map(row => [row.id, row]));
         const available = Object.fromEntries(Object.keys(kits).map(kit => [kit, 0]));
         for (const row of lots) available[row.kit] += row.available;
-        totals.replaceChildren(...Object.entries(kits).map(([kit, label]) => node('li', `${label}｜可用 ${available[kit]}`)));
+        totals.replaceChildren(...Object.entries(kits).map(([kit, label]) => {
+          const li = node('li');
+          li.append(root.AdminUI.definitionList([['試劑', label], ['可用', available[kit]]]));
+          return li;
+        }));
         const selected = lotPicker.value;
         lotPicker.replaceChildren(option('', '請選擇批次'), ...lots.map(row => option(row.id, lotLabel(row))));
         lotPicker.value = byId.has(selected) ? selected : '';
-        list.replaceChildren(...lots.map(row => node('li',
-          `${lotLabel(row)}｜採購單 ${row.purchase_order || '—'}｜供應商發票 ${row.supplier_invoice || '—'}`)));
+        list.replaceChildren(...lots.map(row => {
+          const li = node('li');
+          li.append(root.AdminUI.definitionList([
+            ['試劑', kits[row.kit]], ['批號', row.lot], ['可用', row.available],
+            ['採購單', row.purchase_order || '—'], ['供應商發票', row.supplier_invoice || '—']
+          ]));
+          return li;
+        }));
         history.updateLots(lots.map(row => option(row.id, lotLabel(row))));
         listing.textContent = lots.length ? '' : '尚未建立庫存批次。';
       } catch {
@@ -325,8 +337,14 @@
         available = lots.data.filter(row => row.available > 0 && supported.has(row.kit));
         usedKinds = new Set(used.data.filter(row => row.action === 'use').map(row => kindOf(row.kit)));
         fillLots();
-        history.replaceChildren(...used.data.map(row => node('li',
-          `${kits[row.kit]}｜${row.lot}｜${actions[row.action] || row.action} ${Math.abs(row.delta)}`)));
+        history.replaceChildren(...used.data.map(row => {
+          const li = node('li');
+          li.append(root.AdminUI.definitionList([
+            ['試劑', kits[row.kit]], ['批號', row.lot],
+            ['動作', actions[row.action] || row.action], ['數量', Math.abs(row.delta)]
+          ]));
+          return li;
+        }));
         loaded = true;
         reading.textContent = available.length ? (used.data.length ? '' : '尚未登記耗用。')
           : '目前沒有與此問卷相符的可用試劑批次。';
