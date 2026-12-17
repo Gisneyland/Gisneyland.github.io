@@ -49,7 +49,7 @@ test('multi-column grids collapse at 640px', () => {
     assert.ok(mobile.includes(`.${cls}`), cls);
   }
   assert.match(mobile, /\.questionnaire-heading \{ flex-direction: column;/);
-  assert.match(mobile, /mask-image: linear-gradient/);
+  assert.doesNotMatch(mobile, /mask-image: linear-gradient/);
 });
 
 test('text floor tokens raised', () => {
@@ -72,7 +72,8 @@ test('round 3: nav labels single line, drawer keeps primaries visible, toggle ro
   const css = read('assets/css/admin-mobile.css');
   assert.match(css, /\.admin-nav \.admin-nav-toggle \{ display: none; \}/);
   assert.doesNotMatch(css, /is-more-open[^{]*\{[^}]*display: none/);
-  assert.match(css, /is-more-open \.admin-tab\[data-nav-primary\][\s\S]*?order: 2/);
+  assert.doesNotMatch(css, /is-more-open[^{]*\{[^}]*\border:/);
+  assert.match(css, /is-more-open \.admin-tab\[data-nav-primary\][\s\S]*?position: sticky/);
   assert.match(css, /admin-tab-label \{\s*white-space: nowrap/);
 });
 

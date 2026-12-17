@@ -20,7 +20,7 @@
     const screening = SCREENINGS[item.subject] || item.subject;
     if (item.item_kind === 'stock_unrecorded') {
       return [['問卷', `#${item.response_id}`], ['篩檢', screening],
-        ['付款', item.paid ? '已確認付款，優先處理' : null]];
+        ['付款', item.paid ? '已確認，優先處理' : null]];
     }
     if (item.item_kind === 'payment_unverified') {
       return [['問卷', `#${item.response_id}`], ['篩檢', screening],
@@ -36,7 +36,7 @@
   function describeItem(item) {
     return describeItemPairs(item)
       .filter(([, value]) => value !== null && value !== undefined && value !== '')
-      .map(([label, value]) => label === '問卷' || label === '收據' ? `${label} ${value}` : label === '篩檢' ? value : `${label} ${value}`)
+      .map(([label, value]) => label === '篩檢' ? value : `${label} ${value}`)
       .join('｜');
   }
 

@@ -103,6 +103,7 @@
         li.append(root.AdminUI.definitionList([
           ['時間', new Date(row.created_at).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei' })],
           ['批次', stockLot ? `${kits[stockLot.kit]} ${stockLot.lot}` : row.lot_id],
+          ['可用', stockLot ? stockLot.available : null],
           ['動作', actions[row.action] || row.action], ['數量', row.delta]
         ]));
         return li;

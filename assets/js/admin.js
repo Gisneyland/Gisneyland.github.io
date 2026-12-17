@@ -833,7 +833,9 @@ document.addEventListener('DOMContentLoaded', () => {
   adminTabs.forEach(tab => {
     tab.addEventListener('click', () => selectAdminTab(tab));
     tab.addEventListener('keydown', event => {
-      const availableTabs = adminTabs.filter(item => !item.hidden && !item.disabled);
+      // Live DOM order: admin-nav.js reorders tabs across breakpoints.
+      const availableTabs = [...document.querySelectorAll('.admin-tab')]
+        .filter(item => !item.hidden && !item.disabled);
       const currentIndex = availableTabs.indexOf(tab);
       let nextIndex;
 

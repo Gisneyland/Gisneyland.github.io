@@ -140,6 +140,7 @@ test('Taipei date filters include the entire end day, combine with batch, and ca
   inventory.profile('inventory.manage');
   await tick();
   assert.deepEqual(inventory.lists()[2].map(delta), [-5, -3, -1, -2, -4]);
+  assert.match(inventory.lists()[2][0], /可用2/);
   const [start, end] = descendants(inventory.panel, 'input').filter(input => input.type === 'date');
   const batch = descendants(inventory.panel, 'select').at(-1);
   change(start, '2026-12-06');

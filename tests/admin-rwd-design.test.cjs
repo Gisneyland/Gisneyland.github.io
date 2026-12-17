@@ -11,7 +11,7 @@ test('phase1: mobile nav has 4 primary tabs and a more drawer', () => {
   assert.equal((html.match(/class="admin-tab"/g) || []).length, 11);
   const navCss = read('assets/css/admin-nav.css');
   assert.match(navCss, /admin-tab:not\(\[data-nav-primary\]\) \{ display: none; \}/);
-  assert.match(navCss, /is-more-open/);
+  assert.match(read('assets/css/admin-mobile.css'), /is-more-open/);
   assert.match(read('assets/js/admin-nav.js'), /admin-nav-more/);
 });
 
