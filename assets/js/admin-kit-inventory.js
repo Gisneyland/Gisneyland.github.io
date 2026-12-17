@@ -5,11 +5,7 @@
     syphilis_1_month: '梅毒一個月空窗期'
   };
   const actions = { receive: '入庫', use: '耗用', additional_use: '追加耗用', waste: '報廢', correction: '更正' };
-  const node = (tag, text) => {
-    const result = document.createElement(tag);
-    if (text) result.textContent = text;
-    return result;
-  };
+  const node = root.AdminUI.el;
   const field = (label, input) => {
     const wrapper = node('label', label);
     wrapper.append(input);
@@ -18,7 +14,7 @@
   const input = (type, options = {}) => Object.assign(node('input'), { type, ...options });
   const select = () => node('select');
   const option = (value, label) => Object.assign(node('option', label), { value });
-  const button = (text, type = 'button') => Object.assign(node('button', text), { type, className: 'admin-button secondary' });
+  const button = root.AdminUI.button;
   const status = () => {
     const result = node('p');
     result.setAttribute('role', 'status');

@@ -14,7 +14,10 @@
   <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous">
   <link rel="stylesheet" href="{{ '/assets/css/style.css' | relative_url }}?v={{ asset_v }}">
+  <link rel="stylesheet" href="{{ '/assets/css/admin-tokens.css' | relative_url }}?v={{ asset_v }}">
   <link rel="stylesheet" href="{{ '/assets/css/admin.css' | relative_url }}?v={{ asset_v }}">
+  <link rel="stylesheet" href="{{ '/assets/css/admin-nav.css' | relative_url }}?v={{ asset_v }}">
+  <link rel="stylesheet" href="{{ '/assets/css/admin-tables.css' | relative_url }}?v={{ asset_v }}">
   <link rel="stylesheet" href="{{ '/assets/css/rich-content.css' | relative_url }}?v={{ asset_v }}">
 </head>
 <body class="admin-body">
@@ -22,62 +25,63 @@
   <main id="main-content" class="admin-main" tabindex="-1">
     {{ content }}
   </main>
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
-  <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js" integrity="sha384-B1OFx8Gy9GjPu8UbUyXbGQpzll9ubAUQ9agInFJ8NnD7nYG1u/CLR+Sqr5yifl4q" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-  <script src="https://cdn.jsdelivr.net/npm/lunar-javascript@1.7.7/lunar.js" integrity="sha384-CkiJVUh8zHLFNZYeiszeRw7KEWYDIf1yIZ+jVnZt+omUzQLv2ilCE94w1VItn8uH" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-  <script src="https://cdn.jsdelivr.net/npm/opencc-js@1.0.5/dist/umd/cn2t.js" integrity="sha384-9JmxkgxoKE5gP14V/eBemUAwCKh8QSb5IFEJje/JNxxh8cn9hKsIs/q5Ho+mfVau" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-  <script src="https://cdn.jsdelivr.net/npm/astronomy-engine@2.1.19/astronomy.browser.min.js" integrity="sha384-LTVHvxfbG3XHla4Lu0C0s9U18B2sBOuzJIeOoVHm2t05SOOORvMbBMEVjXrGau9g" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0" integrity="sha384-gnyZit14c5lnGcarmA166QQjjJXpucw25ogZXuwH3HxxY904zHkBqmxVpelsPorb" crossorigin="anonymous"></script>
-  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" integrity="sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG" crossorigin="anonymous"></script>
-    <script src="{{ '/assets/js/supabase-config.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script src="{{ '/assets/js/supabase-data.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script src="{{ '/assets/js/staff-access.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script src="{{ '/assets/js/admin-staff.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script src="{{ '/assets/js/payment-methods.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script src="{{ '/assets/js/admin-payment-methods.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script src="{{ '/assets/js/admin-environment.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script src="{{ '/assets/js/calendar-model.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script src="{{ '/assets/js/admin-calendar-ui.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script src="{{ '/assets/js/admin-place-search.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script src="{{ '/assets/js/admin-place-picker.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script src="{{ '/assets/js/admin-event-place.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script src="{{ '/assets/js/admin-opening-hours.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script src="{{ '/assets/js/site-editor-model.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script src="{{ '/assets/js/site-editor-rich.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script src="{{ '/assets/js/rich-content-model.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script src="{{ '/assets/js/rich-content.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script src="{{ '/assets/js/admin-rich-editor.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script src="{{ '/assets/js/admin-content.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script src="{{ '/assets/js/external-tasks-model.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script src="{{ '/assets/js/cdc-upload-model.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script src="{{ '/assets/js/cdc-upload-xlsx.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script src="{{ '/assets/js/admin-info-tip.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script src="{{ '/assets/js/screening-photo.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script src="{{ '/assets/js/screening-kits.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script src="{{ '/assets/js/admin-nav.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script src="{{ '/assets/js/response-batch-model.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script src="{{ '/assets/js/admin-response-format.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script src="{{ '/assets/js/admin-response-batch.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script src="{{ '/assets/js/screening-plan-model.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script src="{{ '/assets/js/admin-cash-ledger.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script src="{{ '/assets/js/admin-kit-inventory.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script src="{{ '/assets/js/signature-pad.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script src="{{ '/assets/js/qr-code.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script src="{{ '/assets/js/attendance-model.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script src="{{ '/assets/js/health-pdf.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script src="{{ '/assets/js/admin-attendance.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script src="{{ '/assets/js/volunteer-model.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script src="{{ '/assets/js/volunteer-board.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script src="{{ '/assets/js/volunteer-portal.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script src="{{ '/assets/js/admin-volunteers.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script src="{{ '/assets/js/pos-model.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script src="{{ '/assets/js/admin-pos.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script src="{{ '/assets/js/reconciliation-model.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script src="{{ '/assets/js/admin-reconciliation.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script src="{{ '/assets/js/resource-center-model.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script src="{{ '/assets/js/admin-resource-center.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script src="{{ '/assets/js/admin-screening-documents.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script src="{{ '/assets/js/admin.js' | relative_url }}?v={{ asset_v }}"></script>
-  <script src="{{ '/assets/js/pwa.js' | relative_url }}?v={{ asset_v }}" data-sw="{{ '/sw.js' | relative_url }}" defer></script>
+  <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js" integrity="sha384-B1OFx8Gy9GjPu8UbUyXbGQpzll9ubAUQ9agInFJ8NnD7nYG1u/CLR+Sqr5yifl4q" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/lunar-javascript@1.7.7/lunar.js" integrity="sha384-CkiJVUh8zHLFNZYeiszeRw7KEWYDIf1yIZ+jVnZt+omUzQLv2ilCE94w1VItn8uH" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/opencc-js@1.0.5/dist/umd/cn2t.js" integrity="sha384-9JmxkgxoKE5gP14V/eBemUAwCKh8QSb5IFEJje/JNxxh8cn9hKsIs/q5Ho+mfVau" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/astronomy-engine@2.1.19/astronomy.browser.min.js" integrity="sha384-LTVHvxfbG3XHla4Lu0C0s9U18B2sBOuzJIeOoVHm2t05SOOORvMbBMEVjXrGau9g" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0" integrity="sha384-gnyZit14c5lnGcarmA166QQjjJXpucw25ogZXuwH3HxxY904zHkBqmxVpelsPorb" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" integrity="sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG" crossorigin="anonymous"></script>
+    <script defer src="{{ '/assets/js/admin-ui.js' | relative_url }}?v={{ asset_v }}"></script>
+    <script defer src="{{ '/assets/js/supabase-config.js' | relative_url }}?v={{ asset_v }}"></script>
+    <script defer src="{{ '/assets/js/supabase-data.js' | relative_url }}?v={{ asset_v }}"></script>
+    <script defer src="{{ '/assets/js/staff-access.js' | relative_url }}?v={{ asset_v }}"></script>
+    <script defer src="{{ '/assets/js/admin-staff.js' | relative_url }}?v={{ asset_v }}"></script>
+    <script defer src="{{ '/assets/js/payment-methods.js' | relative_url }}?v={{ asset_v }}"></script>
+    <script defer src="{{ '/assets/js/admin-payment-methods.js' | relative_url }}?v={{ asset_v }}"></script>
+    <script defer src="{{ '/assets/js/admin-environment.js' | relative_url }}?v={{ asset_v }}"></script>
+    <script defer src="{{ '/assets/js/calendar-model.js' | relative_url }}?v={{ asset_v }}"></script>
+    <script defer src="{{ '/assets/js/admin-calendar-ui.js' | relative_url }}?v={{ asset_v }}"></script>
+    <script defer src="{{ '/assets/js/admin-place-search.js' | relative_url }}?v={{ asset_v }}"></script>
+    <script defer src="{{ '/assets/js/admin-place-picker.js' | relative_url }}?v={{ asset_v }}"></script>
+    <script defer src="{{ '/assets/js/admin-event-place.js' | relative_url }}?v={{ asset_v }}"></script>
+    <script defer src="{{ '/assets/js/admin-opening-hours.js' | relative_url }}?v={{ asset_v }}"></script>
+    <script defer src="{{ '/assets/js/site-editor-model.js' | relative_url }}?v={{ asset_v }}"></script>
+    <script defer src="{{ '/assets/js/site-editor-rich.js' | relative_url }}?v={{ asset_v }}"></script>
+    <script defer src="{{ '/assets/js/rich-content-model.js' | relative_url }}?v={{ asset_v }}"></script>
+    <script defer src="{{ '/assets/js/rich-content.js' | relative_url }}?v={{ asset_v }}"></script>
+    <script defer src="{{ '/assets/js/admin-rich-editor.js' | relative_url }}?v={{ asset_v }}"></script>
+    <script defer src="{{ '/assets/js/admin-content.js' | relative_url }}?v={{ asset_v }}"></script>
+    <script defer src="{{ '/assets/js/external-tasks-model.js' | relative_url }}?v={{ asset_v }}"></script>
+    <script defer src="{{ '/assets/js/cdc-upload-model.js' | relative_url }}?v={{ asset_v }}"></script>
+    <script defer src="{{ '/assets/js/cdc-upload-xlsx.js' | relative_url }}?v={{ asset_v }}"></script>
+    <script defer src="{{ '/assets/js/admin-info-tip.js' | relative_url }}?v={{ asset_v }}"></script>
+    <script defer src="{{ '/assets/js/screening-photo.js' | relative_url }}?v={{ asset_v }}"></script>
+    <script defer src="{{ '/assets/js/screening-kits.js' | relative_url }}?v={{ asset_v }}"></script>
+    <script defer src="{{ '/assets/js/admin-nav.js' | relative_url }}?v={{ asset_v }}"></script>
+    <script defer src="{{ '/assets/js/response-batch-model.js' | relative_url }}?v={{ asset_v }}"></script>
+    <script defer src="{{ '/assets/js/admin-response-format.js' | relative_url }}?v={{ asset_v }}"></script>
+    <script defer src="{{ '/assets/js/admin-response-batch.js' | relative_url }}?v={{ asset_v }}"></script>
+    <script defer src="{{ '/assets/js/screening-plan-model.js' | relative_url }}?v={{ asset_v }}"></script>
+    <script defer src="{{ '/assets/js/admin-cash-ledger.js' | relative_url }}?v={{ asset_v }}"></script>
+    <script defer src="{{ '/assets/js/admin-kit-inventory.js' | relative_url }}?v={{ asset_v }}"></script>
+    <script defer src="{{ '/assets/js/signature-pad.js' | relative_url }}?v={{ asset_v }}"></script>
+    <script defer src="{{ '/assets/js/qr-code.js' | relative_url }}?v={{ asset_v }}"></script>
+    <script defer src="{{ '/assets/js/attendance-model.js' | relative_url }}?v={{ asset_v }}"></script>
+    <script defer src="{{ '/assets/js/health-pdf.js' | relative_url }}?v={{ asset_v }}"></script>
+    <script defer src="{{ '/assets/js/admin-attendance.js' | relative_url }}?v={{ asset_v }}"></script>
+    <script defer src="{{ '/assets/js/volunteer-model.js' | relative_url }}?v={{ asset_v }}"></script>
+    <script defer src="{{ '/assets/js/volunteer-board.js' | relative_url }}?v={{ asset_v }}"></script>
+    <script defer src="{{ '/assets/js/volunteer-portal.js' | relative_url }}?v={{ asset_v }}"></script>
+    <script defer src="{{ '/assets/js/admin-volunteers.js' | relative_url }}?v={{ asset_v }}"></script>
+    <script defer src="{{ '/assets/js/pos-model.js' | relative_url }}?v={{ asset_v }}"></script>
+    <script defer src="{{ '/assets/js/admin-pos.js' | relative_url }}?v={{ asset_v }}"></script>
+    <script defer src="{{ '/assets/js/reconciliation-model.js' | relative_url }}?v={{ asset_v }}"></script>
+    <script defer src="{{ '/assets/js/admin-reconciliation.js' | relative_url }}?v={{ asset_v }}"></script>
+    <script defer src="{{ '/assets/js/resource-center-model.js' | relative_url }}?v={{ asset_v }}"></script>
+    <script defer src="{{ '/assets/js/admin-resource-center.js' | relative_url }}?v={{ asset_v }}"></script>
+    <script defer src="{{ '/assets/js/admin-screening-documents.js' | relative_url }}?v={{ asset_v }}"></script>
+    <script defer src="{{ '/assets/js/admin.js' | relative_url }}?v={{ asset_v }}"></script>
+  <script defer src="{{ '/assets/js/pwa.js' | relative_url }}?v={{ asset_v }}" data-sw="{{ '/sw.js' | relative_url }}" defer></script>
 </body>
 </html>

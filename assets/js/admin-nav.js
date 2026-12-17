@@ -27,6 +27,40 @@
     icon.textContent = wide.matches ? (collapsed ? 'menu' : 'menu_open') : (collapsed ? 'keyboard_arrow_up' : 'keyboard_arrow_down');
     if (save) { try { localStorage.setItem(storageKey(), collapsed ? '1' : '0'); } catch { /* storage unavailable */ } }
   }
+  // Mobile "更多" drawer: non-primary tabs live behind one button (issue #65).
+  const tabsEl = typeof nav.querySelector === 'function' ? nav.querySelector('.admin-tabs') : null;
+  if (tabsEl && document.createElement) {
+    const more = document.createElement('button');
+    more.type = 'button';
+    more.className = 'admin-nav-more';
+    more.setAttribute('aria-expanded', 'false');
+    more.setAttribute('aria-label', '更多功能');
+    const moreIcon = document.createElement('span');
+    moreIcon.className = 'material-icons notranslate';
+    moreIcon.setAttribute('translate', 'no');
+    moreIcon.setAttribute('aria-hidden', 'true');
+    moreIcon.textContent = 'more_horiz';
+    const moreLabel = document.createElement('span');
+    moreLabel.className = 'admin-tab-label';
+    moreLabel.textContent = '更多';
+    more.append(moreIcon, moreLabel);
+    tabsEl.append(more);
+    const syncMore = () => {
+      const activeSecondary = [...nav.querySelectorAll('.admin-tab:not([data-nav-primary])')]
+        .some(tab => tab.getAttribute('aria-selected') === 'true');
+      more.classList.toggle('has-active', activeSecondary);
+    };
+    more.addEventListener('click', () => {
+      const open = nav.classList.toggle('is-more-open');
+      more.setAttribute('aria-expanded', String(open));
+    });
+    nav.querySelectorAll('.admin-tab').forEach(tab => tab.addEventListener('click', () => {
+      nav.classList.remove('is-more-open');
+      more.setAttribute('aria-expanded', 'false');
+      syncMore();
+    }));
+    syncMore();
+  }
   toggle.addEventListener('click', () => apply(!nav.classList.contains('is-collapsed'), true));
   wide.addEventListener('change', () => apply(read(), false));
   apply(read(), false);
