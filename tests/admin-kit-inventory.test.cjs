@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 
+const uiSource = fs.readFileSync(require.resolve('../assets/js/admin-ui.js'), 'utf8');
 const source = fs.readFileSync(require.resolve('../assets/js/admin-kit-inventory.js'), 'utf8');
 const tick = () => new Promise(resolve => setImmediate(resolve));
 const uuid = id => `00000000-0000-4000-8000-${String(id).padStart(12, '0')}`;
@@ -80,7 +81,9 @@ function fixture({ lots = [lotRow(1)], movements = [] } = {}) {
     async rpc(name, payload) { writes.push([name, { ...payload }]); return {}; }
   };
   const window = { questionnaireSupabase: client, StaffAccess: { canAccess: (profile, permission) => profile?.includes(permission) } };
-  vm.runInNewContext(source, { document, window, crypto: { randomUUID: () => uuid(1234) } });
+  const ctx = { document, window, crypto: { randomUUID: () => uuid(1234) } };
+  vm.runInNewContext(uiSource, ctx);
+  vm.runInNewContext(source, ctx);
   document.fire('DOMContentLoaded');
   const profile = (...permissions) => document.fire('staff-profile-ready', { detail: permissions });
   const buttons = text => descendants(panel, 'button').find(button => button.textContent === text);

@@ -12,18 +12,8 @@
     '55000': '收據關聯已變更，請重新載入後再試。'
   };
 
-  function element(tag, text, className) {
-    const node = document.createElement(tag);
-    if (text) node.textContent = text;
-    if (className) node.className = className;
-    return node;
-  }
-
-  function button(text, type = 'button') {
-    const node = element('button', text, 'admin-button secondary');
-    node.type = type;
-    return node;
-  }
+  const element = global.AdminUI.el;
+  const button = global.AdminUI.button;
 
   function numberForm(labelText, value, actionText, pattern, save) {
     const form = element('form');

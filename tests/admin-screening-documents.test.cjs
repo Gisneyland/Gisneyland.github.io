@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 
+const uiSource = fs.readFileSync(require.resolve('../assets/js/admin-ui.js'), 'utf8');
 const source = fs.readFileSync(require.resolve('../assets/js/admin-screening-documents.js'), 'utf8');
 const admin = { account_role: 'administrator', approval_status: 'approved', privacy_consent_at: 'now' };
 const tick = () => new Promise(resolve => setImmediate(resolve));
@@ -18,6 +19,7 @@ function fixture() {
     }
   };
   sandbox.window.questionnaireSupabase = client;
+  vm.runInNewContext(uiSource, sandbox);
   vm.runInNewContext(source, sandbox);
   let active = true;
   const build = profile => sandbox.window.ScreeningDocuments.build({ id: 18 }, profile, () => active);

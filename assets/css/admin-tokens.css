@@ -1,0 +1,37 @@
+/* Admin design tokens (issue #65 phase 2).
+   Single source for spacing / type / radius / status color scales.
+   Accent policy: teal (--button-bg) is the primary action color;
+   wine (--accent) is brand decoration only, not for primary actions. */
+.admin-body {
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --text-xs: 0.78rem;
+  --text-sm: 0.85rem;
+  --text-md: 0.95rem;
+  --text-lg: 1.05rem;
+  --radius-sm: 0.35rem;
+  --radius-md: 0.5rem;
+  --radius-pill: 999px;
+  --touch-target: 2.75rem; /* 44px minimum touch target */
+  --status-success-text: #155b3b;
+  --status-success-bg: #e8f4ec;
+  --status-success-border: #6fa47c;
+  --status-warning-text: #754e08;
+  --status-warning-bg: #ffedbd;
+  --status-danger-text: #9f2525;
+  --status-danger-bg: #f9dddd;
+  --text-faint: #879791;
+}
+
+html[data-theme="dark"] .admin-body {
+  --status-success-text: #b7e9c8;
+  --status-success-bg: #243e35;
+  --status-warning-text: #ffe0a0;
+  --status-warning-bg: #4a3920;
+  --status-danger-text: #ffb8bf;
+  --status-danger-bg: #502d38;
+}

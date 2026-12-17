@@ -1,0 +1,22 @@
+/* Admin tables layer (issue #65 phases 1+3), loaded after admin.css.
+   Mobile: sticky first column + scroll shadow affordance instead of
+   bare horizontal scrolling; narrower min-width so less sliding. */
+.admin-table-wrap, .staff-table-wrap { position: relative; }
+
+@media (max-width: 899.98px) {
+  .admin-table { min-width: 560px; }
+  .staff-table { min-width: 640px; }
+  .admin-table :is(th, td):first-child,
+  .staff-table :is(th, td):first-child {
+    position: sticky; left: 0; z-index: 1;
+    background: var(--surface);
+    box-shadow: 6px 0 8px -6px rgba(0, 0, 0, 0.25);
+  }
+  .admin-table th:first-child, .staff-table th:first-child {
+    background: var(--surface-muted);
+  }
+  .admin-table-wrap, .staff-table-wrap {
+    scrollbar-width: thin;
+    -webkit-overflow-scrolling: touch;
+  }
+}
