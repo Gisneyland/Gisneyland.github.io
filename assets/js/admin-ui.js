@@ -16,5 +16,15 @@
   function card(className) {
     return el('section', '', className ? `admin-panel ${className}` : 'admin-panel');
   }
-  global.AdminUI = { el, button, card };
+  // Label/value definition list: replaces pipe-separated long sentences
+  // so mobile cards scan as aligned rows (issue #65 residuals).
+  function definitionList(pairs, className) {
+    const dl = el('dl', '', className ? `admin-defs ${className}` : 'admin-defs');
+    for (const [label, value] of pairs) {
+      if (value === null || value === undefined || value === '') continue;
+      dl.append(el('dt', label), el('dd', String(value)));
+    }
+    return dl;
+  }
+  global.AdminUI = { el, button, card, definitionList };
 })(window);

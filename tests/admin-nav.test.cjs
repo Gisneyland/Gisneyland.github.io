@@ -35,3 +35,72 @@ test('collapsed admin tabs retain accessible names', () => {
   assert.equal(nav.classList.collapsed, true);
   assert.deepEqual(tabs.map(tab => tab['aria-label']), ['篩檢分析', '新聞與活動', '設定']);
 });
+
+test('narrow screens move secondary tabs first in DOM; wide restores order', () => {
+  const makeTab = (id, primary) => ({
+    id, primary, attributes: {}, listeners: {},
+    querySelector: () => ({ textContent: id }),
+    hasAttribute: name => name === 'data-nav-primary' && primary,
+    setAttribute(name, value) { this.attributes[name] = value; },
+    getAttribute(name) { return name === 'aria-selected' ? 'false' : this.attributes[name]; },
+    addEventListener(name, fn) { this.listeners[name] = fn; },
+    append() {}, classList: { toggle() {} }
+  });
+  const tabs = [makeTab('a', true), makeTab('b', false), makeTab('c', true), makeTab('d', false)];
+  const tabsEl = {
+    children: [...tabs],
+    append(...nodes) {
+      for (const node of nodes) {
+        const index = this.children.indexOf(node);
+        if (index >= 0) this.children.splice(index, 1);
+        this.children.push(node);
+      }
+    }
+  };
+  const classes = new Set();
+  const nav = {
+    classList: {
+      toggle(name, value) {
+        const on = value === undefined ? !classes.has(name) : value;
+        if (on) classes.add(name); else classes.delete(name);
+        return on;
+      },
+      remove(name) { classes.delete(name); },
+      contains(name) { return classes.has(name); }
+    },
+    querySelector: selector => (selector === '.admin-tabs' ? tabsEl : null),
+    querySelectorAll: () => tabs
+  };
+  const toggle = {
+    label: {}, icon: {},
+    querySelector(selector) { return selector === '.admin-nav-toggle-label' ? this.label : this.icon; },
+    setAttribute() {}, addEventListener() {}
+  };
+  const media = { matches: false, listeners: [], addEventListener(name, fn) { this.listeners.push(fn); } };
+  const document = {
+    documentElement: { classList: { toggle() {} } },
+    getElementById: id => (id === 'admin-nav' ? nav : toggle),
+    createElement: () => makeTab('more', false)
+  };
+  vm.runInNewContext(source, {
+    document, window: { matchMedia: () => media },
+    localStorage: { getItem: () => null, setItem() {} }
+  });
+
+  // Drawer visual order == DOM order: secondaries, primaries, more.
+  assert.deepEqual(tabsEl.children.map(tab => tab.id), ['b', 'd', 'a', 'c', 'more']);
+  const more = tabsEl.children.at(-1);
+  more.listeners.click();
+  assert.equal(nav.classList.contains('is-more-open'), true);
+  assert.equal(more.attributes['aria-expanded'], 'true');
+  tabs[0].listeners.click();
+  assert.equal(nav.classList.contains('is-more-open'), false);
+
+  // Widening restores the original sidebar order and closes the drawer.
+  more.listeners.click();
+  media.matches = true;
+  media.listeners.forEach(fn => fn());
+  assert.deepEqual(tabsEl.children.map(tab => tab.id), ['a', 'b', 'c', 'd', 'more']);
+  assert.equal(nav.classList.contains('is-more-open'), false);
+  assert.equal(more.attributes['aria-expanded'], 'false');
+});

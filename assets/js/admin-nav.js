@@ -44,7 +44,25 @@
     moreLabel.className = 'admin-tab-label';
     moreLabel.textContent = '更多';
     more.append(moreIcon, moreLabel);
-    tabsEl.append(more);
+    // Narrow screens: secondary tabs come first in the DOM, then the
+    // primaries and "更多", so the open drawer's visual order matches
+    // DOM/focus order without CSS `order`. Wide screens restore the
+    // original sidebar order. Reordering only moves nodes; listeners,
+    // hidden state and roving tabindex are preserved.
+    const originalTabs = [...tabsEl.children];
+    const arrangeTabs = () => {
+      const ordered = wide.matches ? originalTabs : [
+        ...originalTabs.filter(tab => !tab.hasAttribute('data-nav-primary')),
+        ...originalTabs.filter(tab => tab.hasAttribute('data-nav-primary'))
+      ];
+      tabsEl.append(...ordered, more);
+      if (wide.matches) {
+        nav.classList.remove('is-more-open');
+        more.setAttribute('aria-expanded', 'false');
+      }
+    };
+    arrangeTabs();
+    wide.addEventListener('change', arrangeTabs);
     const syncMore = () => {
       const activeSecondary = [...nav.querySelectorAll('.admin-tab:not([data-nav-primary])')]
         .some(tab => tab.getAttribute('aria-selected') === 'true');

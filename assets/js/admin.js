@@ -833,7 +833,9 @@ document.addEventListener('DOMContentLoaded', () => {
   adminTabs.forEach(tab => {
     tab.addEventListener('click', () => selectAdminTab(tab));
     tab.addEventListener('keydown', event => {
-      const availableTabs = adminTabs.filter(item => !item.hidden && !item.disabled);
+      // Live DOM order: admin-nav.js reorders tabs across breakpoints.
+      const availableTabs = [...document.querySelectorAll('.admin-tab')]
+        .filter(item => !item.hidden && !item.disabled);
       const currentIndex = availableTabs.indexOf(tab);
       let nextIndex;
 
@@ -1939,7 +1941,7 @@ document.addEventListener('DOMContentLoaded', () => {
         ? `<span class="consultation-code-badge is-complete">${escapeHtml(consultationCode)}</span>`
         : '<span class="consultation-code-badge is-pending">待處理</span>';
       row.innerHTML = `
-        <td class="admin-select-cell"><input type="checkbox" data-select-response aria-label="選取 ${escapeHtml(formatDate(response.created_at))} 的資料"${selectedResponseIds.has(response.id) ? ' checked' : ''}></td>
+        <td class="admin-select-cell"><label class="admin-check-label"><input type="checkbox" data-select-response aria-label="選取 ${escapeHtml(formatDate(response.created_at))} 的資料"${selectedResponseIds.has(response.id) ? ' checked' : ''}></label></td>
         <td>${escapeHtml(formatDate(response.created_at))}
           <button type="button" class="admin-button secondary records-details" aria-label="查看詳情：${escapeHtml(formatDate(response.created_at))}">查看詳情</button>
         </td>

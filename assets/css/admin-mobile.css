@@ -1,6 +1,12 @@
 /* Admin mobile readability layer (issue #65 round 2), loaded last.
    Fixes: stats 3-col squeeze, table scroll burden, undefined vb-*
-   classes, multi-column grids, tiny text, nested padding. */
+   classes, multi-column grids, tiny text, nested padding.
+   Note: a few base rules below (vb-*, signature, unified form
+   controls) intentionally apply at all widths because those classes
+   were previously unstyled on desktop too; everything else is
+   inside max-width media queries. Desktop-only component styles
+   (definition lists, sub-navigation, checkbox labels) live in
+   admin.css. */
 
 /* Volunteer badge rows/chips (previously unstyled). */
 .vb-row {
@@ -75,14 +81,6 @@
   .questionnaire-heading { flex-direction: column; align-items: stretch; }
   .questionnaire-heading .admin-actions { justify-content: flex-start; }
 
-  /* Quick filters: scroll with fade hint at the right edge. */
-  .records-quick-filters {
-    flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
-    -webkit-mask-image: linear-gradient(to right, #000 92%, transparent);
-    mask-image: linear-gradient(to right, #000 92%, transparent);
-  }
-  .records-quick-filters::-webkit-scrollbar { display: none; }
-
   /* Place text gets two lines instead of one clamped line. */
   .records-table .records-place {
     -webkit-line-clamp: 2; line-clamp: 2; font-size: var(--text-sm);
@@ -109,8 +107,8 @@
    visible border, surface background and full width on mobile so
    fields never look like plain text or truncate placeholders. */
 .admin-body :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="file"]) {
-  border: 1px solid var(--border, #b9c6c0);
-  background: var(--surface, #fff);
+  border: 1px solid var(--border);
+  background: var(--surface);
   color: var(--text);
   border-radius: var(--radius-md);
   min-height: var(--touch-target);
@@ -121,7 +119,7 @@
 .admin-body :is(input, select, textarea)::placeholder { color: var(--text-faint); opacity: 1; }
 /* Primary actions always teal token (kills stray blue buttons). */
 .admin-body .admin-button:not(.secondary):not(.danger) {
-  background: var(--button-bg); color: #fff; border-color: transparent;
+  background: var(--button-bg); color: var(--button-text); border-color: transparent;
 }
 /* Pink/error-looking banners become neutral status surfaces. */
 .admin-body .admin-banner, .admin-body .staff-access-gate {
@@ -132,23 +130,48 @@
 @media (max-width: 899.98px) {
   /* Collapse toggle row wasted ~1/6 screen; drawer replaces it. */
   .admin-nav .admin-nav-toggle { display: none; }
-  /* Equal-height bottom tabs: single-line labels. */
+  /* Equal-height bottom tabs: single-line labels that may shrink
+     (ellipsis) instead of overflowing at 320px. */
   .admin-nav .admin-tab, .admin-nav .admin-nav-more { min-height: 3.6rem; }
   .admin-nav .admin-tab-label {
     white-space: nowrap; font-size: var(--text-xs); line-height: 1.15;
+    max-width: 100%; overflow: hidden; text-overflow: ellipsis;
   }
-  /* Drawer: only secondary tabs, no repeated primaries, capped. */
+  /* More drawer as a sheet above the bottom nav. admin-nav.js moves
+     secondary tabs before primaries in the DOM on narrow screens, so
+     visual order == DOM/focus order with no CSS `order`. Flex wrap:
+     secondaries two per row (an odd last one grows full-width, and
+     permission-hidden tabs simply reflow), primaries + more form the
+     last row and stick to the sheet bottom so short windows scroll
+     only the secondaries. */
   .admin-nav.is-more-open .admin-tabs {
-    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
-    max-height: 45vh; overflow-y: auto; gap: var(--space-1);
-    padding: var(--space-2);
+    display: flex; flex-wrap: wrap; align-content: flex-start;
+    max-height: min(52dvh, calc(100dvh - 4.5rem));
+    overflow-y: auto; gap: var(--space-1);
+    padding: var(--space-2) var(--space-2) 0;
+    border-top: 1px solid var(--border);
+    box-shadow: var(--shadow);
   }
-  .admin-nav.is-more-open .admin-tab[data-nav-primary],
-  .admin-nav.is-more-open .admin-nav-more { display: none; }
   .admin-nav.is-more-open .admin-tab:not([data-nav-primary]) {
-    display: flex; flex-direction: column; align-items: center;
+    display: flex; flex: 1 1 calc(50% - var(--space-1)); min-width: 0;
+    flex-direction: column; align-items: center;
     justify-content: center; gap: 0.15rem; min-height: var(--touch-target);
   }
+  .admin-nav.is-more-open .admin-tab[data-nav-primary],
+  .admin-nav.is-more-open .admin-nav-more {
+    position: sticky; bottom: 0; flex: 1 1 0; min-width: 0;
+    display: flex; margin-bottom: var(--space-2);
+    background: var(--surface);
+    box-shadow: 0 -1px 0 var(--border), 0 var(--space-2) 0 var(--surface);
+  }
+}
+
+@media (max-width: 380px) {
+  /* Five bottom tabs at 320px: smaller label/icon, tighter padding. */
+  .admin-nav .admin-tab, .admin-nav .admin-nav-more { padding-inline: 0.1rem; }
+  .admin-nav .admin-tab-label { font-size: 0.72rem; letter-spacing: -0.02em; }
+  .admin-nav .admin-tab .material-icons,
+  .admin-nav .admin-nav-more .material-icons { font-size: 1.25rem; }
 }
 
 @media (max-width: 640px) {
@@ -165,7 +188,7 @@
   /* Native small grey buttons inside panels become admin buttons. */
   .admin-tab-panel button:not(.admin-button):not(.admin-tab):not(.pos-chip):not(.rc-chip):not(.rc-card):not(.vb-chip):not([class*="fc-"]) {
     min-height: var(--touch-target); padding: var(--space-2) var(--space-3);
-    border: 1px solid var(--border, #b9c6c0); border-radius: var(--radius-md);
+    border: 1px solid var(--border); border-radius: var(--radius-md);
     background: var(--surface-muted); color: var(--text); font: inherit;
     cursor: pointer; touch-action: manipulation;
   }
@@ -185,8 +208,8 @@
   .admin-body .fc .fc-button { min-height: var(--touch-target); }
   /* Inventory/reconciliation pipe-separated rows become cards. */
   :is(#admin-panel-inventory, #admin-panel-reconciliation, #admin-panel-attendance) li {
-    list-style: none; border: 1px solid var(--border, #b9c6c0);
-    border-radius: var(--radius-md); background: var(--surface, #fff);
+    list-style: none; border: 1px solid var(--border);
+    border-radius: var(--radius-md); background: var(--surface);
     padding: var(--space-3); margin: 0 0 var(--space-2);
     overflow-wrap: anywhere; line-height: 1.5;
   }
@@ -207,4 +230,49 @@
   .rc-chip { flex: none; }
   /* Payments intro copy not oversized. */
   .payments-panel > p, .payments-panel .admin-muted { font-size: var(--text-md); font-weight: 400; }
+}
+
+/* Round 4: residual fixes after logged-in re-inspection. */
+@media (max-width: 640px) {
+  /* Quick filters wrap instead of clipped scrolling; buttons keep a
+     44px touch target (overrides the 2.4rem compact rule in admin.css,
+     same specificity, this file loads later). */
+  .records-quick-filters { flex-wrap: wrap; overflow-x: visible; }
+  .records-quick-filters .admin-button {
+    flex: 1 1 auto; min-height: var(--touch-target);
+  }
+  /* Record row checkbox: no white block, aligned with content. */
+  .records-table td:first-child { background: transparent; vertical-align: top; }
+  .records-table input[type="checkbox"] {
+    width: 1.25rem; height: 1.25rem; margin: 0; accent-color: var(--button-bg);
+    background: transparent; box-shadow: none;
+  }
+  /* Segmented controls: inset padding, single-line labels. */
+  .content-segmented-control { padding: var(--space-1); max-width: 100%; }
+  .content-segmented-control button {
+    white-space: nowrap; padding-inline: var(--space-2); min-width: 0;
+  }
+  #screening-map-toggle { white-space: nowrap; font-size: var(--text-sm); }
+  /* Content toolbar wraps on mobile. It must NOT scroll horizontally:
+     overflow-x:auto would clip the absolutely positioned
+     "more tools" dropdown (.content-toolbar-menu-list). The ID
+     selector matches admin.css specificity and this file loads later,
+     so flex-wrap:wrap reliably wins; no fade/scroll JS is needed. */
+  #site-content-management .site-content-toolbar {
+    flex-direction: row; flex-wrap: wrap; overflow: visible;
+    justify-content: space-between;
+  }
+  #site-content-management .site-content-toolbar .content-segmented-control {
+    flex: 1 1 12rem; min-width: 0;
+  }
+  #site-content-management .site-content-toolbar .content-segmented-control button {
+    flex: 1 1 0;
+  }
+  .content-toolbar-menu-list { max-width: calc(100vw - 2rem); }
+  /* Workspace navigation is a block container: its segmented control
+     spans the full width with equal buttons instead of scrolling. */
+  .content-workspace-navigation .content-segmented-control {
+    display: flex; width: 100%;
+  }
+  .content-workspace-navigation .content-segmented-control button { flex: 1 1 0; }
 }

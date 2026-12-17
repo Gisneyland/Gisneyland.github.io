@@ -27,10 +27,17 @@
       const result = await call(output, 'get_reconciliation_overview', {}, '');
       if (!result) return;
       const { data } = result;
-      const lines = (data.kits || []).map(kit => {
+      const kitRows = (data.kits || []).map(kit => {
         const status = model.kitStatus(kit);
-        return `${model.KITS[kit.kit] || kit.kit}：可用 ${status.available}｜待登記領用 ${status.pending}${status.shortage ? '｜⚠ 庫存可能不足，請補貨或核對' : ''}`;
+        const li = node('li');
+        li.append(root.AdminUI.definitionList([
+          ['試劑', model.KITS[kit.kit] || kit.kit], ['可用', status.available],
+          ['待登記領用', status.pending],
+          ['提醒', status.shortage ? '⚠ 庫存可能不足，請補貨或核對' : null]
+        ]));
+        return li;
       });
+      const lines = [];
       const open = Object.entries(data.open_items || {}).filter(([, count]) => count > 0);
       lines.push(open.length ? `未結項目：${open.map(([kind, count]) => `${model.ITEM_KINDS[kind]} ${count}`).join('、')}` : '未結項目：無');
       if (data.changed_items > 0) lines.push(`⚠ ${data.changed_items} 項已簽註的項目內容變動，需重新簽註`);
@@ -38,7 +45,7 @@
       lines.push(`未處理的盤點差異：${data.unresolved_stock_variances || 0}`);
       const closed = (data.closed_months || []).map(row => `${String(row.month).slice(0, 7)}（結帳時未結 ${row.open_items}）`);
       lines.push(`已月結：${closed.length ? closed.join('、') : '尚無'}`);
-      summary.replaceChildren(...lines.map(line => node('li', line)));
+      summary.replaceChildren(...kitRows, ...lines.map(line => node('li', line)));
     };
   }
 
@@ -96,8 +103,7 @@
       list.replaceChildren(...items.slice(0, shown).map(item => {
         const row = node('li', '', { className: 'recon-item' });
         row.append(node('strong', model.ITEM_KINDS[item.item_kind]),
-          node('span', model.describeItem(item), { className: 'recon-meta' }),
-          node('span', dayFormat(item.occurred_at), { className: 'recon-meta' }));
+          root.AdminUI.definitionList([...model.describeItemPairs(item), ['日期', dayFormat(item.occurred_at)]]));
         if (item.resolved) {
           row.append(node('span', `已簽註：${item.note}`, { className: 'recon-meta' }));
           const reopen = node('button', '重新開啟', { type: 'button' });
@@ -189,7 +195,11 @@
         const state = model.countState(row, Date.now());
         const input = node('input', '', { type: 'number', min: '0', step: '1', required: true, ariaLabel: `${row.lot} 實際數量` });
         const record = node('button', '登記盤點', { type: 'button' });
-        item.append(node('span', `${model.KITS[row.kit]}｜${row.lot}｜系統 ${row.available}｜${stateText[state]}${row.counted_at ? `（${dayFormat(row.counted_at)} 盤得 ${row.counted}）` : ''}｜`), input, record);
+        item.append(root.AdminUI.definitionList([
+          ['試劑', model.KITS[row.kit]], ['批號', row.lot], ['系統數量', row.available],
+          ['狀態', stateText[state]],
+          ['上次盤點', row.counted_at ? `${dayFormat(row.counted_at)} 盤得 ${row.counted}` : null]
+        ]), input, record);
         record.addEventListener('click', async () => {
           if (!input.reportValidity() || input.value === '') return;
           const done = await call(output, 'record_screening_stock_count', {
