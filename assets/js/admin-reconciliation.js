@@ -17,10 +17,12 @@
   }
 
   function overviewSection(panel) {
-    const section = node('section');
+    const section = node('section', '', { id: 'reconciliation-overview' });
     const output = root.AdminUI.statusBanner(''); output.hidden = true;
     const summary = node('ul');
-    section.append(node('h3', '對帳總覽'), node('p', '待領用以問卷判讀即時計算，不另存預留，不會與實際脫節。'), summary, output);
+    const note = node('p', '待領用以問卷判讀即時計算，不另存預留，不會與實際脫節。');
+    note.append(' ', root.AdminUI.help('「待領用」是已判讀、還沒登記耗用的試劑數量；可用量扣掉待領用後不足時會出現庫存警示。', '待領用說明'));
+    section.append(node('h3', '對帳總覽'), note, summary, output);
     panel.append(section);
     return async function load() {
       const result = await call(output, 'get_reconciliation_overview', {}, '');
@@ -49,7 +51,7 @@
   }
 
   function itemsSection(panel, refreshOverview) {
-    const section = node('section');
+    const section = node('section', '', { id: 'reconciliation-items' });
     const output = root.AdminUI.statusBanner(''); output.hidden = true;
     const month = node('input', '', { type: 'month' });
     const showResolved = node('input', '', { type: 'checkbox' });
@@ -58,7 +60,11 @@
     label.append(month);
     const resolvedLabel = node('label', '顯示已簽註項目');
     resolvedLabel.prepend(showResolved);
-    section.append(node('h3', '待處理差異'), node('p', '簽註說明只記錄處理原因，請勿填寫姓名、電話等個人資料。'), label, resolvedLabel, list, output);
+    const note = node('p', '簽註說明只記錄處理原因，請勿填寫姓名、電話等個人資料。');
+    note.append(' ', root.AdminUI.help('「簽註」是為差異留下處理原因（例如金額已核對、時間差），不改金額本身；簽註後該項視為已處理。', '簽註說明'));
+    section.append(node('h3', '待處理差異'),
+      root.AdminUI.stepGuide(['看差異項目與金額', '能配對的先找配對', '其餘按「簽註不需調整」選原因'], '差異簽註步驟'),
+      note, label, resolvedLabel, list, output);
     panel.append(section);
 
     async function resolve(item, resolved) {
@@ -89,7 +95,10 @@
       for (const match of result.data) {
         const choose = node('button', `採用：問卷 #${match.response_id}（${model.money(match.amount)}，${match.same_day ? '同一天' : `相差 ${match.days_apart} 天`}）`, { type: 'button' });
         choose.addEventListener('click', async () => {
-          if (!root.confirm(`確認收據 ${item.subject} 對應問卷 #${match.response_id}？`)) return;
+          const ok = await root.AdminUI.confirmDialog({
+            title: '確認配對', message: `確認收據 ${item.subject} 對應問卷 #${match.response_id}？`, confirmLabel: '確認配對'
+          });
+          if (!ok) return;
           const done = await call(output, 'set_screening_cash_document_link', {
             p_response_id: match.response_id, p_expected_receipt: null, p_cash_receipt: item.subject
           }, '已建立對應。');
@@ -160,8 +169,11 @@
     const body = node('ul');
     const label = node('label', '月份');
     label.append(month);
+    const note = node('p', '月報只含數量與金額。月結會儲存快照且無法撤銷；之後的簽註不會改寫快照。');
+    note.append(' ', root.AdminUI.help('「月結」是把該月對帳結果定版存檔，只能結算已結束的月份；建議先處理完差異再月結。', '月結說明'));
     section.append(node('h3', '去識別化月報與月結'),
-      node('p', '月報只含數量與金額。月結會儲存快照且無法撤銷；之後的簽註不會改寫快照。'), label, view, close, print, body, output);
+      root.AdminUI.stepGuide(['選月份產生月報', '確認未結項目', '按「月結」定版'], '月結步驟'),
+      note, label, view, close, print, body, output);
     panel.append(section);
 
     async function fetchReport() {
@@ -185,8 +197,14 @@
       if (!current) return;
       if (!model.isCompleted(current.start, Date.now())) { root.AdminUI.setStatus(output, '只能結算已結束的月份。', 'warning'); return; }
       const open = model.openTotal(current.report);
-      if (!root.confirm(`確定結算 ${current.start.slice(0, 7)}？結算後無法撤銷。`)) return;
-      if (open > 0 && !root.confirm(`仍有 ${open} 項未處理或未簽註。確認仍要結算？`)) return;
+      const ok = await root.AdminUI.confirmDialog({
+        title: `確定結算 ${current.start.slice(0, 7)}？`,
+        message: open > 0
+          ? `仍有 ${open} 項未處理或未簽註。月結後無法撤銷，之後的簽註不會改寫快照。`
+          : '月結後無法撤銷，之後的簽註不會改寫快照。',
+        confirmLabel: open > 0 ? '仍要結算' : '確定月結'
+      });
+      if (!ok) return;
       const done = await call(output, 'close_reconciliation_month', { p_month: current.start, p_acknowledge_open: open > 0 }, '已月結。');
       if (done) { body.replaceChildren(...model.reportLines(done.data).map(line => node('li', line))); refreshOverview(); }
     });
@@ -232,7 +250,12 @@
         if (state === 'variance') {
           const fix = node('button', `依盤點更正（${row.variance > 0 ? '+' : ''}${row.variance}）`, { type: 'button' });
           fix.addEventListener('click', async () => {
-            if (!root.confirm(`依此盤點更正 ${row.lot}？目前顯示差異 ${row.variance}，實際更正數會依最新庫存紀錄計算。`)) return;
+            const ok = await root.AdminUI.confirmDialog({
+              title: '依盤點更正庫存',
+              message: `依此盤點更正 ${row.lot}？目前顯示差異 ${row.variance}，實際更正數會依最新庫存紀錄計算。`,
+              confirmLabel: '確定更正'
+            });
+            if (!ok) return;
             const done = await call(output, 'apply_screening_stock_count', {
               p_count_id: row.count_id
             }, '已更正庫存。');

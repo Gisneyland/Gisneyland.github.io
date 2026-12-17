@@ -102,3 +102,44 @@
 .admin-confirm-chip { min-height: var(--touch-target); border-radius: var(--radius-pill); }
 .admin-confirm-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
 .admin-confirm-actions .admin-button { min-height: var(--touch-target); }
+
+/* First-use guide + todo summary + step guide (issue #65 phase 3).
+   Token colors only; every target >= 44px; wraps on narrow screens. */
+.admin-guide-card {
+  padding: var(--space-4); margin-bottom: var(--space-3);
+  border: 1px solid var(--border); border-radius: var(--radius-md);
+  background: var(--surface);
+}
+.admin-guide-head {
+  display: flex; flex-wrap: wrap; align-items: center;
+  justify-content: space-between; gap: var(--space-2) var(--space-4);
+}
+.admin-guide-head h2 { margin: 0; font-size: var(--text-lg); }
+.admin-guide-head .admin-button { min-height: var(--touch-target); }
+.admin-guide-groups {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: var(--space-2) var(--space-4); margin: var(--space-3) 0; padding: 0; list-style: none;
+}
+.admin-guide-groups li { display: grid; gap: var(--space-1); min-width: 0; }
+.admin-guide-groups span { color: var(--text-muted); font-size: var(--text-sm); }
+.admin-guide-tasks, .admin-todos-row {
+  display: flex; flex-wrap: wrap; gap: var(--space-2);
+}
+.admin-guide-tasks .admin-button, .admin-todo-chip { min-height: var(--touch-target); }
+.admin-todos { margin-bottom: var(--space-3); }
+.admin-todos-title { margin: 0 0 var(--space-2); font-size: var(--text-md); }
+.admin-todo-chip {
+  background: var(--status-warning-bg); color: var(--status-warning-text);
+  border: 1px solid var(--status-warning-text); border-radius: var(--radius-pill);
+  font-weight: 700;
+}
+.admin-todo-chip:focus-visible, .admin-guide-card .admin-button:focus-visible {
+  outline: 3px solid var(--focus); outline-offset: 2px;
+}
+.admin-step-guide {
+  display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4);
+  margin: var(--space-2) 0; padding-inline-start: 1.4rem;
+  color: var(--text-muted); font-size: var(--text-sm);
+}
+.admin-step-guide li::marker { color: var(--button-bg); font-weight: 700; }
+.admin-confirm-input { width: 100%; margin-top: var(--space-1); min-height: var(--touch-target); }

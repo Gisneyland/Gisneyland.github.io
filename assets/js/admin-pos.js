@@ -41,7 +41,9 @@
         if (!isCurrent()) return;
         if (error) say(`✕ ${errorText(error)}`); else reload();
       });
-      panel.replaceChildren(head, guide, form, status);
+      const openNote = node('p', '尚未開班。');
+      openNote.append(root.AdminUI.help('「開班」是開始一個義賣班次：填攤位與零用金後才能結帳；收攤時清點現金再「結班」。', '開班與結班說明'));
+      panel.replaceChildren(head, guide, openNote, form, status);
       if (notice) panel.append(node('p', notice));
       if (isAdmin) {
         const alerts = (await db.rpc('pos_open_shift_alerts')).data;
@@ -60,6 +62,12 @@
     let checkingOut = false;
     let summaryVersion = 0;
     const grid = node('div', '', { className: 'pos-grid' });
+    if (!list.length) grid.append(root.AdminUI.emptyState({
+      message: '目前沒有可販售商品。',
+      hint: '請管理員到「總務主檔」的產品與類別新增並啟用商品。',
+      actionLabel: '前往總務主檔',
+      onAction: () => root.AdminUI.openPanel('admin-tab-center')
+    }));
     const bar = node('div', '', { className: 'pos-bar' });
     const done = node('div');
 
@@ -67,7 +75,8 @@
       const amount = model.total(cart, list);
       const hasItems = Object.keys(cart).length > 0;
       const cashReceived = amount === 0 ? 0 : received;
-      grid.replaceChildren(...list.map(item => {
+      if (!list.length) { /* empty state stays until products exist */ }
+      else grid.replaceChildren(...list.map(item => {
         const level = model.stockLevel(item.on_hand - (cart[item.id] || 0));
         const tile = node('button', '', { type: 'button', className: `pos-tile ${model.stockLevel(item.on_hand)}`, style: `background:${item.color}`, disabled: checkingOut || item.on_hand <= 0, ariaLabel: `${item.label} ${money(item.price)}` });
         tile.append(node('span', item.label), node('b', money(item.price)), node('span', String(item.on_hand - (cart[item.id] || 0)), { className: 'pos-badge', style: level === 'out' ? 'background:#6b7280' : '' }));
@@ -148,7 +157,8 @@
     const counted = node('input', '', { type: 'number', min: 0, max: 9999999, required: true, placeholder: `應有現金 ${money(summary?.expected_cash)}`, ariaLabel: '清點現金' });
     const close = node('button', '', { type: 'submit', className: 'pos-chip', ariaLabel: '結班' });
     close.append(icon('lock_clock'), node('span', '結班'));
-    closeRow.append(counted, close);
+    closeRow.append(counted, close,
+      root.AdminUI.help('「結班」是收攤結算：清點實際現金填入，系統會比對應有現金並顯示差額。', '結班說明'));
     closeRow.addEventListener('submit', async event => {
       event.preventDefault();
       if (!isCurrent() || checkingOut) return;

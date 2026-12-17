@@ -33,7 +33,10 @@
   }
   // Shared help ("i") component; AdminInfoTip loads after this file.
   function help(text, label) {
-    return global.AdminInfoTip.create(text, label);
+    if (global.AdminInfoTip) return global.AdminInfoTip.create(text, label);
+    const fallback = el('span', text, 'admin-help-fallback');
+    if (label) fallback.setAttribute('aria-label', label);
+    return fallback;
   }
   function closeHelp() {
     global.AdminInfoTip?.closeAll();
@@ -89,6 +92,15 @@
     return box;
   }
 
+  // Numbered next-step hint for multi-step flows (issue #65 phase 3):
+  // plain text, no state, so every panel can drop it above its form.
+  function stepGuide(steps, label = '操作步驟') {
+    const list = el('ol', '', 'admin-step-guide');
+    list.setAttribute?.('aria-label', label);
+    steps.forEach(step => list.append(el('li', step)));
+    return list;
+  }
+
   function statusBanner(text, kind = 'info') {
     const node = el('p', text, `admin-status-banner is-${kind}`);
     node.setAttribute('role', kind === 'error' ? 'alert' : 'status');
@@ -105,7 +117,8 @@
   // a reason: chips fill the reason in one tap, free text stays
   // editable. Resolves null on cancel, { reason } on confirm.
   function confirmDialog({ title, message, confirmLabel = '確認', cancelLabel = '取消',
-    requireReason = false, reasonLabel = '說明', chips = [] } = {}) {
+    requireReason = false, reasonLabel = '說明', chips = [],
+    inputLabel = '', inputValue = '', inputPlaceholder = '' } = {}) {
     return new Promise(resolve => {
       const dialog = el('dialog', '', 'admin-confirm-dialog');
       dialog.setAttribute('aria-label', title || confirmLabel);
@@ -113,6 +126,16 @@
       if (title) form.append(el('h3', title));
       if (message) form.append(el('p', message, 'admin-muted'));
       let reason = null;
+      let input = null;
+      if (inputLabel) {
+        const label = el('label', inputLabel);
+        input = el('input', '', 'admin-confirm-input');
+        input.type = 'text';
+        input.value = inputValue;
+        input.placeholder = inputPlaceholder;
+        label.append(input);
+        form.append(label);
+      }
       if (requireReason) {
         const label = el('label', reasonLabel);
         reason = el('textarea', '', 'admin-confirm-reason');
@@ -148,11 +171,11 @@
       form.addEventListener('submit', event => {
         event.preventDefault();
         if (requireReason && !reason.value.trim()) { reason.focus(); return; }
-        finish({ reason: reason ? reason.value.trim() : '' });
+        finish({ reason: reason ? reason.value.trim() : '', input: input ? input.value : '' });
       });
       dialog.addEventListener('cancel', event => { event.preventDefault(); finish(null); });
       dialog.showModal();
-      (reason || confirm).focus();
+      (input || reason || confirm).focus();
     });
   }
 
@@ -177,6 +200,6 @@
   global.AdminUI = {
     el, button, Button, card, definitionList, help, closeHelp,
     errorText, panelHeader, emptyState, statusBanner, setStatus,
-    confirmDialog, openPanel
+    confirmDialog, openPanel, stepGuide
   };
 })(window);

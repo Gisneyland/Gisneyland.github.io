@@ -327,7 +327,7 @@ document.addEventListener('DOMContentLoaded', () => {
           + (canAdjust ? `｜經手帳號 ${row.actor_id ?? '已解除關聯'}` : `｜捐款收據 ${row.donor_receipt_reference ?? '—'}`);
         list.append(item);
       }
-      show(reviewStatus, `${day}：${rows.length} 筆，本日現金淨額 NT$${total.toLocaleString('zh-TW')}。`);
+      show(reviewStatus, rows.length ? `${day}：${rows.length} 筆，本日現金淨額 NT$${total.toLocaleString('zh-TW')}。` : `${day} 尚無現金紀錄；收到現金後在上方「現金收銀台」登記。`);
       dayTotal = total;
       count.hidden = false;
       syncDifference();

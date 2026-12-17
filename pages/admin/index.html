@@ -21,6 +21,9 @@ permalink: /admin/
       <a id="open-questionnaire-button" class="admin-button secondary icon-only" href="{{ '/hiva/' | relative_url }}" target="_blank" rel="noopener" aria-label="回到問卷（在新分頁開啟）" title="回到問卷（在新分頁開啟）" hidden>
         <span class="material-icons notranslate" translate="no" aria-hidden="true">assignment</span>
       </a>
+      <button id="admin-guide-open" class="admin-button secondary icon-only" type="button" aria-label="開啟首次使用引導" title="首次使用引導" hidden>
+        <span class="material-icons notranslate" translate="no" aria-hidden="true">help_outline</span>
+      </button>
       <button id="sign-out-button" class="admin-button secondary icon-only" type="button" aria-label="登出" title="登出" hidden>
         <span class="material-icons notranslate" translate="no" aria-hidden="true">logout</span>
       </button>
@@ -172,6 +175,8 @@ permalink: /admin/
       </button>
 </div>
     </nav>
+    <div id="admin-onboarding" hidden></div>
+    <section id="admin-todos" class="admin-todos" aria-label="待辦提醒" hidden></section>
     <section id="admin-panel-questionnaire" class="admin-tab-panel" role="tabpanel" aria-labelledby="admin-tab-questionnaire" tabindex="0">
       <div class="admin-panel-header"><div class="admin-panel-header-text"><h2>篩檢分析</h2><p class="admin-panel-description">查看篩檢紀錄、熱區與諮詢回填狀況。</p></div></div>
       <div class="admin-stats" aria-label="篩檢紀錄統計">
@@ -384,7 +389,7 @@ permalink: /admin/
           <tbody id="responses-body"></tbody>
         </table>
       </div>
-      <p id="empty-state" class="admin-empty" hidden>目前沒有符合條件的資料。</p>
+      <p id="empty-state" class="admin-empty" hidden>目前沒有符合條件的資料。可放寬日期或清除篩選條件再試；新紀錄送出後會出現在這裡。</p>
       <div class="admin-pagination" aria-label="問卷分頁">
         <button id="previous-page" class="admin-button secondary" type="button"><span class="material-icons notranslate" translate="no" aria-hidden="true">chevron_left</span>上一頁</button>
         <span id="page-status">第 1 頁</span>
@@ -516,6 +521,7 @@ permalink: /admin/
             <button id="close-site-content-editor" class="admin-button secondary icon-only" type="button" title="關閉編輯" aria-label="關閉編輯"><span class="material-icons notranslate" translate="no" aria-hidden="true">close</span></button>
           </div>
         <form id="site-content-form" class="site-content-form" hidden>
+          <ol class="admin-step-guide" aria-label="新增內容步驟"><li>填標題與內文（摘要可留空）</li><li>活動再填日期與地點</li><li>按「儲存並上架」公開，或「存草稿」稍後再發</li></ol>
           <input id="site-content-id" type="hidden">
           <div class="site-content-form-grid">
             <label for="site-content-type">內容類型</label>
@@ -875,7 +881,7 @@ permalink: /admin/
       <section id="resource-center" class="admin-panel"></section>
     </section>
     <section id="admin-panel-settings" class="admin-tab-panel settings-panel" role="tabpanel" aria-labelledby="admin-tab-settings" tabindex="0" hidden>
-      <div class="admin-panel-header"><div class="admin-panel-header-text"><h2>設定</h2><p class="admin-panel-description">帳號、付款方式、外部串接、篩檢排程與人員權限。</p></div></div>
+      <div class="admin-panel-header"><div class="admin-panel-header-text"><h2>設定</h2><p class="admin-panel-description">帳號、付款方式、外部串接、篩檢排程與人員權限。</p></div><div class="admin-panel-header-actions"><button id="admin-guide-open-settings" class="admin-button secondary" type="button">重新開啟首次使用引導</button></div></div>
       {{ account_settings }}
       {% capture integration_settings %}
       <section class="settings-group" aria-labelledby="settings-integration-title">
@@ -1132,7 +1138,7 @@ permalink: /admin/
             <tbody id="staff-list"></tbody>
           </table>
         </div>
-        <p id="staff-list-empty" class="admin-empty" hidden>目前沒有工作人員帳號。</p>
+        <p id="staff-list-empty" class="admin-empty" hidden>目前沒有工作人員帳號。可用上方邀請表單邀請第一位工作人員。</p>
         </div>
       </details>
       </section>

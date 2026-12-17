@@ -69,7 +69,7 @@ class SiteOpeningHours {
     this.note.value = record?.note || '';
     this.updateClosed();
     this.status.hidden = this.available;
-    this.status.textContent = this.available ? '' : '尚未啟用營業設定，請先套用 calendar_scheduling migration。';
+    this.status.textContent = this.available ? '' : '尚未啟用營業設定，請聯絡管理員確認系統已更新。';
   }
 
   async save(reset) {
@@ -101,7 +101,7 @@ class SiteOpeningHours {
       await this.load();
       this.dialog.close();
     } catch {
-      this.status.textContent = '儲存失敗，請確認管理員權限及 migration。';
+      this.status.textContent = '儲存失敗，請確認管理員權限；若持續失敗，請聯絡管理員確認系統已更新。';
     } finally {
       this.busy = false;
       this.form.querySelectorAll('button').forEach(button => { button.disabled = false; });

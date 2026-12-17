@@ -144,7 +144,7 @@
       event.preventDefault();
       if (!parsed?.records.length || busy) return;
       const total = parsed.records.length;
-      if (parsed.errors.length && !window.confirm(`有 ${parsed.errors.length} 筆資料有誤，將只匯入其餘 ${total} 筆。繼續？`)) return;
+      if (parsed.errors.length && !await root.AdminUI.confirmDialog({ title: '部分資料有誤', message: `有 ${parsed.errors.length} 筆資料有誤，將只匯入其餘 ${total} 筆。繼續？`, confirmLabel: '繼續匯入' })) return;
       busy = true;
       submitButton.disabled = true;
       refresh();
@@ -154,7 +154,7 @@
         showStatus(importStatus, `匯入中… ${imported} / ${total}`);
         const { data, error } = await root.SiteData.responses.insertMany(batch);
         if (error) {
-          failure = `第 ${imported + 1}–${imported + batch.length} 筆寫入失敗（${error.message || '權限不足'}），已停止；先前 ${imported} 筆已匯入。請確認已執行 202611080001 migration 且帳號具編輯權限。`;
+          failure = `第 ${imported + 1}–${imported + batch.length} 筆寫入失敗（${error.message || '權限不足'}），已停止；先前 ${imported} 筆已匯入。請確認帳號具編輯權限；若持續失敗，請聯絡管理員確認系統已更新。`;
           break;
         }
         imported += data?.length ?? batch.length;
@@ -174,9 +174,13 @@
     deleteButton.addEventListener('click', async () => {
       const targets = getSelectedResponses();
       if (!enabled || busy || !targets.length) return;
-      const typed = window.prompt(`即將永久刪除 ${targets.length} 筆篩檢紀錄（含陽性試劑照片），無法復原。\n建議先匯出備份。若確定刪除，請輸入「刪除」：`);
-      if (typed === null) return;
-      if (typed.trim() !== '刪除') { showStatus(statusElement, '輸入不符，未刪除任何資料。', true); return; }
+      const answer = await root.AdminUI.confirmDialog({
+        title: '永久刪除篩檢紀錄',
+        message: `即將永久刪除 ${targets.length} 筆篩檢紀錄（含陽性試劑照片），無法復原。建議先匯出備份。`,
+        confirmLabel: '確定刪除', inputLabel: '若確定刪除，請輸入「刪除」', inputPlaceholder: '刪除'
+      });
+      if (!answer) return;
+      if (answer.input.trim() !== '刪除') { showStatus(statusElement, '輸入不符，未刪除任何資料。', true); return; }
 
       busy = true;
       refresh();

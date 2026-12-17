@@ -208,7 +208,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!data || data.length < 500) break;
       }
     } catch {
-      showStatus(contentStatus, '無法載入內容。請先在 Supabase 執行 schema.sql 的 site_content migration。', true);
+      showStatus(contentStatus, '無法載入內容，請稍後重試；若持續發生，請聯絡管理員確認系統已更新。', true);
       return;
     }
 
@@ -286,7 +286,7 @@ document.addEventListener('DOMContentLoaded', () => {
         updated_at: new Date().toISOString()
       }, { onConflict: 'slot_date,start_time,end_time,place_label' });
     if (error) {
-      showStatus(outreachStatus, '無法儲存外展變更；請確認已套用 outreach_slot_changes migration 且具備內容管理權限。', true);
+      showStatus(outreachStatus, '無法儲存外展變更；請確認具備內容管理權限，若持續失敗請聯絡管理員確認系統已更新。', true);
       return;
     }
     outreachDialog.close();
@@ -339,6 +339,7 @@ document.addEventListener('DOMContentLoaded', () => {
       : `${contentId.value ? '編輯' : '新增'}${contentType.value === 'event' ? '活動' : '新聞'}`;
   }
 
+  // Native confirm stays here: the dirty-close guard must answer synchronously.
   function closeContentEditor(force = false) {
     if (!contentEditor.open) return;
     if (!force && (saveButton.disabled || (editorDirty && !window.confirm('尚有未儲存的變更，確定放棄？')))) return;
@@ -1406,7 +1407,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!editingOccurrence || saveButton.disabled) return;
     const { series, date, instance } = editingOccurrence;
     const cancel = !instance.is_cancelled;
-    if (cancel && !window.confirm(`確定取消 ${date} 這一場「${instance.title}」？行事曆上會標示為已取消。`)) return;
+    if (cancel && !await window.AdminUI.confirmDialog({ title: '取消這一場活動', message: `確定取消 ${date} 這一場「${instance.title}」？行事曆上會標示為已取消。`, confirmLabel: '確定取消' })) return;
     saveButton.disabled = true;
     try {
       const existing = series.occurrence_overrides.find(item => item.occurrence_date === date);
@@ -1439,7 +1440,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   async function deleteRecord(record) {
-    if (!window.confirm(`確定刪除「${record.title}」？`)) return;
+    if (!await window.AdminUI.confirmDialog({ title: '刪除內容', message: `確定刪除「${record.title}」？刪除後無法復原。`, confirmLabel: '確定刪除' })) return;
     const { error } = await supabase.from('site_content').delete().eq('id', record.id);
     if (error) {
       showStatus(contentStatus, contentErrorMessage(error), true);
@@ -1486,10 +1487,10 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function contentErrorMessage(error) {
-    if (['PGRST204', '42703'].includes(error?.code)) return '請先套用 calendar_scheduling migration，以啟用活動時間與地圖座標。';
+    if (['PGRST204', '42703'].includes(error?.code)) return '活動時間與地圖座標功能尚未啟用，請聯絡管理員確認系統已更新。';
     return error?.code === '42501'
       ? '此帳號沒有內容管理權限。'
-      : '儲存失敗，請確認資料庫已套用 site_content migration 後再試。';
+      : '儲存失敗，請稍後再試；若持續失敗，請聯絡管理員確認系統已更新。';
   }
 
   function showStatus(element, message, isError = false) {

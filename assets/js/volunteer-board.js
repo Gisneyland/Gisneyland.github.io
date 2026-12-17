@@ -94,7 +94,7 @@
     const email = field({ type: 'email', required: true, maxLength: 254, placeholder: '受邀者電子郵件', ariaLabel: '受邀者電子郵件' });
     const send = node('button', '', { type: 'submit', className: 'vb-chip', ariaLabel: '邀請加入組別', title: '邀請加入組別' });
     send.append(icon('mail'), node('span', '邀請'));
-    const hint = node('p', '系統不會寄信：邀請建立後，請複製邀請說明傳給對方。', { className: 'vb-invite-hint' });
+    const hint = node('p', '邀請步驟：1 輸入對方信箱按「邀請」→ 2 複製邀請說明傳給對方（系統不會寄信）→ 3 對方用該信箱註冊／登入後自動加入。', { className: 'vb-invite-hint' });
     const pending = node('div', '', { className: 'vb-invite-pending', hidden: true });
     form.append(email, send);
     wrap.append(form, hint, pending);
