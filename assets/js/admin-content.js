@@ -83,6 +83,16 @@ document.addEventListener('DOMContentLoaded', () => {
     document.dispatchEvent(new CustomEvent('open-screening-calendar-subscription'));
   });
 
+  // Toolbar fade only while scrollable and not scrolled to the end.
+  manager.querySelectorAll('.site-content-toolbar, .content-workspace-navigation').forEach(bar => {
+    const syncFade = () => {
+      bar.classList.toggle('is-scrollable', bar.scrollWidth > bar.clientWidth + 1);
+      bar.classList.toggle('is-at-end', bar.scrollLeft + bar.clientWidth >= bar.scrollWidth - 1);
+    };
+    bar.addEventListener('scroll', syncFade, { passive: true });
+    window.addEventListener('resize', syncFade);
+    syncFade();
+  });
   manager.querySelectorAll('[data-content-filter]').forEach(button => button.addEventListener('click', () => {
     filterSelect.value = button.dataset.contentFilter;
     filterSelect.dispatchEvent(new Event('change'));

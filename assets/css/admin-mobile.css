@@ -109,8 +109,8 @@
    visible border, surface background and full width on mobile so
    fields never look like plain text or truncate placeholders. */
 .admin-body :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="file"]) {
-  border: 1px solid var(--border, #b9c6c0);
-  background: var(--surface, #fff);
+  border: 1px solid var(--border);
+  background: var(--surface);
   color: var(--text);
   border-radius: var(--radius-md);
   min-height: var(--touch-target);
@@ -143,8 +143,7 @@
     max-height: 45vh; overflow-y: auto; gap: var(--space-1);
     padding: var(--space-2);
   }
-  .admin-nav.is-more-open .admin-tab[data-nav-primary],
-  .admin-nav.is-more-open .admin-nav-more { display: none; }
+  /* primaries + more stay visible (see round-4 sheet grid below) */
   .admin-nav.is-more-open .admin-tab:not([data-nav-primary]) {
     display: flex; flex-direction: column; align-items: center;
     justify-content: center; gap: 0.15rem; min-height: var(--touch-target);
@@ -165,7 +164,7 @@
   /* Native small grey buttons inside panels become admin buttons. */
   .admin-tab-panel button:not(.admin-button):not(.admin-tab):not(.pos-chip):not(.rc-chip):not(.rc-card):not(.vb-chip):not([class*="fc-"]) {
     min-height: var(--touch-target); padding: var(--space-2) var(--space-3);
-    border: 1px solid var(--border, #b9c6c0); border-radius: var(--radius-md);
+    border: 1px solid var(--border); border-radius: var(--radius-md);
     background: var(--surface-muted); color: var(--text); font: inherit;
     cursor: pointer; touch-action: manipulation;
   }
@@ -185,8 +184,8 @@
   .admin-body .fc .fc-button { min-height: var(--touch-target); }
   /* Inventory/reconciliation pipe-separated rows become cards. */
   :is(#admin-panel-inventory, #admin-panel-reconciliation, #admin-panel-attendance) li {
-    list-style: none; border: 1px solid var(--border, #b9c6c0);
-    border-radius: var(--radius-md); background: var(--surface, #fff);
+    list-style: none; border: 1px solid var(--border);
+    border-radius: var(--radius-md); background: var(--surface);
     padding: var(--space-3); margin: 0 0 var(--space-2);
     overflow-wrap: anywhere; line-height: 1.5;
   }
@@ -212,24 +211,32 @@
 /* Round 4: residual fixes after logged-in re-inspection. */
 /* Label/value definition lists replace pipe-separated sentences. */
 .admin-defs {
-  display: grid; grid-template-columns: 6.5rem minmax(0, 1fr);
+  display: grid; grid-template-columns: minmax(5.5rem, 8rem) minmax(0, 1fr);
   gap: var(--space-1) var(--space-3); margin: 0;
 }
-.admin-defs dt { color: var(--text-muted); font-size: var(--text-xs); font-weight: 700; }
+.admin-defs dt { color: var(--text-muted); font-size: var(--text-xs); font-weight: 700; overflow-wrap: anywhere; }
 .admin-defs dd { margin: 0; overflow-wrap: anywhere; }
 .recon-item { padding: var(--space-2) var(--space-3); }
 .recon-item strong { font-size: var(--text-sm); }
 
 @media (max-width: 899.98px) {
-  /* More drawer: shorter list-style sheet above the bottom nav,
-     nav stays visible, explicit close via the more button. */
+  /* More drawer as a sheet above the bottom nav: secondary tabs in
+     2 columns, then primaries + more as the always-visible bottom row
+     (10-col grid: secondary span 5, primary/more span 2). No blank band. */
   .admin-nav.is-more-open .admin-tabs {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    max-height: 38vh; margin-bottom: 3.6rem;
-    border-top: 1px solid var(--border, #b9c6c0);
+    display: grid; grid-template-columns: repeat(10, minmax(0, 1fr));
+    max-height: 52vh; overflow-y: auto; gap: var(--space-1);
+    padding: var(--space-2);
+    border-top: 1px solid var(--border);
     box-shadow: 0 -8px 24px rgb(0 0 0 / 0.12);
   }
-  .admin-nav.is-more-open .admin-nav-more { display: flex; }
+  .admin-nav.is-more-open .admin-tab:not([data-nav-primary]) {
+    order: 1; grid-column: span 5;
+  }
+  .admin-nav.is-more-open .admin-tab[data-nav-primary],
+  .admin-nav.is-more-open .admin-nav-more {
+    order: 2; grid-column: span 2; display: flex;
+  }
 }
 
 @media (max-width: 640px) {
@@ -251,23 +258,38 @@
   /* Content toolbar: one horizontally scrollable row on mobile. */
   .site-content-toolbar, .content-workspace-navigation {
     flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
-    -webkit-mask-image: linear-gradient(to right, #000 94%, transparent);
-    mask-image: linear-gradient(to right, #000 94%, transparent);
+  }
+  .site-content-toolbar.is-scrollable:not(.is-at-end),
+  .content-workspace-navigation.is-scrollable:not(.is-at-end) {
+    -webkit-mask-image: linear-gradient(to right, black 94%, transparent);
+    mask-image: linear-gradient(to right, black 94%, transparent);
   }
   .site-content-toolbar > *, .content-workspace-navigation > * { flex: none; }
+  .site-content-toolbar input[type="search"],
+  .content-workspace-navigation input[type="search"] {
+    flex: 1 1 10rem; min-width: 8rem; width: auto;
+  }
   .calendar-navigation { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .calendar-navigation > * { flex: none; }
-  /* Signature label + sticky attendance sub-navigation. */
-  .signature-label { font-weight: 700; margin: var(--space-3) 0 var(--space-1); }
-  .attendance-subnav {
-    position: sticky; top: 0; z-index: 4; display: flex; gap: var(--space-2);
-    overflow-x: auto; scrollbar-width: none; padding: var(--space-2) 0;
-    background: var(--surface, #fff);
-  }
-  .attendance-subnav a {
-    flex: none; min-height: var(--touch-target); display: inline-flex; align-items: center;
-    padding: 0 var(--space-3); border: 1px solid var(--border, #b9c6c0);
-    border-radius: var(--radius-pill); color: var(--text); text-decoration: none;
-    font-size: var(--text-sm); font-weight: 700;
-  }
+}
+
+/* Signature label + attendance sub-navigation: styled on desktop too. */
+.signature-label { font-weight: 700; margin: var(--space-3) 0 var(--space-1); }
+.attendance-subnav {
+  position: sticky; top: 0; z-index: 4; display: flex; gap: var(--space-2);
+  overflow-x: auto; scrollbar-width: none; padding: var(--space-2) 0;
+  background: var(--surface);
+}
+.attendance-subnav a {
+  flex: none; min-height: var(--touch-target); display: inline-flex; align-items: center;
+  padding: 0 var(--space-3); border: 1px solid var(--border);
+  border-radius: var(--radius-pill); color: var(--text); text-decoration: none;
+  font-size: var(--text-sm); font-weight: 700;
+}
+#attendance-documents h3 { scroll-margin-top: 4rem; }
+/* Checkbox touch target: label padding expands hit area to 44px. */
+.admin-check-label {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: var(--touch-target); min-height: var(--touch-target);
+  padding: var(--space-2); margin: calc(-1 * var(--space-2)); cursor: pointer;
 }

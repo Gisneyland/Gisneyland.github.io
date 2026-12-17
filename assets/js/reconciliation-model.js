@@ -16,18 +16,6 @@
 
   const money = value => `NT$${Number(value || 0).toLocaleString('en-US')}`;
 
-  function describeItem(item) {
-    const screening = SCREENINGS[item.subject] || item.subject;
-    if (item.item_kind === 'stock_unrecorded') {
-      return `問卷 #${item.response_id}｜${screening}${item.paid ? '｜已確認付款，優先處理' : ''}`;
-    }
-    if (item.item_kind === 'payment_unverified') {
-      return `問卷 #${item.response_id}｜${screening}｜問卷捐款 ${item.amount == null ? '—' : money(item.amount)}`;
-    }
-    if (item.item_kind === 'receipt_unlinked') return `收據 ${item.subject}｜淨額 ${money(item.amount)}`;
-    return `問卷 #${item.response_id}｜收據淨額 ${money(item.amount)}`;
-  }
-
   function describeItemPairs(item) {
     const screening = SCREENINGS[item.subject] || item.subject;
     if (item.item_kind === 'stock_unrecorded') {
@@ -42,6 +30,14 @@
       return [['收據', item.subject], ['淨額', money(item.amount)]];
     }
     return [['問卷', `#${item.response_id}`], ['收據淨額', money(item.amount)]];
+  }
+
+  // Single source: the pipe string is composed from the pairs.
+  function describeItem(item) {
+    return describeItemPairs(item)
+      .filter(([, value]) => value !== null && value !== undefined && value !== '')
+      .map(([label, value]) => label === '問卷' || label === '收據' ? `${label} ${value}` : label === '篩檢' ? value : `${label} ${value}`)
+      .join('｜');
   }
 
   // Reserved stock is the count of unrecorded uses, so a shortage appears before the kits are handed out.

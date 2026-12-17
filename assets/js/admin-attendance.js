@@ -637,6 +637,7 @@
         sessionsSection(panel, profile);
         const refreshSigned = signedSection(panel, profile);
         documentsSection(panel, profile, refreshSigned);
+        if (can(profile, 'staff.manage')) stampSection(panel);
         // Sticky sub-navigation for the long attendance page (mobile).
         const subnav = node('nav', '', { className: 'attendance-subnav', ariaLabel: '簽到文件子導覽' });
         [...(panel.querySelectorAll ? panel.querySelectorAll('h3') : [])].forEach((heading, index) => {
@@ -645,7 +646,6 @@
           subnav.append(link);
         });
         if (subnav.children.length > 1 && panel.prepend) panel.prepend(subnav);
-        if (can(profile, 'staff.manage')) stampSection(panel);
       }
     }
     document.addEventListener('staff-profile-ready', event => reset(event.detail));
