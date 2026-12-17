@@ -42,9 +42,9 @@ jobs:
 
       - uses: actions/checkout@v4
 
-      - uses: supabase/setup-cli@v1
+      - uses: supabase/setup-cli@v3
         with:
-          version: latest
+          version: v2.stable
 
       # 公開或自行驗證身分的函式：關閉 gateway JWT 驗證（與 README 部署方式一致）。
       - name: Deploy functions without JWT verification
