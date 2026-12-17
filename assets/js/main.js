@@ -1893,6 +1893,16 @@ function initializeQuestionnaire(form) {
   let editReturnStep = null;
   let editGroupRange = null;
   let editingSummary = null;
+  // Review mode: the confirmation page itself is the editor. All available
+  // questions stay expanded in place (same controls, same submit payload),
+  // conditional questions appear/disappear live, and changed or newly
+  // shown questions are badged so nothing needs a back-and-forth trip.
+  let reviewMode = false;
+  let reviewSnapshot = new Map();
+  let reviewAvailable = new Set();
+  let reviewBanner = null;
+  let reviewSubmitBar = null;
+  let reviewSubmitHome = null;
 
   const sectionIndexForStep = step => {
     const heading = step.closest('.card')?.querySelector('h2[id^="questionnaire-"]');
@@ -1984,7 +1994,13 @@ function initializeQuestionnaire(form) {
       const sectionIndex = Number(button.dataset.questionnaireSection);
       if (sectionIndex >= furthestSectionIndex) return;
       const firstStepInSection = steps.findIndex(step => sectionIndexForStep(step) === sectionIndex);
-      if (firstStepInSection >= 0) showStep(firstStepInSection, true);
+      if (firstStepInSection < 0) return;
+      if (reviewMode) {
+        const target = steps.slice(firstStepInSection).find(step => !step.hidden);
+        target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+      }
+      showStep(firstStepInSection, true);
     });
   });
   const validateStep = step => {
@@ -2154,10 +2170,10 @@ function initializeQuestionnaire(form) {
     if (!summary) return;
     answerGroups = new Map(buildQuestionnaireAnswerGroups().map(group => [group.key, group]));
     summary.replaceChildren();
-    Array.from(answerGroups.values()).forEach((group, index) => {
+    Array.from(answerGroups.values()).forEach(group => {
       const details = document.createElement('details');
       details.className = 'answer-summary-group';
-      details.open = index === 0;
+      details.open = true;
       const heading = document.createElement('summary');
       heading.textContent = group.title;
       const answers = document.createElement('dl');
@@ -2174,9 +2190,145 @@ function initializeQuestionnaire(form) {
       editButton.className = 'btn-flat answer-summary-edit';
       editButton.dataset.editAnswerGroup = group.key;
       editButton.textContent = '修改此區段';
-      editButton.hidden = summary.dataset.editMode !== 'true';
+      editButton.hidden = false;
       details.append(heading, answers, editButton);
       summary.append(details);
+    });
+  };
+
+
+  const reviewStepValue = step => Array.from(step.querySelectorAll('input, select, textarea'))
+    .map(input => `${input.name || input.id}:${input.type === 'checkbox' || input.type === 'radio' ? input.checked : input.value}`)
+    .join('|');
+
+  const reviewBadge = (step, kind, text) => {
+    let badge = step.querySelector(`:scope > .review-badge[data-kind="${kind}"]`);
+    if (!text) { badge?.remove(); return; }
+    if (!badge) {
+      badge = document.createElement('span');
+      badge.className = 'review-badge';
+      badge.dataset.kind = kind;
+      const legend = step.matches('fieldset') ? step.querySelector(':scope > legend') : null;
+      if (legend) legend.after(badge); else step.prepend(badge);
+    }
+    badge.textContent = text;
+  };
+
+  const reviewMissingSteps = () => steps.filter(step =>
+    !step.hidden && step.id !== 'screener-panel' && !step.querySelector('#profile-review-button')
+    && (step.querySelector(':invalid')
+      || (step.querySelector('[data-required-group="nationality"]')
+        && !step.querySelector('[data-required-group="nationality"] input:checked'))));
+
+  const refreshReview = () => {
+    if (!reviewMode) return;
+    if (form.querySelector('[name="frequency_sex"][value="no"]')?.checked) {
+      form.querySelectorAll('input').forEach(field => {
+        if (!noSexDependentNames.has(field.name)) return;
+        if (field.type === 'radio' || field.type === 'checkbox') field.checked = false;
+        else field.value = '';
+      });
+    }
+    updateDrugBranches();
+    updateStdBranches();
+    const newlyShown = [];
+    steps.forEach(step => {
+      if (step.id === 'screener-panel' || step.querySelector('#profile-review-button')) return;
+      const available = isStepAvailable(step);
+      const wasAvailable = reviewAvailable.has(step);
+      step.hidden = !available;
+      if (available && !wasAvailable) newlyShown.push(step);
+      if (available) reviewAvailable.add(step); else reviewAvailable.delete(step);
+      const changed = available && reviewSnapshot.has(step)
+        && reviewSnapshot.get(step) !== reviewStepValue(step);
+      step.classList.toggle('is-changed', Boolean(changed));
+      reviewBadge(step, 'changed', changed ? '已變更' : '');
+      if (!available) reviewBadge(step, 'new', '');
+    });
+    newlyShown.forEach(step => {
+      step.classList.add('is-new');
+      reviewBadge(step, 'new', '因答案變更顯示，請確認');
+    });
+    const missing = reviewMissingSteps();
+    steps.forEach(step => step.classList.toggle('is-missing', missing.includes(step)));
+    if (reviewBanner) {
+      const status = reviewBanner.querySelector('.review-status');
+      const jump = reviewBanner.querySelector('.review-jump-missing');
+      const changedCount = steps.filter(step => step.classList.contains('is-changed')).length;
+      status.textContent = missing.length
+        ? `尚有 ${missing.length} 題必填未完成${changedCount ? `，已變更 ${changedCount} 題` : ''}。可直接在下方修改，條件題會即時顯示。`
+        : `全部必填已完成${changedCount ? `，已變更 ${changedCount} 題（已標記）` : ''}。可直接在下方修改，或送出。`;
+      jump.hidden = !missing.length;
+      jump.onclick = () => {
+        const target = missing[0];
+        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        target.querySelector(':invalid, input:not([type="hidden"]), select')?.focus({ preventScroll: true });
+      };
+    }
+    return missing;
+  };
+
+  const enterReview = () => {
+    reviewMode = true;
+    currentStep = steps.findIndex(step => step.id === 'profile-review-message');
+    form.classList.add('is-reviewing');
+    document.getElementById('profile-review-message').hidden = false;
+    reviewSnapshot = new Map(steps.map(step => [step, reviewStepValue(step)]));
+    reviewAvailable = new Set(steps.filter(step => isStepAvailable(step)));
+    form.querySelectorAll(':scope > .card').forEach(card => {
+      card.hidden = Boolean(card.querySelector('#screener-panel'));
+    });
+    form.querySelectorAll('.card-content').forEach(content => { content.hidden = false; });
+    steps.forEach(step => {
+      step.querySelector('.answer-edit-done')?.remove();
+      step.hidden = step.id === 'screener-panel'
+        || Boolean(step.querySelector('#profile-review-button'))
+        || !isStepAvailable(step);
+    });
+    if (!reviewBanner) {
+      reviewBanner = document.createElement('div');
+      reviewBanner.className = 'review-banner';
+      reviewBanner.setAttribute('role', 'status');
+      reviewBanner.innerHTML = '<p class="review-status"></p>'
+        + '<div class="review-banner-actions">'
+        + '<button type="button" class="btn-flat review-jump-missing" hidden>跳到未完成題目</button>'
+        + '<button type="button" class="btn-flat review-back-first">返回修改（回到第一題）</button>'
+        + '</div>';
+      reviewBanner.querySelector('.review-back-first').addEventListener('click', () => {
+        const first = steps.find(step => !step.hidden);
+        first?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        first?.querySelector('input:not([type="hidden"]), select, button:not(.question-back)')?.focus({ preventScroll: true });
+      });
+      form.prepend(reviewBanner);
+    }
+    reviewBanner.hidden = false;
+    const split = form.querySelector('.profile-submit-split');
+    if (split && !reviewSubmitBar) {
+      reviewSubmitHome = { parent: split.parentElement, next: split.nextSibling };
+      reviewSubmitBar = document.createElement('div');
+      reviewSubmitBar.className = 'review-submit-bar';
+      reviewSubmitBar.append(split);
+      form.append(reviewSubmitBar);
+    }
+    if (reviewSubmitBar) reviewSubmitBar.hidden = false;
+    form.querySelector('.consent-options details')?.removeAttribute('open');
+    refreshReview();
+    reviewBanner.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const exitReview = () => {
+    if (!reviewMode) return;
+    reviewMode = false;
+    form.classList.remove('is-reviewing');
+    if (reviewBanner) reviewBanner.hidden = true;
+    const split = form.querySelector('.profile-submit-split');
+    if (split && reviewSubmitHome) {
+      reviewSubmitHome.parent.insertBefore(split, reviewSubmitHome.next);
+    }
+    if (reviewSubmitBar) reviewSubmitBar.hidden = true;
+    steps.forEach(step => {
+      step.classList.remove('is-changed', 'is-new', 'is-missing');
+      step.querySelectorAll(':scope > .review-badge').forEach(badge => badge.remove());
     });
   };
 
@@ -2228,14 +2380,18 @@ function initializeQuestionnaire(form) {
 
     const toggleEditButton = event.target.closest('[data-toggle-answer-edit]');
     if (toggleEditButton) {
+      if (reviewMode) {
+        const first = steps.find(step => !step.hidden);
+        first?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        first?.querySelector('input:not([type="hidden"]), select')?.focus({ preventScroll: true });
+        return;
+      }
       const summary = toggleEditButton.closest('.screening-answer-summary, .profile-confirmation')
         ?.querySelector('.answer-summary');
       if (!summary) return;
-      const editing = summary.dataset.editMode !== 'true';
-      summary.dataset.editMode = String(editing);
-      toggleEditButton.textContent = editing ? '取消修改' : '返回修改';
-      toggleEditButton.setAttribute('aria-pressed', String(editing));
-      renderQuestionnaireAnswerSummary(summary);
+      summary.querySelectorAll('details.answer-summary-group').forEach(group => { group.open = true; });
+      summary.querySelector('details.answer-summary-group')
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       return;
     }
 
@@ -2255,6 +2411,7 @@ function initializeQuestionnaire(form) {
     const radio = event.target.closest('input[type="radio"]')
       || event.target.closest('label')?.querySelector('input[type="radio"]');
     if (radio?.checked) {
+      if (reviewMode) { refreshReview(); return; }
       handleRadioAnswer(radio);
       return;
     }
@@ -2263,12 +2420,20 @@ function initializeQuestionnaire(form) {
       return;
     }
     if (event.target.closest('#profile-review-button')) {
-      renderQuestionnaireAnswerSummary(document.getElementById('profile-review-answers'));
-      document.getElementById('profile-review-message').hidden = false;
-      advance();
+      if (!validateStep(steps[currentStep])) return;
+      enterReview();
       return;
     }
     if (event.target.closest('#handoff-screening-button')) {
+      if (reviewMode) {
+        const missing = refreshReview();
+        if (missing.length) {
+          missing[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
+          missing[0].querySelector(':invalid, input:not([type="hidden"]), select')?.focus({ preventScroll: true });
+          return;
+        }
+        exitReview();
+      }
       renderQuestionnaireAnswerSummary(document.getElementById('screening-response-answers'));
       advance();
     }
@@ -2276,6 +2441,7 @@ function initializeQuestionnaire(form) {
   form.addEventListener('change', event => {
     const input = event.target;
     if (input.closest('#draft-contact-list')) return;
+    if (reviewMode) { refreshReview(); return; }
     const step = input.closest('.question-step, .question-group');
     if (!step || steps[currentStep] !== step) return;
     if (input.type === 'radio' && step.matches('.question-group')) {
@@ -2315,6 +2481,10 @@ function initializeQuestionnaire(form) {
       return;
     }
     if (input.matches('input[type="date"], input[type="month"]') && input.value) advance();
+  });
+  form.addEventListener('input', event => {
+    if (!reviewMode || event.target.closest('#draft-contact-list')) return;
+    refreshReview();
   });
   showStep(0);
 }

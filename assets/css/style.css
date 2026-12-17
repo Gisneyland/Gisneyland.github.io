@@ -13,6 +13,7 @@
   --nav-bg: #243b53;
   --nav-text: #ffffff;
   --focus: #c27a13;
+  --danger: #b4233b;
   --button-bg: #9f3155;
   --button-text: #ffffff;
   --button-hover: #822543;
@@ -40,6 +41,7 @@ html[data-theme="dark"] {
   --nav-bg: #101a28;
   --nav-text: #ffffff;
   --focus: #ffd166;
+  --danger: #ff9db0;
   --button-bg: #ffc0d0;
   --button-text: #17202b;
   --button-hover: #ffd4df;
@@ -967,6 +969,9 @@ textarea:focus {
 }
 
 .answer-summary-group > summary {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
   padding: 0.65rem 0.8rem;
   color: var(--accent-strong);
   font-weight: 700;
@@ -993,7 +998,7 @@ textarea:focus {
 }
 
 .answer-summary-edit {
-  min-height: 2.5rem;
+  min-height: 2.75rem;
   margin: 0 0.5rem 0.5rem;
 }
 
@@ -1969,7 +1974,13 @@ textarea:focus {
 
 .profile-submit-split > .btn {
   flex: 1 1 auto;
+  min-width: 0;
+  height: auto;
   min-height: 2.75rem;
+  padding: 0.65rem 1rem;
+  line-height: 1.35;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .profile-handoff-menu {
@@ -2014,7 +2025,11 @@ textarea:focus {
 
 .profile-handoff-menu-panel .btn {
   width: 100%;
-  min-height: 2.5rem;
+  height: auto;
+  min-height: 2.75rem;
+  padding: 0.65rem 1rem;
+  line-height: 1.35;
+  white-space: normal;
 }
 
 .profile-confirmation-actions button {
@@ -2094,6 +2109,9 @@ textarea:focus {
 }
 
 .answer-summary-group > summary {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
   padding: 0.65rem 0.8rem;
   color: var(--accent-strong);
   font-weight: 700;
@@ -2120,7 +2138,7 @@ textarea:focus {
 }
 
 .answer-summary-edit {
-  min-height: 2.5rem;
+  min-height: 2.75rem;
   margin: 0 0.5rem 0.5rem;
 }
 
@@ -2621,6 +2639,26 @@ textarea:focus {
 
   .profile-confirmation-actions button {
     width: 100%;
+  }
+
+  .profile-submit-split {
+    flex-direction: column;
+  }
+
+  .profile-submit-split > .btn,
+  .profile-handoff-menu,
+  .profile-handoff-menu summary {
+    width: 100%;
+  }
+
+  .profile-handoff-menu summary {
+    justify-content: center;
+  }
+
+  .profile-handoff-menu-panel {
+    right: 0;
+    left: 0;
+    min-width: 0;
   }
 
   .answer-summary-rows {
@@ -3739,3 +3777,93 @@ details[open] summary {
 }
 
 .anonymous-consult{margin:0 0 1.5rem;padding:1rem;border:1px solid rgba(128,128,128,.4);border-radius:8px} .anonymous-consult-answers{padding-left:1.25rem;margin:.5rem 0} .anonymous-consult-actions{display:flex;flex-wrap:wrap;gap:.5rem;margin:.5rem 0}
+
+
+/* Questionnaire review mode: confirmation page is the editor.
+   All available questions expanded in place; changed/new/missing badged
+   with text labels (not colour alone); submit bar sticks above bottom nav. */
+.review-banner {
+  margin: 0 0 1rem;
+  padding: 1rem;
+  color: var(--text);
+  background: var(--accent-soft);
+  border-left: 4px solid var(--accent-strong);
+  border-radius: 0.35rem;
+  font-weight: 600;
+}
+
+.review-banner .review-status {
+  margin: 0 0 0.5rem;
+}
+
+.review-banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.review-banner-actions button {
+  min-height: 2.75rem;
+}
+
+.review-submit-bar {
+  position: sticky;
+  bottom: calc(6.25rem + env(safe-area-inset-bottom));
+  z-index: 950;
+  margin-top: 1rem;
+  padding: 0.75rem;
+  background: var(--glass-panel-strong);
+  border: 1px solid var(--glass-border);
+  border-radius: 0.5rem;
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  backdrop-filter: blur(18px) saturate(140%);
+}
+
+#questionnaire-form.is-reviewing .question-back,
+#questionnaire-form.is-reviewing .question-next,
+#questionnaire-form.is-reviewing #profile-review-answers {
+  display: none;
+}
+
+#questionnaire-form.is-reviewing .question-step,
+#questionnaire-form.is-reviewing .question-group {
+  scroll-margin-top: 12rem;
+  scroll-margin-bottom: calc(12rem + env(safe-area-inset-bottom));
+  border-left: 4px solid transparent;
+  border-radius: 0.35rem;
+  padding-left: 0.75rem;
+}
+
+#questionnaire-form.is-reviewing .is-changed {
+  background: var(--accent-soft);
+  border-left-color: var(--accent-strong);
+}
+
+#questionnaire-form.is-reviewing .is-new {
+  background: var(--surface-muted);
+  border-left-color: var(--focus);
+}
+
+#questionnaire-form.is-reviewing .is-missing {
+  border-left-color: var(--danger);
+}
+
+.review-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.75rem;
+  margin: 0.35rem 0;
+  padding: 0.15rem 0.6rem;
+  color: var(--button-text);
+  background: var(--button-bg);
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.review-badge[data-kind="new"] {
+  color: var(--text);
+  background: var(--surface);
+  border: 2px solid var(--focus);
+}
