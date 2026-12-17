@@ -11,10 +11,21 @@
     return wrapper;
   }
 
+  // Map backend errors to plain language; keep the code for support.
+  function errorText(error) {
+    const message = String(error?.message || '');
+    const known = error?.code === '22023' || /not available for check-in/i.test(message)
+      ? '此活動場次目前無法建立簽到入口，請確認活動日期與場次是否正確。'
+      : error?.code === '42501' ? '沒有權限執行這個操作。'
+      : error?.code === '23505' ? '資料重複，請確認是否已建立過。'
+      : '操作未成功，請稍後再試。';
+    return error?.code ? `${known}（代碼 ${error.code}）` : known;
+  }
+
   async function run(output, task, success) {
     output.textContent = '處理中…';
     const { error } = await task();
-    output.textContent = error ? `未成功（${error.code || '錯誤'}）：${error.message}` : success;
+    output.textContent = error ? errorText(error) : success;
     return !error;
   }
 
@@ -45,7 +56,7 @@
     const closes = node('input', '', { type: 'datetime-local', required: true });
     const form = node('form');
     form.append(labelled('活動', events), labelled('原定場次日期（改期時仍填原日期）', date), labelled('簽到開始', opens),
-      labelled('簽到結束', closes), node('button', '建立／更新簽到入口', { type: 'submit' }));
+      labelled('簽到結束', closes), node('button', '建立／更新簽到入口', { type: 'submit', className: 'admin-button' }));
     const reasonInput = node('input', '', { maxLength: 500, placeholder: '申請刪除原因' });
     const approvals = node('ul');
     const expiring = node('ul');
@@ -171,8 +182,11 @@
         p_series_id: events.value, p_date: date.value, p_opens_at: local(opens.value), p_closes_at: local(closes.value)
       }), '簽到入口已更新。')) load();
     });
-    section.append(node('h3', '電子簽到（預設保存三年；刪除須經另一位管理員簽核）'), form, reasonInput, list,
-      node('h4', '即將到期的簽到紀錄（到期不會自動刪除）'), expiring);
+    section.append(node('h3', '電子簽到'),
+      node('p', '紀錄預設保存三年；刪除須經另一位管理員簽核。', { className: 'admin-section-note' }),
+      form, labelled('申請刪除原因（勾選紀錄後申請刪除時填寫）', reasonInput), list,
+      node('h4', '即將到期的簽到紀錄'),
+      node('p', '到期不會自動刪除。', { className: 'admin-section-note' }), expiring);
     if (can(profile, 'staff.manage')) section.append(node('h4', '待簽核刪除申請'), approvals);
     section.append(output);
     panel.append(section);
@@ -311,8 +325,10 @@
       const file = node('input', '', { type: 'file', required: true, accept: 'application/pdf,image/png,image/jpeg' });
       const refresh = () => target.replaceChildren(...templates.map(row => node('option', `${row.authority}｜${row.name} v${row.version}`, { value: row.id })));
       upload.refreshTargets = refresh;
-      upload.append(node('h4', '上傳空白表單（私有儲存，上傳後不可覆寫）'), labelled('範本', target),
-        labelled('檔案（5 MB 以內）', file), node('button', '上傳', { type: 'submit' }));
+      upload.append(node('h4', '上傳空白表單'),
+        node('p', '私有儲存，上傳後不可覆寫。', { className: 'admin-section-note' }),
+        labelled('範本', target),
+        labelled('檔案（5 MB 以內）', file), node('button', '上傳', { type: 'submit', className: 'admin-button' }));
       upload.addEventListener('submit', async event => {
         event.preventDefault();
         const chosen = file.files[0];
@@ -344,7 +360,8 @@
         p_signature: pad.toDataURL(), p_method: method.value
       }), '已簽署並留存；範本之後改版不會影響此文件。')) { form.reset(); pad.clear(); draw(); refreshSigned(); }
     });
-    section.append(node('h3', '衛生局文件簽署（尚未確認電子簽署被接受前，請維持紙本或人工處理）'), form);
+    section.append(node('h3', '衛生局文件簽署'),
+      node('p', '尚未確認電子簽署被接受前，請維持紙本或人工處理。', { className: 'admin-section-note' }), form);
 
     if (can(profile, 'staff.manage')) {
       const add = node('form');
@@ -517,8 +534,10 @@
     const staff = node('select');
     const file = node('input', '', { type: 'file', required: true, accept: 'image/png,image/jpeg' });
     const form = node('form');
-    form.append(node('h3', '工作人員印章（綁定個人；僅本人匯出 PDF 時套用，每次用印皆留紀錄）'),
-      labelled('工作人員', staff), labelled('印章圖檔（PNG／JPG，5 MB 以內）', file), node('button', '指派印章', { type: 'submit' }));
+    form.append(node('h3', '工作人員印章'),
+      node('p', '綁定個人；僅本人匯出 PDF 時套用，每次用印皆留紀錄。', { className: 'admin-section-note' }),
+      labelled('工作人員', staff), labelled('印章圖檔（PNG／JPG，5 MB 以內）', file),
+      node('button', '指派印章', { type: 'submit', className: 'admin-button' }));
     form.addEventListener('submit', async event => {
       event.preventDefault();
       const chosen = file.files[0];
@@ -624,7 +643,8 @@
         return item;
       }));
     }
-    section.append(node('h3', '已簽署文件（作廢與更正僅管理員；原文件不會被改寫）'), list, output);
+    section.append(node('h3', '已簽署文件'),
+      node('p', '作廢與更正僅管理員；原文件不會被改寫。', { className: 'admin-section-note' }), list, output);
     panel.append(section);
     load();
     return load;

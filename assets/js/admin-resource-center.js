@@ -111,7 +111,8 @@
       const grid = node('div', '', { className: 'rc-grid' });
       grid.append(...cards.map(card => {
         const button = node('button', '', { type: 'button', className: `rc-card ${card.level}` });
-        button.append(icon(card.level === 'ok' ? 'check_circle' : card.icon), node('b', card.count ? String(card.count) : '✓'), node('span', card.label));
+        button.append(node('b', card.count ? String(card.count) : '✓'), node('span', card.label));
+        button.setAttribute('aria-label', `${card.label}：${card.count ? `${card.count} 項待處理` : '正常'}，點一下跳到該區段`);
         button.addEventListener('click', () => sections[card.section]?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
         return button;
       }));
@@ -284,15 +285,15 @@
       linksSection.append(picker('screening', [['hiv', 'HIV 篩檢'], ['syphilis', '梅毒篩檢']]));
     }
 
-    const guide = node('div', '', { className: 'rc-add', hidden: localStorage.getItem('rcGuideSeen') === '1' });
+    const guide = node('div', '', { className: 'rc-add rc-guide', hidden: localStorage.getItem('rcGuideSeen') === '1' });
     guide.append(...model.GUIDE.map(step => { const chip = node('span', '', { className: 'rc-chip' }); chip.append(icon(step.icon), node('span', step.text)); return chip; }));
     const dismiss = node('button', '', { type: 'button', className: 'rc-chip', ariaLabel: '知道了' });
     dismiss.append(icon('done'));
     dismiss.addEventListener('click', () => { localStorage.setItem('rcGuideSeen', '1'); guide.hidden = true; });
     guide.append(dismiss);
-    const help = node('button', '', { type: 'button', className: 'rc-chip', ariaLabel: '使用教學' });
+    const help = node('button', '', { type: 'button', className: 'rc-chip rc-help', ariaLabel: '使用教學', ariaExpanded: String(guide.hidden === false) });
     help.append(icon('help_outline'));
-    help.addEventListener('click', () => { guide.hidden = !guide.hidden; });
+    help.addEventListener('click', () => { guide.hidden = !guide.hidden; help.setAttribute('aria-expanded', String(!guide.hidden)); });
     const intro = node('div');
     intro.append(help, guide);
     panel.replaceChildren(node('h2', '總務中心'), intro, top,

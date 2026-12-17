@@ -1,11 +1,23 @@
-/* Extracted from JS inline STYLE (issue #65 mobile readability round 2). */
-.rc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(8.5rem,1fr));gap:.6rem}
-    .rc-card{border:0;border-radius:.9rem;padding:.7rem;text-align:left;color:#fff;cursor:pointer;min-height:5rem}
-    .rc-card.ok{background:var(--status-success-text)}.rc-card.warn{background:var(--status-warning-text)}
-    .rc-card b{display:block;font-size:1.6rem}
-    .rc-chip{display:inline-flex;align-items:center;gap:.3rem;border-radius:2rem;padding:.35rem .8rem;margin:.2rem;min-height:2.5rem;background:rgba(127,127,127,.15)}
-    .rc-chip.off{opacity:.45}.rc-dot{width:.8rem;height:.8rem;border-radius:50%}
-    .rc-add{display:flex;flex-wrap:wrap;gap:.4rem;margin:.6rem 0}.rc-add input,.rc-add select{min-height:2.5rem}
-    .rc-chip,.rc-card,.admin-button{touch-action:manipulation}.rc-chip:active,.rc-card:active{transform:scale(.96)}.rc-chip:focus-visible,.rc-card:focus-visible{outline:3px solid var(--focus)}
-    @media(prefers-reduced-motion:reduce){.rc-chip:active,.rc-card:active{transform:none}}
-    .rc-bar{height:.5rem;border-radius:1rem;background:rgba(127,127,127,.25);overflow:hidden}.rc-bar i{display:block;height:100%;background:var(--status-success-text)}
+/* Resource center (總務中心) styles. Status cards pair the *-bg token
+   surface with the *-text token foreground in BOTH themes; using the
+   text token as the background made dark-mode cards pale with white
+   text (contrast far below AA). */
+.rc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(9rem,100%),1fr));gap:var(--space-2)}
+.rc-card{display:grid;gap:var(--space-1);align-content:start;border:1px solid;border-radius:var(--radius-md);padding:var(--space-3);text-align:left;cursor:pointer;min-height:var(--touch-target);font:inherit}
+.rc-card.ok{background:var(--status-success-bg);color:var(--status-success-text);border-color:var(--status-success-border)}
+.rc-card.warn{background:var(--status-warning-bg);color:var(--status-warning-text);border-color:var(--status-warning-text);border-left-width:4px}
+.rc-card .material-icons{font-size:1.25rem}
+.rc-card b{display:block;font-size:1.5rem;line-height:1.1}
+.rc-card span:last-child{font-size:var(--text-sm);font-weight:700;overflow-wrap:anywhere}
+.rc-chip{display:inline-flex;align-items:center;gap:var(--space-1);border:1px solid var(--border);border-radius:var(--radius-pill);padding:var(--space-2) var(--space-3);margin:var(--space-1);min-height:var(--touch-target);max-width:100%;background:var(--surface-muted);color:var(--text);font:inherit;text-align:left;overflow-wrap:anywhere}
+.rc-chip .material-icons{flex:none}
+.rc-chip.off{opacity:.55}.rc-dot{width:.8rem;height:.8rem;border-radius:50%;flex:none}
+.rc-add{display:flex;flex-wrap:wrap;gap:var(--space-2);margin:var(--space-2) 0;align-items:center}
+.rc-add input,.rc-add select{min-height:var(--touch-target);flex:1 1 9rem;min-width:0;max-width:100%}
+.rc-add .admin-button{flex:none}
+.rc-help{width:var(--touch-target);height:var(--touch-target);min-height:var(--touch-target);border-radius:50%;padding:0;justify-content:center}
+.rc-guide{flex-wrap:wrap}
+.rc-chip,.rc-card{touch-action:manipulation}.rc-chip:active,.rc-card:active{transform:scale(.98)}.rc-chip:focus-visible,.rc-card:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){.rc-chip:active,.rc-card:active{transform:none}}
+.rc-bar{height:.5rem;border-radius:var(--radius-pill);background:rgba(127,127,127,.25);overflow:hidden;margin-bottom:var(--space-2)}.rc-bar i{display:block;height:100%;background:var(--button-bg)}
+@media(max-width:640px){.rc-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
