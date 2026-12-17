@@ -67,7 +67,7 @@ i18n["zh-TW"] = {
   "other_drug_prompt": "請填寫其他成癮藥物",
   "other_std_prompt": "請填寫其他性病",
   "review_answers": "檢視填答內容",
-  "review_instructions": "以下是您本次的填答內容，請確認是否正確。若發現錯誤，請返回修改；確認無誤後，再交給篩檢員完成後續確認。",
+  "review_instructions": "以下是您本次的填答內容，全部已展開，可直接在這一頁修改；改答案後，條件題會即時顯示並標記。確認無誤後，再送出或交給篩檢員。",
   "return_to_edit": "返回修改",
   "handoff_screening": "確認並交給篩檢員",
   "handoff_choice": "確認無誤後，可直接把裝置交給篩檢員繼續填寫；或先送出，讓篩檢員之後在後台以另一台裝置完成。",
