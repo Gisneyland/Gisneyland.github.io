@@ -13,3 +13,6 @@ exclude:
   - .github/
   - .hackmd.io/
   - apps/
+  - supabase/
+  - tests/
+  - scripts/

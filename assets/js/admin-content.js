@@ -240,6 +240,8 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!response.ok) throw new Error('unavailable');
       outreachSlots = (await response.json()).outreach || [];
     } catch {
+      // 清空舊時段，避免管理員依過期的取消或調整狀態編輯。
+      outreachSlots = [];
       showStatus(contentStatus, '無法載入外展時段；目前無法確認最新取消或時間調整。', true);
     }
     renderCalendar();

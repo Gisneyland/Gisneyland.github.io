@@ -40,6 +40,8 @@ supabase secrets set ALLOWED_ORIGIN=https://gisneyland.github.io
 supabase functions deploy submit-questionnaire --no-verify-jwt
 ```
 
+Edge Functions 亦可由 GitHub Actions 自動部署：`.github/workflows/deploy-functions.yml` 會在 `main` 的 `supabase/functions/**` 變更時部署全部 6 個函式（`public-calendar-feed`、`staff-calendar-feed`、`submit-questionnaire`、`screening-payments` 關閉 JWT 驗證；`environment-feeds`、`invite-staff` 保留預設 JWT 驗證）。啟用前須在 repo Settings → Secrets and variables → Actions 設定 `SUPABASE_ACCESS_TOKEN`（需 `edge_functions_write` 權限）與 `SUPABASE_PROJECT_ID`；未設定時 workflow 會明確失敗並提示。
+
 Edge Function 會使用 Supabase 自動提供的 `SUPABASE_SERVICE_ROLE_KEY`，驗證資料格式與請求來源後才寫入資料表。部署後將 `SUPABASE_FUNCTION_NAME` 設為 `submit-questionnaire`，再部署網站。`ALLOWED_ORIGIN` 必須填實際網站網址，不要保留 `*`。
 
 4. 送出測試問卷，到 `Table Editor > questionnaire_responses` 確認資料；測試完成後，刪除測試資料。

@@ -2305,6 +2305,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const item = document.createElement('li');
       const text = document.createElement('span');
       text.textContent = [institution.name, institution.address, institution.contact && `聯絡：${institution.contact}`, (institution.staff || []).length ? `人員：${institution.staff.join('、')}` : '', (institution.aliases || []).length ? `別名：${institution.aliases.join('、')}` : '']
+        .concat(window.AdminPlacePicker.validCoordinates(institution.coordinates) ? [] : ['未定位，不會出現在外展規劃'])
         .filter(Boolean).join('｜');
       item.append(text);
       if (canEdit) {
