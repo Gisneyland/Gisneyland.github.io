@@ -799,6 +799,22 @@ html[data-theme="dark"] .admin-body .content-switch-track::after { background: v
   margin-top: 0.4rem;
 }
 
+/* Login page small fixes (issue #65): status sits by the active form's
+   buttons; long application forms keep their submit reachable on phones.
+   Kept in admin.css (not admin-mobile.css) so this branch merges cleanly
+   with main's admin-mobile.css tail changes. */
+#admin-login .admin-status { margin: var(--space-3) 0 0; }
+@media (max-width: 640px) {
+  #signup-form > .admin-button[type="submit"],
+  #volunteer-signup-form > .admin-button[type="submit"] {
+    position: sticky;
+    bottom: calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
+    z-index: 2;
+    min-height: var(--touch-target);
+    box-shadow: var(--shadow);
+  }
+}
+
 .admin-auth-links {
   display: flex;
   flex-wrap: wrap;

@@ -20,7 +20,7 @@ bundle install
 bundle exec jekyll serve
 ```
 
-網站預設會在 `http://localhost:4000` 啟動。提交前可先執行：
+網站預設會在 `http://localhost:4000` 啟動。提交前可先執行 `node --test tests/*.test.cjs` 與 `bundle exec jekyll build`（詳見下方「本地與自動檢查」）。
 
 ## Supabase 問卷設定
 
@@ -29,6 +29,20 @@ bundle exec jekyll serve
 1. 在 Supabase Dashboard 的 SQL Editor 執行最新版 [supabase/schema.sql](supabase/schema.sql)。除了問卷資料表，也會建立新聞/活動共用的 `site_content` 表與 RLS：訪客只能讀取已上架內容，只有 `admin_profiles` 中的工作人員能新增、編輯、刪除與切換上架狀態。匿名使用者只能新增問卷，不能查詢、修改或刪除問卷資料。
 
    新專案接著須依檔名順序執行 [supabase/migrations](supabase/migrations) 的所有 SQL，才能建立工作人員權限及其餘功能。既有專案請只依序套用尚未執行的 migrations，勿重跑會覆蓋權限的基礎 schema。
+
+   **正式環境現況（2026-12-17 確認）：**下列 migrations 已套用至正式 Supabase，Edge Functions 已部署。尚未啟用：LINE Pay 自動驗證入帳（僅固定收款連結＋人工對帳）、志工邀請信自動寄送、PWA 推播實際發送；這三項在啟用前不要假設會自動運作，詳見各節說明。
+
+   **最新 migrations 部署清單（依序套用，勿跳號）：**
+
+   1. [202612170001_site_content_audit_privacy.sql](supabase/migrations/202612170001_site_content_audit_privacy.sql)：`site_content` 改欄位級 select，排除工作人員稽核欄位 `created_by`。
+   2. [202612170002_pos.sql](supabase/migrations/202612170002_pos.sql)：義賣收銀（POS）資料表與產品義賣價。
+   3. [202612180001_volunteer_signup.sql](supabase/migrations/202612180001_volunteer_signup.sql)：志工註冊不建立工作人員申請。
+   4. [202612180002_volunteers.sql](supabase/migrations/202612180002_volunteers.sql)：志工個人資料、組別、排班與時數。
+   5. [202612180003_volunteer_management.sql](supabase/migrations/202612180003_volunteer_management.sql)：志工管理 RPC（負責人／組長權限）。
+   6. [202612180004_volunteer_recognition.sql](supabase/migrations/202612180004_volunteer_recognition.sql)：志工勳章與感謝狀。
+   7. [202612180005_volunteer_invites_checkin_push.sql](supabase/migrations/202612180005_volunteer_invites_checkin_push.sql)：志工邀請、簽到時數與推播訂閱資料（邀請信與推播發送端尚未啟用）。
+
+   > **順序警告（PR #61）：**`202612170001` 必須在新版前端（`content.js`／`admin-content.js` 明列欄位、不再 `select(*)`）合併並部署到網站**之後**才套用。若先套 migration，舊版前端的 `select(*)` 會因無 `created_by` 讀取權限而失敗，公開活動／新聞會載入不了。正式環境已依此順序完成；新環境或還原時請照此順序，勿先跑 migration 再部署前端。
 
 2. 到 Supabase Dashboard 的 `Project Settings > API`，複製 `Project URL` 與 `Publishable key`（舊介面可能顯示為 `anon public` key），填入 [assets/js/supabase-config.js](assets/js/supabase-config.js)。這個 key 可以公開，但不要放 `service_role` key。
 3. 正式環境部署 Edge Function：
@@ -68,7 +82,11 @@ Edge Function 會使用 Supabase 自動提供的 `SUPABASE_SERVICE_ROLE_KEY`，�
 
 ```bash
 bundle install
-GitHub Actions 會在每次 push 與 Pull Request 執行相同的 Jekyll build，設定檔位於 [.github/workflows/validate.yml](.github/workflows/validate.yml)。
+node --test tests/*.test.cjs
+bundle exec jekyll build
+```
+
+GitHub Actions 的 validate workflow（[.github/workflows/validate.yml](.github/workflows/validate.yml)）在 push 到 `main` 與 Pull Request 時執行，不只是 Jekyll build：`jekyll-build` job 先驗證 CDN integrity hashes、跑 `node --test tests/*.test.cjs`，再做 Jekyll build；`supabase-migrations` job 另啟動本機 Supabase，依序套用 `supabase/schema.sql` 與全部 migrations，並執行 `tests/supabase/` 的權限／RLS SQL 檢查。validate 不部署網站、不套用正式 Supabase，也不部署 Edge Functions（函式部署見上方 `deploy-functions.yml` 說明）。
 
 ## 管理後台
 
@@ -116,9 +134,9 @@ values ('YOUR_AUTH_USER_UUID', 'YOUR_ASSIGNED_SCREENER_NUMBER');
 
 既有專案需再套用 [付款連結 migration](supabase/migrations/202611080003_payment_method_links.sql)。管理員可為 LINE Pay、台灣 Pay 等付款方式設定付款服務提供的 HTTPS 收款連結。選取有連結的方式後，前台問卷會顯示「前往付款（另開視窗）」，原問卷會保留；請在付款頁確認金額，付款後返回問卷。網站不會將問卷內容或金額加到連結，也不會自動確認付款結果。
 
-#### LINE Pay 自動驗證入帳
+#### LINE Pay 自動驗證入帳（尚未啟用）
 
-固定收款連結無法自動對帳。若有 LINE Pay Online API 商家資格：
+**正式環境尚未啟用 LINE Pay 自動驗證**：目前僅固定收款連結＋人工對帳，填報金額不列為已收款。以下為日後啟用時的步驟。固定收款連結無法自動對帳。若有 LINE Pay Online API 商家資格：
 
 1. 依序套用 [認證付款 migration](supabase/migrations/202611080004_verified_payments.sql) 和 [付款對帳 migration](supabase/migrations/202611080005_payment_reconciliation.sql)。
 2. 在 Supabase Edge Function secrets 設定 `LINE_PAY_CHANNEL_ID`、`LINE_PAY_CHANNEL_SECRET` 和 `ALLOWED_ORIGIN`（實際網站來源）。測試專案使用 `LINE_PAY_SANDBOX=true` 與沙盒憑證；正式專案使用 `LINE_PAY_SANDBOX=false` 與正式憑證。不要在測試模式使用正式資料。
@@ -160,22 +178,22 @@ values ('YOUR_AUTH_USER_UUID', 'YOUR_ASSIGNED_SCREENER_NUMBER');
 - **退款日期：** 退款變動由資料庫記錄在退款事件表，月報依「系統首次偵測到退款」的月份計算，不是 LINE Pay 的退款日；既有退款以訂單確認時間補登並標示估計。
 - **簽註綁定內容：** 簽註會記錄當時項目內容的指紋；金額或狀態之後變動，項目會回到待處理並標示「內容已變動，需重新簽註」。此 migration 之前的簽註維持原效力。
 
-此 migration 與介面尚未在實際 Supabase 環境執行過，上線前請在隔離環境套用，並用測試資料核對各項差異是否如預期出現。
+此 migration 已套用至正式 Supabase。日後若在新環境重建，仍請先在隔離環境套用，並用測試資料核對各項差異是否如預期出現，再套用到正式環境。
 
 #### 總務中心
 
-套用 [總務中心 migration](supabase/migrations/202612150001_resource_center.sql) 後出現「總務」分頁：自訂收款帳戶與會計科目、產品與類別、各項對帳檢查的開關，付款方式可指定收款帳戶，庫存批號可歸屬產品。停用以開關代替刪除，已被引用的資料不會失聯。頂端的色塊是 PDCA 的檢查步驟：每項顯示與定義不一致的筆數，點選跳到修正區。管理員管理財務定義；庫存權限者管理產品與類別，沿用既有權限，未新增權限種類。[活動中心 migration](supabase/migrations/202612160001_activity_center.sql) 補上活動類別、頻率與細項、材料（表單、講義、海報）、新聞與活動的關聯；`resource_links` 讓產品、帳戶、材料可連到活動或 HIV／梅毒篩檢，點資源即連結或取消。現金金額不符可設容許差額（元）；頂端有可關閉的圖示教學。活動頻率目前只是分類標示，不會自動產生場次。 此 migration 與介面尚未在實際環境執行。
+套用 [總務中心 migration](supabase/migrations/202612150001_resource_center.sql) 後出現「總務」分頁：自訂收款帳戶與會計科目、產品與類別、各項對帳檢查的開關，付款方式可指定收款帳戶，庫存批號可歸屬產品。停用以開關代替刪除，已被引用的資料不會失聯。頂端的色塊是 PDCA 的檢查步驟：每項顯示與定義不一致的筆數，點選跳到修正區。管理員管理財務定義；庫存權限者管理產品與類別，沿用既有權限，未新增權限種類。[活動中心 migration](supabase/migrations/202612160001_activity_center.sql) 補上活動類別、頻率與細項、材料（表單、講義、海報）、新聞與活動的關聯；`resource_links` 讓產品、帳戶、材料可連到活動或 HIV／梅毒篩檢，點資源即連結或取消。現金金額不符可設容許差額（元）；頂端有可關閉的圖示教學。活動頻率目前只是分類標示，不會自動產生場次。上述 migrations 已套用至正式 Supabase。
 
 ### 志工管理與志工專區
 
-志工在 `/volunteer/` 用自己的帳號註冊與登入（註冊帶 `account_kind: 'volunteer'`，不會建立工作人員申請，也沒有任何後台權限）。首次登入填顯示名稱並同意個資告知後，可看到：我的任務（時間、負責工作人員、組長、注意事項）、累計時數與場次、勳章與進度、組別注意事項與可尋求的協助，並可列印感謝狀。
+志工與工作人員共用 `/admin/` 入口註冊與登入，系統依帳號分流；`/volunteer/` 僅轉址到 `/admin/`，不是獨立的註冊／登入頁。志工註冊帶 `account_kind: 'volunteer'`，不會建立工作人員申請，也沒有任何後台權限。首次登入填顯示名稱並同意個資告知後，可看到：我的任務（時間、負責工作人員、組長、注意事項）、累計時數與場次、勳章與進度、組別注意事項與可尋求的協助，並可列印感謝狀。
 
 - **組別：** 管理員或具 `site_content.manage` 的工作人員在後台「志工」分頁建立組別，每組指定一位負責的工作人員，並填寫注意事項與求助管道。志工申請加入，由負責工作人員或組長核准。
 - **組長：** 只有工作人員能指派組長。組長可在志工專區處理「自己組別」的成員核准、排班指派、確認候補、登記時數，不能新增時段、不能再指派或移除其他組長。
 - **排班：** 工作人員建立時段（活動、時間、需求人數、是否自動確認、注意事項）。志工可自行報名，額滿進候補，有人取消時依報名順序遞補；也可由工作人員或組長直接指派。
 - **隱私：** 志工只看得到負責工作人員的暱稱和組長的顯示名稱；電話只有該組的負責人與組長看得到。所有讀寫都經過 RPC，資料表沒有對外授權。
 - **勳章：** 依累計時數與場次即時計算（預設：初次服務、10／30／100 小時），管理員可在後台調整門檻。時數由工作人員或組長在時段開始後登記。
-- 尚未提供：志工未註冊就由工作人員代為建檔、簽到與時數自動連動、Email 提醒。
+- 簽到與時數自動連動已提供（見文末「志工：邀請、簽到時數、推播與統一入口」）。尚未提供：志工未註冊就由工作人員代為建檔；志工邀請信自動寄送與 PWA 推播發送尚未啟用，需另行通知志工。
 
 ### 義賣收銀（POS）
 
@@ -324,8 +342,8 @@ psql "$DISPOSABLE_DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/site-editor-componen
 
 ### 志工：邀請、簽到時數、推播與統一入口
 
-- **統一入口**：志工與工作人員都從 `/admin/` 登入，依帳號分流（無工作人員資料且註冊時標記為志工者進志工專區；已核准工作人員多一個「我的志工」分頁）。`/volunteer/` 會轉址到 `/admin/`。登入頁的「我是志工，註冊」會以 `account_kind: 'volunteer'` 註冊。
+- **統一入口**：志工與工作人員都從 `/admin/` 登入，依帳號分流（無工作人員資料且註冊時標記為志工者進志工專區；已核准工作人員多一個「我的志工」分頁）。`/volunteer/` 會轉址到 `/admin/`。登入頁的「我是志工，前往註冊」會開啟志工註冊表單，送出後以 `account_kind: 'volunteer'` 註冊（不會直接用登入欄位的帳密註冊）。
 - **邀請**：組別負責人在志工分頁輸入 email 記錄邀請（14 天有效，`volunteer_create_invite`）。對方用同一信箱註冊/登入後，加入該組別即直接生效、不需審核。目前**不會自動寄信**，需另行通知對方（寄信的 `invite-volunteer` 邊緣函式尚未加入）。
 - **簽到與時數**：已確認的志工可在時段開始前 1 小時至結束前簽到，簽退後時數自動以 0.5 小時為單位計入（限時段範圍內）。工作人員手動填寫的時數不會被自動覆蓋；重新報名會清除簽到紀錄。
 - **PWA 推播**：`sw.js` 已處理 `push`；需在 `supabase-config.js` 填入 `VOLUNTEER_VAPID_PUBLIC_KEY` 才會顯示「開啟通知」。訂閱資料與待發通知函式（`volunteer_due_notifications` 等，僅 service role）已備妥，但**實際發送端（排程＋邊緣函式）尚未加入**，目前不會送出任何通知。
-- 以上 SQL、介面與推播皆未實際執行驗證。
+- 以上 SQL 已套用至正式 Supabase、介面已上線；但邀請信自動寄送與推播實際發送尚未啟用（見上），啟用前需另行通知志工。

@@ -1,5 +1,6 @@
 document.addEventListener('DOMContentLoaded', () => {
   loadManagedNews();
+  loadUpcomingOutreach();
   initializeActivityCalendar();
 });
 
@@ -120,6 +121,61 @@ async function fetchOutreachSlots() {
   const response = await fetch(`${SUPABASE_URL}/functions/v1/public-calendar-feed?format=json`);
   if (!response.ok) throw new Error('Outreach schedule unavailable');
   return (await response.json()).outreach || [];
+}
+
+// Upcoming outreach list (issue #64): reuse the same public-calendar-feed
+// slots as the calendar, converted by SiteCalendarModel.outreachEvents, so
+// visitors do not have to page through months to find the next session.
+function upcomingOutreachEvents(slots, now = new Date(), limit = 12) {
+  if (!window.SiteCalendarModel?.outreachEvents) return [];
+  return window.SiteCalendarModel.outreachEvents(slots)
+    .filter(event => new Date(`${event.end}:00+08:00`) >= now)
+    .sort((a, b) => a.start.localeCompare(b.start))
+    .slice(0, limit);
+}
+
+async function loadUpcomingOutreach() {
+  const list = document.getElementById('upcoming-outreach-list');
+  if (!list) return;
+  const renderEmpty = message => {
+    list.replaceChildren();
+    const empty = document.createElement('p');
+    empty.className = 'content-feed-empty';
+    empty.textContent = message;
+    list.append(empty);
+  };
+  try {
+    const events = upcomingOutreachEvents(await fetchOutreachSlots());
+    if (!events.length) {
+      renderEmpty('目前沒有已排定的外展篩檢場次，請留意後續公告。');
+      return;
+    }
+    list.replaceChildren();
+    events.forEach(event => {
+      const record = event.extendedProps.record;
+      const card = document.createElement('article');
+      card.className = `outreach-card${event.extendedProps.cancelled ? ' is-cancelled' : ''}`;
+      const date = document.createElement('p');
+      date.className = 'outreach-card-date';
+      date.textContent = formatIsoDate(record.event_start);
+      const title = document.createElement('h3');
+      title.textContent = event.title;
+      const time = document.createElement('p');
+      time.className = 'outreach-card-time';
+      time.textContent = `${event.start.slice(11, 16)}–${event.end.slice(11, 16)}`;
+      card.append(date, title, time);
+      if (record.summary) {
+        const note = document.createElement('p');
+        note.className = 'outreach-card-note';
+        note.textContent = record.summary;
+        card.append(note);
+      }
+      list.append(card);
+    });
+  } catch (error) {
+    renderEmpty('外展場次暫時無法載入，請查看下方行事曆或稍後再試。');
+    console.warn('無法載入外展場次。', error);
+  }
 }
 
 async function initializeActivityCalendar() {
