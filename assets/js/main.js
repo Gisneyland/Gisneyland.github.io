@@ -1342,12 +1342,14 @@ function initializeScreeningPlace(inputId = 'screening_place', idPrefix = 'scree
   const localPlacesFor = query => {
     const normalizedQuery = query.toLocaleLowerCase().replace(/[\s、,，.-]/g, '');
     if (normalizedQuery.length < 2) return [];
-    return localPlaces.filter(place => [place.name, place.label, ...(place.aliases || [])].some(alias =>
+    return localPlaces.filter(place => [place.name, place.label,
+      ...(Array.isArray(place.aliases) ? place.aliases : [])].some(alias =>
       String(alias || '').toLocaleLowerCase().replace(/[\s、,，.-]/g, '').includes(normalizedQuery)
     )).map(place => ({
       label: place.label || place.name,
       coordinates: place.coordinates.map(Number),
-      sources: place.sources || ['在地地標']
+      // Tolerate a hand-edited scalar sources value instead of breaking search.
+      sources: Array.isArray(place.sources) ? place.sources : [place.sources || '在地地標']
     }));
   };
 

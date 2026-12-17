@@ -11,9 +11,11 @@ async function fetchPublishedContent(contentType) {
     throw new Error('Content service is unavailable.');
   }
 
+  // Explicit columns only: created_by is private staff audit metadata and is
+  // not granted for public reads (see the site_content audit privacy migration).
   let query = window.questionnaireSupabase
     .from('site_content')
-    .select('*')
+    .select('id, content_type, title, category, summary, body, body_format, url, discussion_urls, location, event_start, event_end, is_published, published_at, created_at, updated_at, is_all_day, event_start_at, event_end_at, location_latitude, location_longitude, recurrence_frequency, recurrence_weekdays, recurrence_ordinal, recurrence_weekday, recurrence_until')
     .eq('content_type', contentType)
     .eq('is_published', true);
 

@@ -195,7 +195,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const loaded = [];
     try {
       for (let offset = 0; ; offset += 500) {
-        const { data, error } = await supabase.from('site_content').select('*')
+        // Explicit columns only: created_by is not readable via column grants.
+        const { data, error } = await supabase.from('site_content')
+          .select('id, content_type, title, category, summary, body, body_format, url, discussion_urls, location, event_start, event_end, is_published, published_at, created_at, updated_at, is_all_day, event_start_at, event_end_at, location_latitude, location_longitude, recurrence_frequency, recurrence_weekdays, recurrence_ordinal, recurrence_weekday, recurrence_until')
           .order('created_at', { ascending: false }).order('id', { ascending: false }).range(offset, offset + 499);
         if (error) throw error;
         loaded.push(...(data || []));

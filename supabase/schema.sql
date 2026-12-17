@@ -272,7 +272,13 @@ create index if not exists site_content_public_news_idx
 alter table public.site_content enable row level security;
 
 revoke all on table public.site_content from anon, authenticated;
-grant select on table public.site_content to anon, authenticated;
+-- Column-level read grant: created_by stays private staff audit metadata.
+-- Later migrations extend this list for the columns they add.
+grant select (
+  id, content_type, title, category, summary, body, body_format, url,
+  discussion_urls, location, event_start, event_end, is_published,
+  published_at, created_at, updated_at
+) on table public.site_content to anon, authenticated;
 grant insert, update, delete on table public.site_content to authenticated;
 
 drop policy if exists "Anyone can view published site content"
