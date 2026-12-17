@@ -34,9 +34,10 @@ document.addEventListener('DOMContentLoaded', () => {
   const loginSubmitButton = loginForm.querySelector('button[type="submit"]');
   const loginSubmitLabel = document.getElementById('admin-login-submit-label');
   const signupForm = document.getElementById('signup-form');
+  const volunteerSignupForm = document.getElementById('volunteer-signup-form');
   const passwordResetForm = document.getElementById('password-reset-form');
   const passwordUpdateForm = document.getElementById('password-update-form');
-  const authForms = [loginForm, signupForm, passwordResetForm, passwordUpdateForm];
+  const authForms = [loginForm, signupForm, volunteerSignupForm, passwordResetForm, passwordUpdateForm];
   const backFromPasswordUpdateButton = document.getElementById('back-from-password-update');
   const loginStatus = document.getElementById('login-status');
   const dashboardStatus = document.getElementById('dashboard-status');
@@ -685,23 +686,37 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   document.getElementById('show-signup').addEventListener('click', () => showAuthForm(signupForm));
-  document.getElementById('show-volunteer-signup').addEventListener('click', async () => {
-    // Registration is password-based; in email-OTP mode the password field is
-    // hidden, so switch modes and let the user set one instead of signing up empty.
-    if (loginMode === 'otp') {
-      loginMode = 'password';
-      updateLoginMode();
-      showStatus(loginStatus, '志工註冊需設定密碼，請輸入至少 8 碼密碼後再按一次志工註冊。');
-      loginPasswordInput.focus();
+  // The button only opens the volunteer registration form; signing up
+  // happens on that form's explicit submit, never silently with whatever
+  // happens to be typed into the login fields.
+  document.getElementById('show-volunteer-signup').addEventListener('click', () => {
+    document.getElementById('volunteer-signup-email').value = loginEmailInput.value;
+    showAuthForm(volunteerSignupForm);
+    document.getElementById('volunteer-signup-email').focus();
+  });
+  volunteerSignupForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    const formData = new FormData(volunteerSignupForm);
+    const password = formData.get('password');
+    if (password !== formData.get('password-confirm')) {
+      showStatus(loginStatus, '兩次輸入的密碼不一致。', true);
       return;
     }
-    if (!loginForm.reportValidity()) return;
+    const submitButton = volunteerSignupForm.querySelector('button[type="submit"]');
+    setButtonBusy(submitButton, true, '註冊中');
     const { error } = await window.questionnaireSupabase.auth.signUp({
-      email: loginForm.elements.email.value.trim(),
-      password: loginForm.elements.password.value,
+      email: String(formData.get('email') || '').trim(),
+      password,
       options: { emailRedirectTo: getAdminRedirectUrl(), data: { account_kind: 'volunteer' } }
     });
-    showStatus(loginStatus, error ? '志工註冊失敗，請確認密碼至少 8 碼。' : '請到信箱點確認連結後，再用同一組帳密登入。', Boolean(error));
+    setButtonBusy(submitButton, false, '註冊志工帳號');
+    if (error) {
+      showStatus(loginStatus, '志工註冊失敗，請確認密碼至少 8 碼，或此信箱是否已註冊。', true);
+      return;
+    }
+    volunteerSignupForm.reset();
+    showAuthForm(loginForm);
+    showStatus(loginStatus, '志工帳號已建立。請到信箱點確認連結後，再用同一組帳密登入。');
   });
   const searchParams = new URLSearchParams(window.location.search);
   const openSignupAfterLoad = searchParams.get('signup') === '1';
@@ -1072,7 +1087,11 @@ document.addEventListener('DOMContentLoaded', () => {
   function showAuthForm(activeForm) {
     authForms.forEach(form => { form.hidden = form !== activeForm; });
     document.getElementById('show-signup').hidden = activeForm !== loginForm;
+    document.getElementById('show-volunteer-signup').hidden = activeForm !== loginForm;
     document.getElementById('show-password-reset').hidden = activeForm !== loginForm;
+    // Keep the status message next to the active form's buttons instead of
+    // stranded below every (hidden) form.
+    activeForm.append(loginStatus);
     backFromPasswordUpdateButton.hidden = activeForm !== passwordUpdateForm;
     loginStatus.hidden = true;
     loginStatus.textContent = '';
