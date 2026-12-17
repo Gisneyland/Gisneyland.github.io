@@ -1,0 +1,68 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const test = require('node:test');
+
+const root = path.resolve(__dirname, '..');
+const read = file => fs.readFileSync(path.join(root, file), 'utf8');
+
+// Columns the public site and admin editor may read. created_by is private
+// staff audit metadata and must never appear in a read grant or select list.
+const readableColumns = [
+  'id', 'content_type', 'title', 'category', 'summary', 'body', 'body_format',
+  'url', 'discussion_urls', 'location', 'event_start', 'event_end',
+  'is_published', 'published_at', 'created_at', 'updated_at', 'is_all_day',
+  'event_start_at', 'event_end_at', 'location_latitude', 'location_longitude',
+  'recurrence_frequency', 'recurrence_weekdays', 'recurrence_ordinal',
+  'recurrence_weekday', 'recurrence_until'
+];
+
+function selectColumns(source) {
+  const match = source.match(/\.from\('site_content'\)\s*(?:\/\/[^\n]*\n\s*)?\.select\('([^']+)'\)/);
+  assert.ok(match, 'site_content must be read with an explicit column list');
+  return match[1].split(',').map(column => column.trim());
+}
+
+test('public and admin site_content reads exclude created_by', () => {
+  for (const file of ['assets/js/content.js', 'assets/js/admin-content.js']) {
+    const source = read(file);
+    assert.doesNotMatch(source, /\.from\('site_content'\)\.select\('\*'\)/, file);
+    assert.deepEqual(selectColumns(source), readableColumns, file);
+  }
+});
+
+test('site_content read grants exclude created_by', () => {
+  const migration = read('supabase/migrations/202612170001_site_content_audit_privacy.sql');
+  assert.match(migration, /revoke select on table public\.site_content from anon, authenticated;/);
+  const grant = migration.match(/grant select \(([^)]+)\) on table public\.site_content/);
+  assert.ok(grant, 'migration must grant column-level select');
+  assert.deepEqual(
+    grant[1].split(',').map(column => column.trim()).filter(Boolean),
+    readableColumns
+  );
+
+  const schema = read('supabase/schema.sql');
+  assert.doesNotMatch(schema, /grant select on table public\.site_content/);
+  const schemaGrant = schema.match(/grant select \(([^)]+)\) on table public\.site_content/);
+  assert.ok(schemaGrant, 'schema.sql must grant column-level select');
+  assert.ok(!schemaGrant[1].includes('created_by'));
+});
+
+test('screening places data uses aliases and list sources', () => {
+  const data = read('_data/screening_places.yml');
+  assert.doesNotMatch(data, /alaiases/);
+  // sources/aliases must be block lists, not inline scalars, because the
+  // place search joins and spreads them as arrays.
+  assert.doesNotMatch(data, /^[ \t]+(sources|aliases):[ \t]+\S/m);
+  for (const entry of data.split(/^- name:/m).slice(1)) {
+    assert.match(entry, /^\s+aliases:\n(?:\s+- .+\n)+/m);
+    assert.match(entry, /^\s+sources:\n(?:\s+- .+\n)+/m);
+    assert.match(entry, /^\s+coordinates: \[[\d.]+,\s*[\d.]+\]/m);
+  }
+});
+
+test('place search tolerates scalar sources and aliases', () => {
+  const main = read('assets/js/main.js');
+  assert.match(main, /Array\.isArray\(place\.sources\) \? place\.sources : \[place\.sources \|\| '在地地標'\]/);
+  assert.match(main, /Array\.isArray\(place\.aliases\) \? place\.aliases : \[\]/);
+});
