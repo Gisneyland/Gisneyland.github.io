@@ -475,6 +475,7 @@ document.addEventListener('DOMContentLoaded', () => {
       getEvents: (start, end) => fetchCalendarEvents({ start: new Date(`${start}T00:00:00Z`), end: new Date(`${end}T00:00:00Z`) }, 'stream'),
       onEvent: record => (record.outreach_slot ? openOutreachSlot(record.outreach_slot) : editRecord(record)), onDate: openContentForm });
     calendar.render();
+    if (window.matchMedia('(max-width: 640px)').matches) calendarUI.choose('listMonth');
     renderCalendar();
     renderCalendarOutlook();
     loadWeatherForecast();

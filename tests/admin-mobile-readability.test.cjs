@@ -63,3 +63,29 @@ test('nested padding reduced on mobile', () => {
   assert.match(mobile, /--card-padding: 0\.75rem/);
   assert.match(mobile, /\.admin-disclosure-body, \.site-content-disclosure-body \{\s+padding: var\(--space-3\) 0 0;/);
 });
+
+test('round 3: nav labels single line, drawer hides primaries, toggle row hidden', () => {
+  const html = read('pages/admin/index.html');
+  assert.match(html, /admin-tab-label">新聞活動</);
+  assert.match(html, /admin-tab-label">簽到文件</);
+  assert.match(html, /aria-label="新聞與活動"/);
+  const css = read('assets/css/admin-mobile.css');
+  assert.match(css, /\.admin-nav \.admin-nav-toggle \{ display: none; \}/);
+  assert.match(css, /is-more-open \.admin-tab\[data-nav-primary\][\s\S]*?display: none/);
+  assert.match(css, /admin-tab-label \{\s*white-space: nowrap/);
+});
+
+test('round 3: unified inputs, primary color, calendar list default', () => {
+  const css = read('assets/css/admin-mobile.css');
+  assert.match(css, /:is\(input, select, textarea\)[\s\S]*?border: 1px solid/);
+  assert.match(css, /\.admin-button:not\(\.secondary\)[\s\S]*?background: var\(--button-bg\)/);
+  assert.match(read('assets/js/admin-content.js'), /matchMedia\('\(max-width: 640px\)'\)[\s\S]*?choose\('listMonth'\)/);
+});
+
+test('round 3: reconciliation cards with show-more batches of 50', () => {
+  const js = read('assets/js/admin-reconciliation.js');
+  assert.match(js, /className: 'recon-item'/);
+  assert.match(js, /let shown = 50/);
+  assert.match(js, /shown \+= 50/);
+  assert.doesNotMatch(js, /｜\$\{model\.describeItem/);
+});
