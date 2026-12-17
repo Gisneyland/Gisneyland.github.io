@@ -11,7 +11,7 @@ test('phase1: mobile nav has 4 primary tabs and a more drawer', () => {
   assert.equal((html.match(/class="admin-tab"/g) || []).length, 11);
   const navCss = read('assets/css/admin-nav.css');
   assert.match(navCss, /admin-tab:not\(\[data-nav-primary\]\) \{ display: none; \}/);
-  assert.match(navCss, /is-more-open/);
+  assert.match(read('assets/css/admin-mobile.css'), /is-more-open/);
   assert.match(read('assets/js/admin-nav.js'), /admin-nav-more/);
 });
 
@@ -34,7 +34,7 @@ test('phase2: design tokens exist and hardcoded colors converged', () => {
 });
 
 test('phase3: shared AdminUI helper, migrated modules, deferred scripts, split css', () => {
-  assert.match(read('assets/js/admin-ui.js'), /global\.AdminUI = \{ el, button, card \}/);
+  assert.match(read('assets/js/admin-ui.js'), /global\.AdminUI = \{ el, button, card, definitionList }/);
   assert.match(read('assets/js/admin-screening-documents.js'), /AdminUI\.el/);
   assert.match(read('assets/js/admin-kit-inventory.js'), /AdminUI\.button/);
   const layout = read('_layouts/admin.html');

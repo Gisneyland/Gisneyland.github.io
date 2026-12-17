@@ -49,7 +49,7 @@ test('multi-column grids collapse at 640px', () => {
     assert.ok(mobile.includes(`.${cls}`), cls);
   }
   assert.match(mobile, /\.questionnaire-heading \{ flex-direction: column;/);
-  assert.match(mobile, /mask-image: linear-gradient/);
+  assert.doesNotMatch(mobile, /mask-image: linear-gradient/);
 });
 
 test('text floor tokens raised', () => {
@@ -64,14 +64,16 @@ test('nested padding reduced on mobile', () => {
   assert.match(mobile, /\.admin-disclosure-body, \.site-content-disclosure-body \{\s+padding: var\(--space-3\) 0 0;/);
 });
 
-test('round 3: nav labels single line, drawer hides primaries, toggle row hidden', () => {
+test('round 3: nav labels single line, drawer keeps primaries visible, toggle row hidden', () => {
   const html = read('pages/admin/index.html');
   assert.match(html, /admin-tab-label">新聞活動</);
   assert.match(html, /admin-tab-label">簽到文件</);
   assert.match(html, /aria-label="新聞與活動"/);
   const css = read('assets/css/admin-mobile.css');
   assert.match(css, /\.admin-nav \.admin-nav-toggle \{ display: none; \}/);
-  assert.match(css, /is-more-open \.admin-tab\[data-nav-primary\][\s\S]*?display: none/);
+  assert.doesNotMatch(css, /is-more-open[^{]*\{[^}]*display: none/);
+  assert.doesNotMatch(css, /is-more-open[^{]*\{[^}]*\border:/);
+  assert.match(css, /is-more-open \.admin-tab\[data-nav-primary\][\s\S]*?position: sticky/);
   assert.match(css, /admin-tab-label \{\s*white-space: nowrap/);
 });
 

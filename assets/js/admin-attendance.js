@@ -215,8 +215,10 @@
     const events = node('select');
     const fields = node('div');
     const form = node('form');
-    const canvas = node('canvas', '', { width: 600, height: 200 });
-    canvas.style.cssText = 'width:100%;max-width:600px;border:1px solid #888';
+    const canvas = node('canvas', '', {
+      width: 600, height: 200, role: 'img', ariaLabel: '簽名畫布（請在框內簽名）'
+    });
+    canvas.style.cssText = 'width:100%;max-width:600px;border:1px solid var(--border)';
     const pad = root.SignaturePad.create(canvas);
     const method = node('select');
     method.append(node('option', '電子簽名', { value: 'electronic' }), node('option', '紙本親簽後掃描留存', { value: 'paper_scan' }));
@@ -224,7 +226,8 @@
     clear.addEventListener('click', () => pad.clear());
     const occurrence = node('input', '', { type: 'date' });
     form.append(labelled('範本', select), labelled('相關活動（選填；選後自動預填欄位）', events),
-      labelled('場次日期（預填日期與簽到人數用）', occurrence), fields, canvas, clear,
+      labelled('場次日期（預填日期與簽到人數用）', occurrence), fields,
+      node('p', '簽名（請在下方框內簽名）', { className: 'signature-label' }), canvas, clear,
       labelled('簽署方式', method), node('button', '簽署並留存', { type: 'submit' }));
     let templates = [];
     let eventRows = new Map();
@@ -637,6 +640,22 @@
         const refreshSigned = signedSection(panel, profile);
         documentsSection(panel, profile, refreshSigned);
         if (can(profile, 'staff.manage')) stampSection(panel);
+        // Sticky sub-navigation for the long attendance page (mobile).
+        const subnav = node('nav', '', { className: 'attendance-subnav', ariaLabel: '簽到文件子導覽' });
+        [...(panel.querySelectorAll ? panel.querySelectorAll('h3') : [])].forEach((heading, index) => {
+          heading.id = heading.id || `attendance-section-${index}`;
+          heading.tabIndex = -1;
+          const link = node('a', heading.textContent.split('（')[0], { href: `#${heading.id}` });
+          // Scroll without writing the hash: location.hash is reserved
+          // for admin shortcuts/recovery params and back-button state.
+          link.addEventListener('click', event => {
+            event.preventDefault();
+            heading.scrollIntoView({ block: 'start' });
+            heading.focus({ preventScroll: true });
+          });
+          subnav.append(link);
+        });
+        if (subnav.children.length > 1 && panel.prepend) panel.prepend(subnav);
       }
     }
     document.addEventListener('staff-profile-ready', event => reset(event.detail));

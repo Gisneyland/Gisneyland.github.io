@@ -83,6 +83,9 @@ document.addEventListener('DOMContentLoaded', () => {
     document.dispatchEvent(new CustomEvent('open-screening-calendar-subscription'));
   });
 
+  // The mobile toolbar wraps instead of scrolling (admin-mobile.css),
+  // so the "more tools" dropdown is never clipped and no scroll-fade
+  // bookkeeping is needed here.
   manager.querySelectorAll('[data-content-filter]').forEach(button => button.addEventListener('click', () => {
     filterSelect.value = button.dataset.contentFilter;
     filterSelect.dispatchEvent(new Event('change'));
