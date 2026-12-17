@@ -90,17 +90,21 @@
       }, '');
       if (!result) return;
       const { items, total } = result.data;
-      output.textContent = total > items.length ? `共 ${total} 項，僅顯示前 ${items.length} 項；請先處理或選擇月份縮小範圍。` : `共 ${total} 項。`;
-      list.replaceChildren(...items.map(item => {
-        const row = node('li');
-        row.append(node('strong', model.ITEM_KINDS[item.item_kind]), node('span', `｜${model.describeItem(item)}｜${dayFormat(item.occurred_at)}`));
+      let shown = 50;
+      const render = () => {
+      output.textContent = total > items.length ? `共 ${total} 項，僅顯示前 ${items.length} 項；請先處理或選擇月份縮小範圍。` : `共 ${total} 項，顯示 ${Math.min(shown, items.length)} 項。`;
+      list.replaceChildren(...items.slice(0, shown).map(item => {
+        const row = node('li', '', { className: 'recon-item' });
+        row.append(node('strong', model.ITEM_KINDS[item.item_kind]),
+          node('span', model.describeItem(item), { className: 'recon-meta' }),
+          node('span', dayFormat(item.occurred_at), { className: 'recon-meta' }));
         if (item.resolved) {
-          row.append(node('span', `｜已簽註：${item.note}`));
+          row.append(node('span', `已簽註：${item.note}`, { className: 'recon-meta' }));
           const reopen = node('button', '重新開啟', { type: 'button' });
           reopen.addEventListener('click', () => resolve(item, false));
           row.append(reopen);
         } else {
-          if (item.changed) row.append(node('span', '｜⚠ 內容已變動，需重新簽註'));
+          if (item.changed) row.append(node('span', '⚠ 內容已變動，需重新簽註', { className: 'recon-meta' }));
           const note = node('button', '簽註不需調整', { type: 'button' });
           note.addEventListener('click', () => resolve(item, true));
           row.append(note);
@@ -113,6 +117,13 @@
         }
         return row;
       }));
+      if (shown < items.length) {
+        const more = node('button', `顯示更多（剩 ${items.length - shown} 項）`, { type: 'button', className: 'admin-button secondary' });
+        more.addEventListener('click', () => { shown += 50; render(); });
+        list.append(more);
+      }
+      };
+      render();
     }
     month.addEventListener('change', load);
     showResolved.addEventListener('change', load);

@@ -1,0 +1,210 @@
+/* Admin mobile readability layer (issue #65 round 2), loaded last.
+   Fixes: stats 3-col squeeze, table scroll burden, undefined vb-*
+   classes, multi-column grids, tiny text, nested padding. */
+
+/* Volunteer badge rows/chips (previously unstyled). */
+.vb-row {
+  display: flex; flex-wrap: wrap; gap: var(--space-2);
+  align-items: center; margin: var(--space-2) 0;
+}
+.vb-row input, .vb-row select { min-height: var(--touch-target); min-width: 0; }
+.vb-chip {
+  display: inline-flex; align-items: center; gap: var(--space-1);
+  min-height: var(--touch-target); padding: var(--space-2) var(--space-3);
+  font: inherit; font-size: var(--text-sm); font-weight: 700;
+  color: var(--text); background: var(--surface-muted);
+  border: 1px solid var(--border); border-radius: var(--radius-pill);
+  cursor: pointer; touch-action: manipulation;
+}
+.vb-chip:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+/* Attendance document fields/signature (previously unstyled). */
+.admin-body .signature { margin-top: var(--space-4); }
+.admin-body .signature img { max-width: min(18rem, 100%); height: auto; }
+
+@media (max-width: 899.98px) {
+  /* POS sticky bar must clear the bottom navigation. */
+  .pos-bar { bottom: calc(3.6rem + env(safe-area-inset-bottom, 0px)); z-index: 5; }
+}
+
+@media (max-width: 640px) {
+  .admin-body { --card-padding: 0.75rem; }
+
+  /* Stats: 4 cards in 2 columns instead of 3 squeezed columns. */
+  .admin-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+  /* Tables: less sliding, capped sticky first column, tighter cells,
+     long values wrap instead of forcing width. Full card layout is
+     only used by records-table (has data-label); generic tables keep
+     scroll + sticky because JS-generated tables lack data-labels. */
+  .admin-table { min-width: 0; }
+  .staff-table { min-width: 0; }
+  .admin-table :is(th, td), .staff-table :is(th, td) {
+    padding: 0.5rem; overflow-wrap: anywhere; font-size: var(--text-sm);
+  }
+  .admin-table :is(th, td):first-child,
+  .staff-table :is(th, td):first-child {
+    max-width: 40vw; min-width: 0;
+  }
+  .staff-identity { min-width: 0; max-width: 40vw; }
+  .staff-permission-details { min-width: 0; }
+
+  /* Multi-column grids collapse; weekday/calendar 7-col grids stay
+     (they encode a week) but with smaller type and gaps. */
+  .screening-plan-rule-monthly,
+  .screening-plan-times,
+  .records-date-controls,
+  .admin-filters { grid-template-columns: minmax(0, 1fr); }
+  .map-mode-control { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .map-mode-control label { font-size: var(--text-sm); padding: 0 var(--space-1); }
+  .screening-weekday-options { gap: 0.15rem; }
+  .screening-weekday-options label { font-size: var(--text-xs); padding: 0.35rem 0.05rem; }
+  .site-content-calendar-outlook-days { gap: 0; }
+  .site-content-calendar-outlook-day { min-height: 3rem; font-size: var(--text-xs); }
+
+  /* Actions wrap instead of nowrap squeeze. */
+  .admin-actions { flex-wrap: wrap; justify-content: flex-start; }
+  .admin-actions .admin-button { white-space: normal; }
+
+  /* Nested padding: disclosure inner layer adds no extra inset. */
+  .admin-disclosure-body, .site-content-disclosure-body {
+    padding: var(--space-3) 0 0;
+  }
+
+  /* Heading stacks; actions full-width row below. */
+  .questionnaire-heading { flex-direction: column; align-items: stretch; }
+  .questionnaire-heading .admin-actions { justify-content: flex-start; }
+
+  /* Quick filters: scroll with fade hint at the right edge. */
+  .records-quick-filters {
+    flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(to right, #000 92%, transparent);
+    mask-image: linear-gradient(to right, #000 92%, transparent);
+  }
+  .records-quick-filters::-webkit-scrollbar { display: none; }
+
+  /* Place text gets two lines instead of one clamped line. */
+  .records-table .records-place {
+    -webkit-line-clamp: 2; line-clamp: 2; font-size: var(--text-sm);
+  }
+
+  /* POS / resource grids fit small screens. */
+  .pos-grid { grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); }
+  .rc-grid { grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); }
+  .pos-total { font-size: 1.3rem; }
+}
+
+/* Text floor: body copy >= 0.9rem, labels >= 0.82rem on mobile. */
+@media (max-width: 640px) {
+  .admin-body p, .admin-body li, .admin-body td, .admin-body th {
+    font-size: max(0.9rem, var(--text-sm));
+  }
+  .admin-body label, .admin-body small, .admin-body .admin-muted {
+    font-size: max(0.82rem, var(--text-xs));
+  }
+}
+
+/* Round 3: logged-in phone inspection fixes. */
+/* Unified form controls: every admin input/select/textarea gets a
+   visible border, surface background and full width on mobile so
+   fields never look like plain text or truncate placeholders. */
+.admin-body :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="file"]) {
+  border: 1px solid var(--border, #b9c6c0);
+  background: var(--surface, #fff);
+  color: var(--text);
+  border-radius: var(--radius-md);
+  min-height: var(--touch-target);
+  padding: var(--space-2) var(--space-3);
+  box-sizing: border-box;
+  max-width: 100%;
+}
+.admin-body :is(input, select, textarea)::placeholder { color: var(--text-faint); opacity: 1; }
+/* Primary actions always teal token (kills stray blue buttons). */
+.admin-body .admin-button:not(.secondary):not(.danger) {
+  background: var(--button-bg); color: #fff; border-color: transparent;
+}
+/* Pink/error-looking banners become neutral status surfaces. */
+.admin-body .admin-banner, .admin-body .staff-access-gate {
+  background: var(--status-warning-bg); color: var(--status-warning-text);
+  border: 1px solid var(--status-warning-text); border-radius: var(--radius-md);
+}
+
+@media (max-width: 899.98px) {
+  /* Collapse toggle row wasted ~1/6 screen; drawer replaces it. */
+  .admin-nav .admin-nav-toggle { display: none; }
+  /* Equal-height bottom tabs: single-line labels. */
+  .admin-nav .admin-tab, .admin-nav .admin-nav-more { min-height: 3.6rem; }
+  .admin-nav .admin-tab-label {
+    white-space: nowrap; font-size: var(--text-xs); line-height: 1.15;
+  }
+  /* Drawer: only secondary tabs, no repeated primaries, capped. */
+  .admin-nav.is-more-open .admin-tabs {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+    max-height: 45vh; overflow-y: auto; gap: var(--space-1);
+    padding: var(--space-2);
+  }
+  .admin-nav.is-more-open .admin-tab[data-nav-primary],
+  .admin-nav.is-more-open .admin-nav-more { display: none; }
+  .admin-nav.is-more-open .admin-tab:not([data-nav-primary]) {
+    display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 0.15rem; min-height: var(--touch-target);
+  }
+}
+
+@media (max-width: 640px) {
+  .admin-body :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]):not([type="color"]) {
+    width: 100%;
+  }
+  /* Labels stack above fields (attendance/settings/volunteer forms). */
+  .admin-body label { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-1); }
+  .admin-body label:has(> input[type="checkbox"]),
+  .admin-body label:has(> input[type="radio"]) {
+    flex-direction: row; align-items: center; justify-content: flex-start;
+    margin-left: 0; padding-left: 0; text-align: left;
+  }
+  /* Native small grey buttons inside panels become admin buttons. */
+  .admin-tab-panel button:not(.admin-button):not(.admin-tab):not(.pos-chip):not(.rc-chip):not(.rc-card):not(.vb-chip):not([class*="fc-"]) {
+    min-height: var(--touch-target); padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--border, #b9c6c0); border-radius: var(--radius-md);
+    background: var(--surface-muted); color: var(--text); font: inherit;
+    cursor: pointer; touch-action: manipulation;
+  }
+  /* Records list: status tags/expand arrow never clipped, shorter rows. */
+  .records-table td { min-width: 0; }
+  .records-table .task-chip-list { flex-wrap: wrap; max-width: 100%; }
+  .records-table .task-chip, .records-table .response-status-badge {
+    white-space: normal; overflow-wrap: anywhere; max-width: 100%;
+  }
+  .records-table tr { min-height: 0; }
+  .records-table td { padding-top: var(--space-2); padding-bottom: var(--space-2); }
+  /* Calendar list view readability + toolbar wraps neatly. */
+  .admin-body .fc .fc-list-event-title, .admin-body .fc .fc-event-title {
+    font-size: var(--text-sm); white-space: normal; overflow-wrap: anywhere;
+  }
+  .admin-body .fc .fc-toolbar { flex-wrap: wrap; gap: var(--space-2); }
+  .admin-body .fc .fc-button { min-height: var(--touch-target); }
+  /* Inventory/reconciliation pipe-separated rows become cards. */
+  :is(#admin-panel-inventory, #admin-panel-reconciliation, #admin-panel-attendance) li {
+    list-style: none; border: 1px solid var(--border, #b9c6c0);
+    border-radius: var(--radius-md); background: var(--surface, #fff);
+    padding: var(--space-3); margin: 0 0 var(--space-2);
+    overflow-wrap: anywhere; line-height: 1.5;
+  }
+  :is(#admin-panel-inventory, #admin-panel-reconciliation) ul { padding-left: 0; }
+  .recon-item strong { display: block; margin-bottom: var(--space-1); }
+  .recon-item .recon-meta { display: block; color: var(--text-muted); }
+  .recon-item button { margin: var(--space-2) var(--space-2) 0 0; }
+  /* POS steps align in a tidy grid; fields labelled full width. */
+  .pos-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+  .pos-chip { justify-content: flex-start; white-space: normal; text-align: left; }
+  /* Volunteer status chips span full width / two columns. */
+  .vb-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .vb-chip { justify-content: center; width: 100%; }
+  /* Resource center: shorter status blocks, guide chips scroll. */
+  .rc-card { min-height: 3.5rem; padding: var(--space-2); }
+  .rc-card b { font-size: 1.2rem; }
+  .rc-add { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .rc-chip { flex: none; }
+  /* Payments intro copy not oversized. */
+  .payments-panel > p, .payments-panel .admin-muted { font-size: var(--text-md); font-weight: 400; }
+}

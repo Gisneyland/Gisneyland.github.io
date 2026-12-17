@@ -148,7 +148,7 @@
 
       if (can(profile, 'staff.manage')) {
         const others = requests.data.filter(row => row.requested_by !== profile.user_id);
-        if (tabLabel) tabLabel.textContent = others.length ? `簽到與文件（${others.length} 待簽核）` : '簽到與文件';
+        if (tabLabel) tabLabel.textContent = others.length ? `簽到文件（${others.length}）` : '簽到文件';
         approvals.replaceChildren(...requests.data.map(row => {
           const mine = row.requested_by === profile.user_id;
           const item = node('li', `${row.record_ids.length} 筆｜${row.reason}${mine ? '｜由您申請，須由另一位管理員簽核' : ''}`);

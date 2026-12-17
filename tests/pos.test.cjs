@@ -264,7 +264,7 @@ test('checkout freezes cart and tender, then refreshes summary without losing re
   assert.ok(h.find(node => node.textContent === '本班 1 筆 · 作廢 0'));
   assert.ok(h.find(node => node.className === 'pos-done pos-receipt'));
   assert.ok(h.find(node => node.textContent === '4'));
-  const style = h.find(node => node.tag === 'style').textContent;
+  const style = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'assets/css/admin-pos.css'), 'utf8');
   assert.match(style, /body\.pos-print \*\{visibility:hidden\}/);
   assert.doesNotMatch(style, /@media print\{body \*/);
   h.find(node => node.ariaLabel === '列印收據').events.click();
