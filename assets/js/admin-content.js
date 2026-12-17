@@ -133,7 +133,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (result) setForecastLocation(result);
   });
 
-  document.getElementById('new-site-content-button').addEventListener('click', () => openContentForm());
+  document.getElementById('new-site-content-button').addEventListener('click', () => openContentForm('', 'news'));
+  document.getElementById('new-site-event-button')?.addEventListener('click', () => openContentForm('', 'event'));
   contentTab?.addEventListener('click', () => {
     window.requestAnimationFrame(() => {
       if (calendar) {
@@ -297,12 +298,12 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('outreach-slot-reset').addEventListener('click', () => saveOutreachSlot(true));
   document.getElementById('outreach-slot-close').addEventListener('click', () => outreachDialog.close());
 
-  function openContentForm(startDate = '') {
+  function openContentForm(startDate = '', presetType = '') {
     contentForm.reset();
     editingOccurrence = null;
     bodyEditor?.setFormat('markdown');
     contentId.value = '';
-    contentType.value = startDate || filterSelect.value === 'event' ? 'event' : 'news';
+    contentType.value = presetType || (startDate || filterSelect.value === 'event' ? 'event' : 'news');
     updateEventFields();
     if (startDate) {
       eventStartInput.value = startDate.slice(0, 10);
@@ -1041,7 +1042,16 @@ document.addEventListener('DOMContentLoaded', () => {
     contentList.replaceChildren();
     emptyState.hidden = visibleRecords.length > 0;
     document.getElementById('site-content-count').textContent = `${visibleRecords.length} 筆內容`;
-    emptyState.textContent = filter === 'all' ? '目前尚無新聞或活動。' : `目前沒有${filter === 'event' ? '活動' : '新聞'}。`;
+    if (!visibleRecords.length) {
+      emptyState.replaceChildren(window.AdminUI.emptyState({
+        message: filter === 'all' ? '目前尚無新聞或活動。' : `目前沒有${filter === 'event' ? '活動' : '新聞'}。`,
+        hint: '新增後可先存草稿，確認內容再上架。',
+        actionLabel: filter === 'event' ? '新增活動' : '新增新聞',
+        onAction: () => openContentForm('', filter === 'event' ? 'event' : 'news'),
+        secondaryLabel: filter === 'all' ? '新增活動' : '',
+        onSecondary: () => openContentForm('', 'event')
+      }));
+    }
 
     visibleRecords.forEach(record => {
       const item = document.createElement('tr');
@@ -1197,6 +1207,10 @@ document.addEventListener('DOMContentLoaded', () => {
     contentForm.querySelectorAll('[data-series-only]').forEach(element => { element.hidden = Boolean(editingOccurrence); });
     scopeFieldset.hidden = !editingOccurrence;
     cancelOccurrenceButton.hidden = !editingOccurrence;
+    const draftButton = document.getElementById('save-site-content-draft');
+    if (draftButton) draftButton.hidden = Boolean(editingOccurrence);
+    const publishLabel = saveButton.lastChild;
+    if (publishLabel) publishLabel.textContent = editingOccurrence ? ' 儲存場次變更' : ' 儲存並上架';
     if (editingOccurrence) {
       cancelOccurrenceButton.querySelector('[data-label]').textContent = editingOccurrence.instance.is_cancelled ? '恢復此場次' : '取消此場次';
     }
@@ -1209,6 +1223,18 @@ document.addEventListener('DOMContentLoaded', () => {
     repeatOrdinal.disabled = !repeats || repeatSelect.value !== 'monthly';
     repeatUntil.disabled = !repeats;
     if (isEvent && contentEditor.open) window.requestAnimationFrame(() => eventPlace.show());
+  }
+
+  // Summary is optional: derive it from the body opening so lists and
+  // shares still have text without an extra required field.
+  function autoSummary() {
+    const text = bodyInput.value
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+      .replace(/[#>*_`~-]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    return (text || titleInput.value.trim()).slice(0, 160);
   }
 
   async function saveRecord(event) {
@@ -1249,12 +1275,16 @@ document.addEventListener('DOMContentLoaded', () => {
       showStatus(formStatus, error.message, true);
       return;
     }
-    const isPublished = publishedInput.checked;
+    const submitterId = event.submitter?.id;
+    const isPublished = editingOccurrence ? publishedInput.checked
+      : submitterId === 'save-site-content-draft' ? false
+      : submitterId === 'save-site-content-publish' ? true : publishedInput.checked;
+    publishedInput.checked = isPublished;
     const payload = {
       content_type: contentType.value,
       category: categoryInput.value.trim(),
       title: titleInput.value.trim(),
-      summary: summaryInput.value.trim(),
+      summary: summaryInput.value.trim() || autoSummary(),
       body: bodyInput.value.trim(),
       body_format: bodyEditor ? bodyEditor.getFormat() : 'text',
       url,
@@ -1277,6 +1307,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     saveButton.disabled = true;
+    document.getElementById('save-site-content-draft').disabled = true;
     showStatus(formStatus, '儲存中。');
     try {
       const result = existing
@@ -1289,6 +1320,7 @@ document.addEventListener('DOMContentLoaded', () => {
       showStatus(formStatus, contentErrorMessage(error), true);
     } finally {
       saveButton.disabled = false;
+      document.getElementById('save-site-content-draft').disabled = false;
     }
   }
 
@@ -1341,6 +1373,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const { series, date, instance } = editingOccurrence;
     const scope = contentForm.querySelector('input[name="site-content-scope"]:checked').value;
     saveButton.disabled = true;
+    document.getElementById('save-site-content-draft').disabled = true;
     showStatus(formStatus, '儲存中。');
     try {
       if (scope === 'following') {
@@ -1365,6 +1398,7 @@ document.addEventListener('DOMContentLoaded', () => {
       showStatus(formStatus, contentErrorMessage(error), true);
     } finally {
       saveButton.disabled = false;
+      document.getElementById('save-site-content-draft').disabled = false;
     }
   }
 
@@ -1383,6 +1417,7 @@ document.addEventListener('DOMContentLoaded', () => {
       showStatus(formStatus, contentErrorMessage(error), true);
     } finally {
       saveButton.disabled = false;
+      document.getElementById('save-site-content-draft').disabled = false;
     }
   });
 

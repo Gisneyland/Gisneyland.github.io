@@ -32,3 +32,73 @@
   min-height: var(--touch-target);
   display: inline-flex; align-items: center; gap: var(--space-2);
 }
+
+/* Nav groups (issue #65 phase 2): desktop sidebar and mobile drawer
+   share the same five groups; headings are inserted by admin-nav.js
+   from data-nav-group and hidden when every tab in the group is. */
+.admin-nav-group {
+  margin: var(--space-3) 0 var(--space-1); padding-inline: 0.9rem;
+  font-size: var(--text-xs); font-weight: 700; letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+.admin-nav-group:first-child { margin-top: 0; }
+.admin-nav.is-collapsed .admin-nav-group { display: none; }
+@media (max-width: 899.98px) {
+  .admin-nav-sheet .admin-nav-group {
+    grid-column: 1 / -1; margin: var(--space-2) 0 0; padding-inline: var(--space-1);
+  }
+  .admin-nav-sheet .admin-nav-group:first-child { margin-top: 0; }
+}
+
+/* Shared AdminUI components (issue #65 phase 2). Token colors only. */
+.admin-panel-header {
+  display: flex; flex-wrap: wrap; align-items: flex-start;
+  justify-content: space-between; gap: var(--space-2) var(--space-4);
+  margin-bottom: var(--space-3);
+}
+.admin-panel-header h2 { margin: 0; }
+.admin-panel-description { margin: var(--space-1) 0 0; color: var(--text-muted); }
+.admin-panel-header-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.admin-panel-header-actions .admin-button { min-height: var(--touch-target); }
+
+.admin-empty-state {
+  padding: var(--space-4); margin: var(--space-3) 0; text-align: center;
+  border: 1px dashed var(--border); border-radius: var(--radius-md);
+  background: var(--surface);
+}
+.admin-empty-state-message { margin: 0; font-weight: 600; }
+.admin-empty-state-hint { margin: var(--space-1) 0 0; color: var(--text-muted); font-size: var(--text-sm); }
+.admin-empty-state-actions {
+  display: flex; flex-wrap: wrap; justify-content: center;
+  gap: var(--space-2); margin-top: var(--space-3);
+}
+.admin-empty-state-actions .admin-button { min-height: var(--touch-target); }
+
+.admin-status-banner {
+  padding: var(--space-2) var(--space-3); margin: var(--space-2) 0;
+  border: 1px solid var(--border); border-radius: var(--radius-md);
+  background: var(--surface); color: var(--text);
+}
+.admin-status-banner.is-success {
+  background: var(--status-success-bg); color: var(--status-success-text);
+  border-color: var(--status-success-border);
+}
+.admin-status-banner.is-warning {
+  background: var(--status-warning-bg); color: var(--status-warning-text);
+}
+.admin-status-banner.is-error {
+  background: var(--status-danger-bg); color: var(--status-danger-text);
+}
+
+.admin-confirm-dialog {
+  width: min(28rem, calc(100vw - 2rem)); padding: var(--space-4);
+  border: 1px solid var(--border); border-radius: var(--radius-md);
+  background: var(--surface); color: var(--text);
+}
+.admin-confirm-form { display: grid; gap: var(--space-3); }
+.admin-confirm-form h3, .admin-confirm-form p { margin: 0; }
+.admin-confirm-reason { width: 100%; margin-top: var(--space-1); }
+.admin-confirm-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.admin-confirm-chip { min-height: var(--touch-target); border-radius: var(--radius-pill); }
+.admin-confirm-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
+.admin-confirm-actions .admin-button { min-height: var(--touch-target); }

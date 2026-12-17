@@ -160,7 +160,8 @@
 @media (max-width: 380px) {
   /* Five bottom tabs at 320px: smaller label/icon, tighter padding. */
   .admin-nav .admin-tab, .admin-nav .admin-nav-more { padding-inline: 0.1rem; }
-  .admin-nav .admin-tab-label { font-size: 0.72rem; letter-spacing: -0.02em; }
+  /* Five-character primary labels （新聞與活動/簽到與文件） fit at 320px. */
+  .admin-nav .admin-tab-label { font-size: 0.68rem; letter-spacing: -0.03em; }
   .admin-nav .admin-tab .material-icons,
   .admin-nav .admin-nav-more .material-icons { font-size: 1.25rem; }
 }

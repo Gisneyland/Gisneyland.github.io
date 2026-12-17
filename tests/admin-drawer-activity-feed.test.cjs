@@ -6,14 +6,14 @@ const read = p => fs.readFileSync(p, 'utf8');
 test('drawer secondaries live in overlay sheet, primary row untouched', () => {
   const nav = read('assets/js/admin-nav.js');
   assert.match(nav, /admin-nav-sheet/);
-  assert.match(nav, /sheet\.append\(\.\.\.originalTabs\.filter\(tab => !tab\.hasAttribute\('data-nav-primary'\)\)\)/);
+  assert.match(nav, /sheet\.append\(\.\.\.withHeadings\(originalTabs\.filter\(tab => !tab\.hasAttribute\('data-nav-primary'\)\)\)\)/);
   const css = read('assets/css/admin-mobile.css');
   assert.match(css, /\.admin-nav\.is-more-open \.admin-nav-sheet \{[^}]*position: absolute;[^}]*bottom: 100%/s);
   assert.doesNotMatch(css, /is-more-open \.admin-tabs \{[^}]*flex-wrap/s);
 });
 
 test('more button keeps active state via aria-selected observer', () => {
-  assert.match(read('assets/js/admin-nav.js'), /MutationObserver\(syncMore\)/);
+  assert.match(read('assets/js/admin-nav.js'), /MutationObserver\(\(\) => \{ syncMore\(\); syncGroupHeadings\(\); \}\)/);
 });
 
 test('outreach feed shared, timed out, cached', () => {

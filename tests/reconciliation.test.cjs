@@ -53,6 +53,7 @@ test('printing a report copies only the aggregate report to a separate document'
     prepend(...children) { this.children.unshift(...children); },
     replaceChildren(...children) { this.children = children; },
     addEventListener(name, fn) { this.events[name] = fn; },
+    setAttribute() {},
     cloneNode() { const clone = element(this.tag); clone.children = this.children.map(child => ({ textContent: child.textContent })); return clone; }
   });
   const panel = element('section');
@@ -74,6 +75,7 @@ test('printing a report copies only the aggregate report to a separate document'
     questionnaireSupabase: db, ReconciliationModel: model, StaffAccess: { canAccess: () => false },
     open: () => ({ document: { body: printedBody }, focus() {}, print() { printed = true; } })
   };
+  vm.runInNewContext(read('assets/js/admin-ui.js'), { document, window });
   vm.runInNewContext(ui, { document, window });
   document.events.DOMContentLoaded();
   document.events['staff-profile-ready']({ detail: {

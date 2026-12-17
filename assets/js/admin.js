@@ -1199,8 +1199,8 @@ document.addEventListener('DOMContentLoaded', () => {
       || adminTabs.find(tab => !tab.hidden);
     if (selected) selectAdminTab(selected);
     if (!canRead) showStatus(dashboardStatus, canManageStaff ? '你可以從「設定」管理工作人員帳號與權限。'
-      : canReadAccounting ? '你可以從「收款與對帳」查看現金日結及查證 LINE Pay 訂單。'
-      : canReceiveCash ? '你可以從「收款與對帳」登記現金。' : '帳號已核准，請聯絡管理員設定後台權限。');
+      : canReadAccounting ? '你可以從「現金與付款紀錄」查看現金日結及查證 LINE Pay 訂單。'
+      : canReceiveCash ? '你可以從「現金與付款紀錄」登記現金。' : '帳號已核准，請聯絡管理員設定後台權限。');
   }
 
   async function saveAccountProfile(event) {

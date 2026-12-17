@@ -147,7 +147,8 @@ function portalHarness(rpc, options = {}) {
     auth: { getSession: async () => ({ data: { session: options.session === undefined ? { user: { id: 'a' } } : options.session } }), signOut: async () => { calls.push('signOut'); } },
     rpc: async (name, args) => { calls.push([name, args]); return rpc(name, args); }
   };
-  const root = { questionnaireSupabase: db, VolunteerModel: model, VolunteerBoard: { render() {} } };
+  const root = { questionnaireSupabase: db, VolunteerModel: model, VolunteerBoard: { render() {} },
+    AdminUI: { panelHeader: () => new Element('div') } };
   const location = { reload: () => calls.push('reload') };
   vm.runInNewContext(read('assets/js/volunteer-portal.js'), { window: root, document, navigator: {}, location, Date: options.Date || Date, Set, WeakMap });
   return { root, document, db, calls, box: new Element('div') };
@@ -261,7 +262,9 @@ test('owner board loads readable events and invalidates pending loads on identit
     rpc: () => pending.promise,
     from: () => { eventQueries++; return { select() { return this; }, eq() { return this; }, order() { return this; }, limit: async () => ({ data: [{ id: 'event' }] }) }; }
   };
-  const root = { questionnaireSupabase: db, StaffAccess: { canAccess: () => false }, VolunteerBoard: { render: (box, ctx) => { rendered = ctx; } } };
+  const root = { questionnaireSupabase: db, StaffAccess: { canAccess: () => false }, VolunteerBoard: { render: (box, ctx) => { rendered = ctx; } },
+    AdminUI: { statusBanner: () => new Element('p'), setStatus() {}, errorText: () => '錯誤',
+      panelHeader: () => new Element('div'), emptyState: () => new Element('div') } };
   vm.runInNewContext(read('assets/js/admin-volunteers.js'), { window: root, document, Promise });
   events.DOMContentLoaded();
   auth('INITIAL_SESSION', { user: { id: 'a' } });

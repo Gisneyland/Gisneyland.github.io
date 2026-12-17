@@ -73,10 +73,10 @@ test('help: one shared AdminUI.help component with aligned 44px i', () => {
   const heading = css.match(/^\.consultation-workflow-heading \{([^}]*)\}/m)[1];
   assert.ok(!heading.includes('space-between'));
 
-  // Resource center （總務中心） help toggle shares the h2 row.
+  // Resource center （總務主檔） help toggle sits in the panel header actions.
   const rc = read('assets/js/admin-resource-center.js');
-  assert.match(rc, /className: 'rc-title-row'/);
-  assert.match(rc, /titleRow\.append\(node\('h2', '總務中心'\), help\)/);
+  assert.match(rc, /title: '總務主檔'/);
+  assert.match(rc, /actions: \[help\]/);
   assert.match(rc, /setAttribute\('aria-controls', guide\.id\)/);
   assert.match(read('assets/css/admin-resource.css'), /\.rc-title-row\{display:flex;align-items:center;/);
 });

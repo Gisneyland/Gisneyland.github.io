@@ -212,7 +212,11 @@
     const upcoming = mine.filter(slot => Date.parse(slot.ends_at) > now || model().attendanceAction(slot, now) === 'out');
     const done = (slots.data || []).filter(slot => slot.my_hours != null);
     const open = (slots.data || []).filter(slot => model().canSignUp(slot, now));
-    const out_ = [node('style', STYLE), head];
+    const out_ = [node('style', STYLE),
+      root.AdminUI.panelHeader({
+        title: '我的志工',
+        description: '查看我的排班、組別與服務紀錄，並報名可參加的時段。'
+      }), head];
     const section = (title, glyph, ...children) => { const el = node('section'); const h = node('h2'); h.append(icon(glyph), node('span', ` ${title}`)); el.append(h, ...children); return el; };
     out_.push(section(`${summary.data.name} 的成就`, 'military_tech', summaryView(summary.data)));
     out_.push(section('我的任務', 'assignment', ...(upcoming.length ? upcoming.map(slot => slotCard(slot, db, reload, say, 'mine')) : [node('p', '目前沒有排班，到下方報名。')])));

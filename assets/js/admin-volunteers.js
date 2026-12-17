@@ -15,8 +15,21 @@
     const reload = () => { if (isCurrent()) load(panel, profile, isCurrent); };
     const body = node('div');
     root.VolunteerBoard.render(body, { db, board: board.data || { groups: [] }, events: events.data || [], staff: staff.data || [], reload });
-    const status = node('span', '', { role: 'status' });
-    const out = [node('h2', '志工管理'), body];
+    const status = root.AdminUI.statusBanner(''); status.hidden = true;
+    const header = root.AdminUI.panelHeader({
+      title: '志工管理',
+      description: '管理志工組別、排班與勳章；邀請新志工後，請把邀請說明傳給對方。'
+    });
+    const out = [header];
+    if (!(board.data?.groups || []).length) {
+      out.push(root.AdminUI.emptyState({
+        message: '目前尚無志工組別。',
+        hint: isManager ? '先建立第一個組別，再邀請志工加入。' : '組別建立後會出現在這裡，請聯絡管理員。',
+        actionLabel: isManager ? '新增組別' : '',
+        onAction: () => document.querySelector('#volunteers .vb-row input')?.focus()
+      }));
+    }
+    out.push(body);
     if (isManager) {
       const form = node('form', '', { className: 'vb-row' });
       const inputs = [
@@ -32,7 +45,7 @@
         event.preventDefault();
         const [code, label, hours, shifts] = inputs.map(input => input.value.trim());
         const { error } = await db.rpc('volunteer_save_badge', { p_code: code, p_label: label, p_icon: 'military_tech', p_color: '#d97706', p_min_hours: Number(hours) || 0, p_min_shifts: Math.trunc(Number(shifts)) || 0, p_enabled: true });
-        status.textContent = error ? `✕ ${root.VolunteerModel.errorText(error)}` : '✓';
+        root.AdminUI.setStatus(status, error ? `✕ ${root.AdminUI.errorText(error)}` : '✓ 已儲存', error ? 'error' : 'success');
         if (!error) reload();
       });
       const list = node('div', '', { className: 'vb-row' });

@@ -126,53 +126,54 @@ permalink: /admin/
       <span class="admin-nav-toggle-label">收合</span>
     </button>
     <div class="admin-tabs" role="tablist" aria-label="後台功能">
-      <button id="admin-tab-questionnaire" class="admin-tab" data-nav-primary type="button" role="tab" aria-selected="true" aria-controls="admin-panel-questionnaire" tabindex="0">
+      <button id="admin-tab-questionnaire" class="admin-tab" data-nav-group="篩檢業務" data-nav-primary type="button" role="tab" aria-label="篩檢分析" aria-selected="true" aria-controls="admin-panel-questionnaire" tabindex="0">
         <span class="material-icons notranslate" translate="no" aria-hidden="true">assignment</span>
         <span class="admin-tab-label">篩檢分析</span>
       </button>
-      <button id="admin-tab-content" class="admin-tab" data-nav-primary type="button" role="tab" aria-label="新聞與活動" aria-selected="false" aria-controls="admin-panel-content" tabindex="-1" hidden>
-        <span class="material-icons notranslate" translate="no" aria-hidden="true">campaign</span>
-        <span class="admin-tab-label">新聞活動</span>
-      </button>
-      <button id="admin-tab-payments" class="admin-tab" type="button" role="tab" aria-label="收款與對帳" aria-selected="false" aria-controls="admin-panel-payments" tabindex="-1" hidden>
-        <span class="material-icons notranslate" translate="no" aria-hidden="true">payments</span>
-        <span class="admin-tab-label">收款與對帳</span>
-      </button>
-      <button id="admin-tab-inventory" class="admin-tab" type="button" role="tab" aria-label="試劑庫存" aria-selected="false" aria-controls="admin-panel-inventory" tabindex="-1" hidden>
+      <button id="admin-tab-inventory" class="admin-tab" data-nav-group="篩檢業務" type="button" role="tab" aria-label="試劑庫存" aria-selected="false" aria-controls="admin-panel-inventory" tabindex="-1" hidden>
         <span class="material-icons notranslate" translate="no" aria-hidden="true">inventory_2</span>
         <span class="admin-tab-label">試劑庫存</span>
       </button>
-      <button id="admin-tab-attendance" class="admin-tab" data-nav-primary type="button" role="tab" aria-label="簽到與文件" aria-selected="false" aria-controls="admin-panel-attendance" tabindex="-1" hidden>
+      <button id="admin-tab-attendance" class="admin-tab" data-nav-group="篩檢業務" data-nav-primary type="button" role="tab" aria-label="簽到與文件" aria-selected="false" aria-controls="admin-panel-attendance" tabindex="-1" hidden>
         <span class="material-icons notranslate" translate="no" aria-hidden="true">how_to_reg</span>
-        <span class="admin-tab-label">簽到文件</span>
+        <span class="admin-tab-label">簽到與文件</span>
       </button>
-      <button id="admin-tab-pos" class="admin-tab" type="button" role="tab" aria-label="義賣收銀" aria-selected="false" aria-controls="admin-panel-pos" tabindex="-1" hidden>
+      <button id="admin-tab-content" class="admin-tab" data-nav-group="內容活動" data-nav-primary type="button" role="tab" aria-label="新聞與活動" aria-selected="false" aria-controls="admin-panel-content" tabindex="-1" hidden>
+        <span class="material-icons notranslate" translate="no" aria-hidden="true">campaign</span>
+        <span class="admin-tab-label">新聞與活動</span>
+      </button>
+      <button id="admin-tab-payments" class="admin-tab" data-nav-group="財務總務" type="button" role="tab" aria-label="現金與付款紀錄" aria-selected="false" aria-controls="admin-panel-payments" tabindex="-1" hidden>
+        <span class="material-icons notranslate" translate="no" aria-hidden="true">payments</span>
+        <span class="admin-tab-label">現金與付款紀錄</span>
+      </button>
+      <button id="admin-tab-pos" class="admin-tab" data-nav-group="財務總務" type="button" role="tab" aria-label="義賣收銀" aria-selected="false" aria-controls="admin-panel-pos" tabindex="-1" hidden>
         <span class="material-icons notranslate" translate="no" aria-hidden="true">point_of_sale</span>
-        <span class="admin-tab-label">收銀</span>
+        <span class="admin-tab-label">義賣收銀</span>
       </button>
-      <button id="admin-tab-volunteers" class="admin-tab" type="button" role="tab" aria-label="志工管理" aria-selected="false" aria-controls="admin-panel-volunteers" tabindex="-1" hidden>
+      <button id="admin-tab-reconciliation" class="admin-tab" data-nav-group="財務總務" type="button" role="tab" aria-label="差異與月結" aria-selected="false" aria-controls="admin-panel-reconciliation" tabindex="-1" hidden>
+        <span class="material-icons notranslate" translate="no" aria-hidden="true">fact_check</span>
+        <span class="admin-tab-label">差異與月結</span>
+      </button>
+      <button id="admin-tab-center" class="admin-tab" data-nav-group="財務總務" type="button" role="tab" aria-label="總務主檔" aria-selected="false" aria-controls="admin-panel-center" tabindex="-1" hidden>
+        <span class="material-icons notranslate" translate="no" aria-hidden="true">hub</span>
+        <span class="admin-tab-label">總務主檔</span>
+      </button>
+      <button id="admin-tab-volunteers" class="admin-tab" data-nav-group="人員志工" type="button" role="tab" aria-label="志工管理" aria-selected="false" aria-controls="admin-panel-volunteers" tabindex="-1" hidden>
         <span class="material-icons notranslate" translate="no" aria-hidden="true">volunteer_activism</span>
-        <span class="admin-tab-label">志工</span>
+        <span class="admin-tab-label">志工管理</span>
       </button>
-      <button id="admin-tab-my-volunteer" class="admin-tab" type="button" role="tab" aria-label="我的志工身分" aria-selected="false" aria-controls="admin-panel-my-volunteer" tabindex="-1" hidden>
+      <button id="admin-tab-my-volunteer" class="admin-tab" data-nav-group="人員志工" type="button" role="tab" aria-label="我的志工" aria-selected="false" aria-controls="admin-panel-my-volunteer" tabindex="-1" hidden>
         <span class="material-icons notranslate" translate="no" aria-hidden="true">military_tech</span>
         <span class="admin-tab-label">我的志工</span>
       </button>
-      <button id="admin-tab-reconciliation" class="admin-tab" type="button" role="tab" aria-label="對帳" aria-selected="false" aria-controls="admin-panel-reconciliation" tabindex="-1" hidden>
-        <span class="material-icons notranslate" translate="no" aria-hidden="true">fact_check</span>
-        <span class="admin-tab-label">對帳</span>
-      </button>
-      <button id="admin-tab-center" class="admin-tab" type="button" role="tab" aria-label="總務中心" aria-selected="false" aria-controls="admin-panel-center" tabindex="-1" hidden>
-        <span class="material-icons notranslate" translate="no" aria-hidden="true">hub</span>
-        <span class="admin-tab-label">總務</span>
-      </button>
-      <button id="admin-tab-settings" class="admin-tab" data-nav-primary type="button" role="tab" aria-selected="false" aria-controls="admin-panel-settings" tabindex="-1">
+      <button id="admin-tab-settings" class="admin-tab" data-nav-group="系統設定" data-nav-primary type="button" role="tab" aria-label="設定" aria-selected="false" aria-controls="admin-panel-settings" tabindex="-1">
         <span class="material-icons notranslate" translate="no" aria-hidden="true">settings</span>
         <span class="admin-tab-label">設定</span>
       </button>
-    </div>
+</div>
     </nav>
     <section id="admin-panel-questionnaire" class="admin-tab-panel" role="tabpanel" aria-labelledby="admin-tab-questionnaire" tabindex="0">
+      <div class="admin-panel-header"><div class="admin-panel-header-text"><h2>篩檢分析</h2><p class="admin-panel-description">查看篩檢紀錄、熱區與諮詢回填狀況。</p></div></div>
       <div class="admin-stats" aria-label="篩檢紀錄統計">
         <div class="stat-card"><span>HIV 陽性 / 篩檢</span><strong id="hiv-screening-ratio">0 / 0</strong></div>
         <div class="stat-card"><span>梅毒陽性 / 篩檢</span><strong id="syphilis-screening-ratio">0 / 0</strong></div>
@@ -396,6 +397,7 @@ permalink: /admin/
       <div class="site-content-heading">
         <div>
           <h2 id="site-content-title">新聞與活動</h2>
+          <p class="admin-panel-description">新增、編輯與上下架網站新聞和活動。</p>
           <span id="site-content-count" class="admin-muted"></span>
         </div>
       </div>
@@ -417,7 +419,8 @@ permalink: /admin/
             <option value="event">活動</option>
           </select>
           <div class="content-toolbar-actions">
-          <button id="new-site-content-button" class="admin-button" type="button"><span class="material-icons notranslate" translate="no" aria-hidden="true">add</span>新增</button>
+          <button id="new-site-content-button" class="admin-button" type="button"><span class="material-icons notranslate" translate="no" aria-hidden="true">add</span>新增新聞</button>
+          <button id="new-site-event-button" class="admin-button secondary" type="button"><span class="material-icons notranslate" translate="no" aria-hidden="true">event</span>新增活動</button>
           <details class="content-action-menu content-toolbar-menu">
             <summary title="更多工具" aria-label="更多工具"><span class="material-icons notranslate" translate="no" aria-hidden="true">more_vert</span></summary>
             <div class="content-toolbar-menu-list">
@@ -460,7 +463,7 @@ permalink: /admin/
             <thead><tr><th scope="col">日期</th><th scope="col">內容</th><th scope="col">發布狀態</th><th scope="col"><span class="content-sr-only">操作</span></th></tr></thead>
             <tbody id="site-content-list"></tbody>
           </table>
-          <p id="site-content-empty" class="admin-empty" hidden>目前沒有符合條件的內容。</p>
+          <div id="site-content-empty" hidden></div>
         </section>
         <details id="calendar-environment-drawer" class="calendar-environment-drawer">
           <summary>
@@ -524,8 +527,8 @@ permalink: /admin/
             <input id="site-content-category" type="text" maxlength="80" placeholder="例如：社群、文化、健康">
             <label for="site-content-title-input">標題（必填）</label>
             <input id="site-content-title-input" type="text" maxlength="180" required>
-            <label for="site-content-summary">摘要（必填）</label>
-            <textarea id="site-content-summary" rows="3" maxlength="600" required></textarea>
+            <label for="site-content-summary">摘要（選填，留空自動帶入內文開頭）</label>
+            <textarea id="site-content-summary" rows="3" maxlength="600"></textarea>
             <label for="site-content-body">詳細內容</label>
             <textarea id="site-content-body" rows="12" maxlength="60000"></textarea>
             <div id="site-content-event-fields" class="site-content-event-fields" hidden>
@@ -588,9 +591,13 @@ permalink: /admin/
             <p class="admin-muted">「此場次及之後」會從這一場起建立新的系列；原系列在前一天截止。要修改整個系列，請在內容列表中編輯。</p>
           </fieldset>
           <div class="site-content-form-actions">
-            <button class="admin-button" type="submit">
+            <button id="save-site-content-publish" class="admin-button" type="submit">
+              <span class="material-icons notranslate" translate="no" aria-hidden="true">publish</span>
+              儲存並上架
+            </button>
+            <button id="save-site-content-draft" class="admin-button secondary" type="submit">
               <span class="material-icons notranslate" translate="no" aria-hidden="true">save</span>
-              儲存內容
+              存草稿
             </button>
             <button id="toggle-occurrence-cancel-button" class="admin-button secondary" type="button" hidden><span class="material-icons notranslate" translate="no" aria-hidden="true">event_busy</span><span data-label>取消此場次</span></button>
             <button id="cancel-site-content-button" class="admin-button secondary" type="button"><span class="material-icons notranslate" translate="no" aria-hidden="true">close</span>取消</button>
@@ -736,7 +743,7 @@ permalink: /admin/
       </section>
     {% endcapture %}
     <section id="admin-panel-payments" class="admin-tab-panel payments-panel" role="tabpanel" aria-labelledby="admin-tab-payments" tabindex="0" hidden>
-      <h2>收款與對帳</h2>
+      <div class="admin-panel-header"><div class="admin-panel-header-text"><h2>現金與付款紀錄</h2><p class="admin-panel-description">登記現金收款、查現金日結與 LINE Pay 訂單；差異處理請到「差異與月結」。</p></div></div>
       <section id="cash-ledger" class="admin-panel" aria-labelledby="cash-ledger-title" hidden>
         <h3 id="cash-ledger-title">現金收銀台</h3>
           <p id="cash-ledger-help" class="admin-muted">請手動輸入這一筆要登記的金額。實際收款並找零後才確認；同一筆現金只用一個收款編號，請勿輸入問卷編號或受檢者資料。</p>
@@ -868,6 +875,7 @@ permalink: /admin/
       <section id="resource-center" class="admin-panel"></section>
     </section>
     <section id="admin-panel-settings" class="admin-tab-panel settings-panel" role="tabpanel" aria-labelledby="admin-tab-settings" tabindex="0" hidden>
+      <div class="admin-panel-header"><div class="admin-panel-header-text"><h2>設定</h2><p class="admin-panel-description">帳號、付款方式、外部串接、篩檢排程與人員權限。</p></div></div>
       {{ account_settings }}
       {% capture integration_settings %}
       <section class="settings-group" aria-labelledby="settings-integration-title">

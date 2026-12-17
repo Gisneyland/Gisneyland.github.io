@@ -59,7 +59,10 @@ test('attendance: subnav grid, themed file input, short headings, labelled reaso
 test('attendance errors are plain-language Chinese with the code kept', () => {
   const js = read('assets/js/admin-attendance.js');
   const fn = js.match(/function errorText\(error\) \{[\s\S]*?\n  \}/)[0];
-  const errorText = new Function(`${fn}; return errorText;`)();
+  const vm = require('node:vm');
+  const window = {};
+  vm.runInNewContext(read('assets/js/admin-ui.js'), { window, document: { createElement: () => ({}) } });
+  const errorText = new Function('root', `${fn}; return errorText;`)(window);
   assert.equal(
     errorText({ code: '22023', message: 'Event occurrence is not available for check-in' }),
     '此活動場次目前無法建立簽到入口，請確認活動日期與場次是否正確。（代碼 22023）');
