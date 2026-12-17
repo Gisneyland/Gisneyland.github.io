@@ -111,7 +111,7 @@
     function showPage(page) {
       index = page;
       renderRows();
-      output.textContent = pages[page].rows.length ? `第 ${page + 1} 頁` : '沒有符合條件的庫存異動。';
+      output.textContent = pages[page].rows.length ? `第 ${page + 1} 頁` : '沒有符合條件的庫存異動。可清除日期或改選「所有批次」再查。';
     }
     async function readPage(page, cursor, ticket) {
       loading = true;

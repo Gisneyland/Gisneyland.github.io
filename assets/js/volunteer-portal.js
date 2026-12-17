@@ -219,9 +219,14 @@
       }), head];
     const section = (title, glyph, ...children) => { const el = node('section'); const h = node('h2'); h.append(icon(glyph), node('span', ` ${title}`)); el.append(h, ...children); return el; };
     out_.push(section(`${summary.data.name} 的成就`, 'military_tech', summaryView(summary.data)));
-    out_.push(section('我的任務', 'assignment', ...(upcoming.length ? upcoming.map(slot => slotCard(slot, db, reload, say, 'mine')) : [node('p', '目前沒有排班，到下方報名。')])));
+    out_.push(section('我的任務', 'assignment', ...(upcoming.length ? upcoming.map(slot => slotCard(slot, db, reload, say, 'mine')) : [root.AdminUI.emptyState({
+      message: '目前沒有排班。',
+      hint: open.length ? '下方「可報名時段」有開放報名的時段。' : '目前也沒有開放報名的時段，之後再回來看看。'
+    })])));
     out_.push(section('組別與注意事項', 'groups', ...(groups.data || []).map(group => groupCard(group, db, reload, say, invited.has(group.id)))));
-    if (open.length) out_.push(section('可報名時段', 'event_available', ...open.map(slot => slotCard(slot, db, reload, say, 'open'))));
+    out_.push(section('可報名時段', 'event_available', ...(open.length ? open.map(slot => slotCard(slot, db, reload, say, 'open')) : [root.AdminUI.emptyState({
+      message: '目前沒有可報名時段。', hint: '管理員新增時段後會出現在這裡。'
+    })])));
     if (done.length) out_.push(section('服務紀錄', 'history', ...done.map(slot => slotCard(slot, db, reload, say, 'done'))));
     const managed = board.data?.groups || [];
     if (managed.length) {

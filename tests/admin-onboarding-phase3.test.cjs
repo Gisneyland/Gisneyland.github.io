@@ -1,0 +1,154 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const test = require('node:test');
+
+const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+const html = read('pages/admin/index.html');
+const onboarding = read('assets/js/admin-onboarding.js');
+
+test('phase3: guide mounts, reopen entries and script order', () => {
+  assert.match(html, /id="admin-onboarding" hidden/);
+  assert.match(html, /id="admin-todos"[^>]*aria-label="待辦提醒" hidden/);
+  assert.match(html, /id="admin-guide-open"[^>]*aria-label="開啟首次使用引導"/);
+  assert.match(html, /id="admin-guide-open-settings"[^>]*>重新開啟首次使用引導</);
+  const layout = read('_layouts/admin.html');
+  assert.ok(layout.indexOf('admin-onboarding.js') > layout.indexOf('admin-resource-center.js'));
+  assert.ok(layout.indexOf('admin-onboarding.js') < layout.indexOf('admin.js'));
+  // Guide remembers dismissal, filters by visible tabs, never blocks.
+  assert.match(onboarding, /admin-onboarding-dismissed-v1/);
+  assert.match(onboarding, /localStorage\.setItem\(KEY, '1'\)/);
+  assert.match(onboarding, /visibleGroups/);
+  assert.match(onboarding, /TASKS\.filter\(task => tabVisible\(task\.tab\)\)/);
+  for (const label of ['新增活動', '建立簽到', '查篩檢紀錄', '對帳待辦']) {
+    assert.match(onboarding, new RegExp(label));
+  }
+});
+
+test('phase3: collectTodos reuses existing queries, permission-gated, failure-isolated', async () => {
+  const calls = [];
+  const client = {
+    rpc: async name => {
+      calls.push(name);
+      if (name === 'get_reconciliation_overview') {
+        return { data: { open_items: { a: 2, b: 1 }, changed_items: 1,
+          kits: [{ pending_use: 5, available: 3 }, { pending_use: 0, available: 9 }] } };
+      }
+      if (name === 'get_center_health') return { data: [{ key: 'x', count: 3 }] };
+      return { data: null, error: { code: 'XX' } };
+    },
+    from: table => ({
+      select: () => ({
+        eq: async () => ({ data: [
+          { id: 1, requested_by: 'other' }, { id: 2, requested_by: 'me' }] }),
+        limit: async () => ({ data: [{ kit: 'hiv', available: 0 }] })
+      })
+    })
+  };
+  const window = {
+    questionnaireSupabase: client,
+    AdminUI: { el: () => ({}) },
+    StaffAccess: { canAccess: (profile, permission) =>
+      profile.account_role === 'administrator' || (profile.permissions || []).includes(permission) },
+    ReconciliationModel: { kitStatus: kit => ({ shortage: kit.pending_use > kit.available }) },
+    ResourceCenterModel: { cards: rows => rows.map(row => ({ count: row.count })) }
+  };
+  const sandbox = { window, document: { addEventListener() {}, getElementById: () => null } };
+  vm.runInNewContext(onboarding, sandbox);
+  const admin = { account_role: 'administrator', user_id: 'me', permissions: [] };
+  const items = await window.AdminOnboarding.collectTodos(admin, () => 4);
+  const byKey = Object.fromEntries(items.map(item => [item.key, item.count]));
+  assert.deepEqual(byKey, { 'needs-code': 4, recon: 4, 'kit-shortage': 1, center: 3, deletion: 1 });
+  assert.ok(calls.includes('get_reconciliation_overview'));
+  assert.ok(calls.includes('get_center_health'));
+
+  // No permissions -> no queries for gated sources, no items.
+  calls.length = 0;
+  const none = await window.AdminOnboarding.collectTodos(
+    { account_role: 'screener', user_id: 'me', permissions: [] }, () => 9);
+  assert.equal(none.length, 0);
+  assert.equal(calls.length, 0);
+
+  // A failing source drops only itself.
+  client.rpc = async () => { throw new Error('down'); };
+  const partial = await window.AdminOnboarding.collectTodos(admin, () => 2);
+  assert.ok(partial.some(item => item.key === 'needs-code'));
+  assert.ok(!partial.some(item => item.key === 'recon'));
+});
+
+test('phase3: step guides and term help on main flows', () => {
+  assert.match(read('assets/js/admin-ui.js'), /function stepGuide\(steps/);
+  assert.match(read('assets/js/admin-attendance.js'), /stepGuide\(\['選活動與場次日期'/);
+  const recon = read('assets/js/admin-reconciliation.js');
+  assert.match(recon, /stepGuide\(\['看差異項目與金額'/);
+  assert.match(recon, /AdminUI\.help\('「簽註」/);
+  assert.match(recon, /AdminUI\.help\('「待領用」/);
+  assert.match(recon, /AdminUI\.help\('「月結」/);
+  assert.match(read('assets/js/admin-resource-center.js'), /AdminUI\.help\('「容許差額」/);
+  assert.match(read('assets/js/admin-pos.js'), /AdminUI\.help\('「開班」/);
+  assert.match(read('assets/js/admin-pos.js'), /AdminUI\.help\('「結班」/);
+  assert.match(read('assets/js/volunteer-board.js'), /邀請步驟：1 輸入對方信箱/);
+  assert.match(html, /admin-step-guide" aria-label="新增內容步驟"/);
+});
+
+test('phase3: empty states with next steps beyond phase 2 panels', () => {
+  const checks = {
+    'assets/js/admin-attendance.js': ['目前沒有待簽核的刪除申請', '60 天內沒有到期的簽到紀錄', '尚無已簽署文件'],
+    'assets/js/admin-resource-center.js': ['尚無帳戶', '尚無產品'],
+    'assets/js/admin-pos.js': ['目前沒有可販售商品'],
+    'assets/js/admin-volunteers.js': ['尚無勳章門檻'],
+    'assets/js/volunteer-portal.js': ['目前沒有排班', '目前沒有可報名時段']
+  };
+  for (const [file, messages] of Object.entries(checks)) {
+    const source = read(file);
+    assert.match(source, /AdminUI\.emptyState\(\{/, file);
+    messages.forEach(message => assert.match(source, new RegExp(message), `${file}: ${message}`));
+  }
+  assert.match(html, /目前沒有符合條件的資料。可放寬日期或清除篩選條件再試/);
+  assert.match(html, /目前沒有工作人員帳號。可用上方邀請表單/);
+  assert.match(read('assets/js/admin-cash-ledger.js'), /尚無現金紀錄；收到現金後在上方/);
+});
+
+test('phase3: no migration wording or bare prompt in user-facing admin JS', () => {
+  const files = fs.readdirSync(path.join(__dirname, '..', 'assets/js'))
+    .filter(file => /^(admin|volunteer|screening)(-.+)?\.js$/.test(file));
+  for (const file of files) {
+    const source = read(`assets/js/${file}`);
+    assert.doesNotMatch(source, /migration/i, file);
+    assert.doesNotMatch(source, /\.prompt\(/, file);
+  }
+  // Only synchronous dirty-close guards may keep native confirm.
+  const confirms = files.flatMap(file =>
+    [...read(`assets/js/${file}`).matchAll(/window\.confirm\(/g)].map(() => file));
+  assert.deepEqual(confirms.sort(), [
+    'admin-content.js', 'admin.js', 'admin.js', 'admin.js'
+  ]);
+  assert.match(read('assets/js/admin-response-batch.js'), /inputLabel: '若確定刪除，請輸入「刪除」'/);
+});
+
+test('phase3: attendance approvals actually render (dead return removed)', () => {
+  const source = read('assets/js/admin-attendance.js');
+  const load = source.slice(source.indexOf('async function load()'), source.indexOf('const created ='));
+  assert.ok(load.indexOf('approvals.replaceChildren') < load.lastIndexOf('return sessions.data'));
+  assert.match(source, /id: 'attendance-approvals'/);
+  assert.match(read('assets/js/admin-reconciliation.js'), /id: 'reconciliation-items'/);
+  assert.match(read('assets/js/admin-resource-center.js'), /id: 'rc-health'/);
+});
+
+test('phase3: guide/todo/step CSS uses tokens, 44px targets, wraps', () => {
+  const css = read('assets/css/admin-nav.css');
+  for (const selector of ['.admin-guide-card', '.admin-todo-chip', '.admin-step-guide']) {
+    assert.match(css, new RegExp(selector.replace('.', '\\.')));
+  }
+  assert.match(css, /\.admin-guide-tasks \.admin-button, \.admin-todo-chip \{ min-height: var\(--touch-target\)/);
+  assert.match(css, /flex-wrap: wrap/);
+  assert.match(css, /--status-warning-bg/);
+});
+
+test('phase3: inventory doc records completion and pending decisions', () => {
+  const doc = read('docs/admin-inventory.md');
+  for (const word of ['第 3 期完成狀態', '財務合併子分頁', '志工合併', 'admin.js 拆分', 'CSS 拆分']) {
+    assert.match(doc, new RegExp(word));
+  }
+});

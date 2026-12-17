@@ -955,6 +955,8 @@ document.addEventListener('DOMContentLoaded', () => {
   closeDialogButton.addEventListener('click', requestCloseDialog);
   responsePrevButton.addEventListener('click', () => navigateResponse(-1));
   responseNextButton.addEventListener('click', () => navigateResponse(1));
+  // Native confirm stays for dirty-close guards: they must answer
+  // synchronously to stop the dialog closing (issue #65 phase 3).
   dialog.addEventListener('cancel', event => {
     if (isDialogDirty() && !window.confirm('尚有未儲存的修改，確定要關閉？')) event.preventDefault();
   });
@@ -1326,7 +1328,7 @@ document.addEventListener('DOMContentLoaded', () => {
       calendarFeedActive = false;
       createCalendarFeedButton.disabled = true;
       revokeCalendarFeedButton.hidden = true;
-      showStatus(calendarSubscriptionStatus, '無法確認訂閱狀態；請確認已套用日曆訂閱 migration。', true);
+      showStatus(calendarSubscriptionStatus, '無法確認訂閱狀態，請稍後重試；若持續發生，請聯絡管理員確認系統已更新。', true);
       return;
     }
     calendarFeedActive = data === true;
@@ -1340,7 +1342,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   async function createCalendarFeed() {
     if (!activeUser) return;
-    if (calendarFeedActive && !window.confirm('重新產生會立即使舊訂閱網址失效。繼續？')) return;
+    if (calendarFeedActive && !await window.AdminUI.confirmDialog({ title: '重新產生訂閱網址', message: '重新產生會立即使舊訂閱網址失效。繼續？', confirmLabel: '重新產生' })) return;
     createCalendarFeedButton.disabled = true;
     showStatus(calendarSubscriptionStatus, '正在建立個人訂閱連結…');
     try {
@@ -1379,7 +1381,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   async function revokeCalendarFeed() {
-    if (!calendarFeedActive || !window.confirm('撤銷後，已匯入此網址的行事曆將無法再更新。確定撤銷？')) return;
+    if (!calendarFeedActive || !await window.AdminUI.confirmDialog({ title: '撤銷訂閱網址', message: '撤銷後，已匯入此網址的行事曆將無法再更新。確定撤銷？', confirmLabel: '確定撤銷' })) return;
     revokeCalendarFeedButton.disabled = true;
     try {
       const { error } = await window.questionnaireSupabase.rpc('revoke_staff_calendar_feed');
@@ -2205,7 +2207,7 @@ document.addEventListener('DOMContentLoaded', () => {
         remove.className = 'admin-button secondary';
         remove.textContent = '刪除';
         remove.addEventListener('click', async () => {
-          if (!window.confirm(`確定刪除「${link.label}」？已記錄的完成狀態也會一併失效。`)) return;
+          if (!await window.AdminUI.confirmDialog({ title: '刪除待辦連結', message: `確定刪除「${link.label}」？已記錄的完成狀態也會一併失效。`, confirmLabel: '確定刪除' })) return;
           const { data, error } = await window.questionnaireSupabase.from('external_links').delete().eq('id', link.id).select('id');
           if (error || !data?.length) { showStatus(externalLinkStatus, '刪除失敗，請確認帳號具編輯權限。', true); return; }
           externalLinks = externalLinks.filter(entry => entry.id !== link.id);
@@ -2402,7 +2404,7 @@ document.addEventListener('DOMContentLoaded', () => {
         remove.className = 'admin-button secondary';
         remove.textContent = '刪除';
         remove.addEventListener('click', async () => {
-          if (!window.confirm(`確定刪除「${institution.name}」？`)) return;
+          if (!await window.AdminUI.confirmDialog({ title: '刪除機構地點', message: `確定刪除「${institution.name}」？`, confirmLabel: '確定刪除' })) return;
           const { error } = await window.questionnaireSupabase.from('screening_institutions').delete().eq('id', institution.id);
           if (error) { showStatus(institutionStatus, '刪除失敗，請確認帳號具編輯權限。', true); return; }
           screeningInstitutions = screeningInstitutions.filter(entry => entry.id !== institution.id);
@@ -2544,7 +2546,7 @@ document.addEventListener('DOMContentLoaded', () => {
         remove.className = 'admin-button secondary';
         remove.textContent = '刪除';
         remove.addEventListener('click', async () => {
-          if (!window.confirm(`確定刪除「${bureau.name}」？已指定此衛生局的諮詢代碼會顯示為「地方衛生局（已刪除）」。`)) return;
+          if (!await window.AdminUI.confirmDialog({ title: '刪除地方衛生局', message: `確定刪除「${bureau.name}」？已指定此衛生局的諮詢代碼會顯示為「地方衛生局（已刪除）」。`, confirmLabel: '確定刪除' })) return;
           const { error } = await window.questionnaireSupabase.from('local_health_bureaus').delete().eq('id', bureau.id);
           if (error) { showStatus(bureauStatus, '刪除失敗，請確認帳號具編輯權限。', true); return; }
           localBureaus = localBureaus.filter(entry => entry.id !== bureau.id);
@@ -3809,7 +3811,7 @@ document.addEventListener('DOMContentLoaded', () => {
           });
         }
         showStatus(status, orders.length ? `第 ${page} 頁，顯示 ${orders.length} 筆。`
-          : page === 1 ? '沒有符合條件的訂單。' : '沒有更多符合條件的訂單；資料可能已更新。');
+          : page === 1 ? '沒有符合條件的訂單。可放寬日期範圍或清除篩選再查。' : '沒有更多符合條件的訂單；資料可能已更新。');
       } catch {
         if (isCurrent()) showStatus(status, '無法載入 LINE Pay 訂單，請稍後再試。', true);
       } finally {
@@ -4464,7 +4466,7 @@ document.addEventListener('DOMContentLoaded', () => {
       let updated;
       try {
         const result = await updateResponseWithScreeningPhotos(response.id, update, 'id, status, updated_at', photoPicks);
-        if (result.error || !result.data) throw new Error('儲存失敗。請確認資料庫已套用最新 migration 且帳號具編輯權限。');
+        if (result.error || !result.data) throw new Error('儲存失敗。請確認帳號具編輯權限；若持續失敗，請聯絡管理員確認系統已更新。');
         updated = result.data;
       } catch (error) {
         if (status.isConnected) showStatus(status, error.message || '儲存失敗。', true);
@@ -4586,7 +4588,7 @@ document.addEventListener('DOMContentLoaded', () => {
         // Record ids are numeric, so use a UUID folder like the questionnaire server does.
         const path = `${crypto.randomUUID()}/${kind}.jpg`;
         const { error } = await bucket.upload(path, blob, { contentType: 'image/jpeg', cacheControl: '0', upsert: false });
-        if (error) throw new Error(`${SCREENING_PHOTO_LABELS[kind]}上傳失敗（${error.message || '權限不足'}）。請確認已執行 202611040006 migration 且帳號具編輯權限。`);
+        if (error) throw new Error(`${SCREENING_PHOTO_LABELS[kind]}上傳失敗（${error.message || '權限不足'}）。請確認帳號具編輯權限；若持續失敗，請聯絡管理員確認系統已更新。`);
         uploaded.push(path);
         const previous = photos[kind];
         if (typeof previous === 'string' && SCREENING_PHOTO_PATH.test(previous) && previous.includes(`/${kind}.`)) {
@@ -5149,7 +5151,7 @@ document.addEventListener('DOMContentLoaded', () => {
       .createSignedUrls(entries.map(([, path]) => path), 300);
     if (!section.isConnected) return;
     if (error || !data) {
-      content.textContent = `無法載入照片（${error?.message || '無回應'}）。請確認已套用 202611040006 migration 且帳號具讀取權限。`;
+      content.textContent = `無法載入照片（${error?.message || '無回應'}）。請確認帳號具讀取權限；若持續失敗，請聯絡管理員確認系統已更新。`;
       return;
     }
 

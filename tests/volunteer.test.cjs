@@ -148,7 +148,7 @@ function portalHarness(rpc, options = {}) {
     rpc: async (name, args) => { calls.push([name, args]); return rpc(name, args); }
   };
   const root = { questionnaireSupabase: db, VolunteerModel: model, VolunteerBoard: { render() {} },
-    AdminUI: { panelHeader: () => new Element('div') } };
+    AdminUI: { panelHeader: () => new Element('div'), emptyState: () => new Element('div') } };
   const location = { reload: () => calls.push('reload') };
   vm.runInNewContext(read('assets/js/volunteer-portal.js'), { window: root, document, navigator: {}, location, Date: options.Date || Date, Set, WeakMap });
   return { root, document, db, calls, box: new Element('div') };

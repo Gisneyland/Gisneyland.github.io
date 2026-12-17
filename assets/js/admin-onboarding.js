@@ -1,0 +1,251 @@
+(function (root) {
+  'use strict';
+  // First-use guide + todo summary (issue #65 phase 3). Decoupled from
+  // admin.js: it only reads tab visibility (the permission gate admin.js
+  // already applied), the existing quick-filter badge, and the same
+  // read queries the panels themselves use. No new backend, no writes.
+  // Any source failing just drops that item; the dashboard never blocks.
+  const KEY = 'admin-onboarding-dismissed-v1';
+  const GROUPS = [
+    ['篩檢業務', '篩檢分析、試劑庫存、簽到與文件'],
+    ['內容活動', '新聞與活動的建立與上下架'],
+    ['財務總務', '現金與付款、義賣收銀、差異與月結、總務主檔'],
+    ['人員志工', '志工管理與我的志工'],
+    ['系統設定', '帳號、付款方式、串接、排程與人員權限']
+  ];
+  // Common first tasks; shown only when the target tab is visible
+  // (permission already decided by admin.js tab hiding).
+  const TASKS = [
+    { label: '新增活動', tab: 'admin-tab-content', action: 'new-site-event-button' },
+    { label: '建立簽到', tab: 'admin-tab-attendance' },
+    { label: '查篩檢紀錄', tab: 'admin-tab-questionnaire', target: 'questionnaire-title' },
+    { label: '對帳待辦', tab: 'admin-tab-reconciliation', target: 'reconciliation-items' }
+  ];
+
+  const el = (tag, text, className) => root.AdminUI.el(tag, text, className);
+  const tabVisible = id => {
+    const tab = document.getElementById(id);
+    return Boolean(tab && !tab.hidden && !tab.disabled);
+  };
+  const dismissed = () => {
+    try { return localStorage.getItem(KEY) === '1'; } catch { return false; }
+  };
+  const remember = () => {
+    try { localStorage.setItem(KEY, '1'); } catch { /* storage unavailable */ }
+  };
+
+  function renderGuide(mount) {
+    const card = el('section', '', 'admin-guide-card');
+    card.setAttribute('aria-labelledby', 'admin-guide-title');
+    const head = el('div', '', 'admin-guide-head');
+    const title = el('h2', '第一次使用後台？先看這裡');
+    title.id = 'admin-guide-title';
+    const close = root.AdminUI.Button({
+      label: '知道了，不再顯示',
+      onClick: () => { remember(); mount.hidden = true; mount.replaceChildren(); }
+    });
+    head.append(title, close);
+    card.append(head, el('p',
+      '左側（手機在下方「更多」）依工作分組；點常用任務可直接跳到對應功能。之後想再看，點右上角「?」即可。',
+      'admin-panel-description'));
+    const visibleGroups = new Set(
+      [...document.querySelectorAll('.admin-tab[data-nav-group]')]
+        .filter(tab => !tab.hidden)
+        .map(tab => tab.getAttribute('data-nav-group')));
+    const groups = el('ul', '', 'admin-guide-groups');
+    GROUPS.filter(([name]) => visibleGroups.has(name)).forEach(([name, text]) => {
+      const item = el('li');
+      item.append(el('strong', name), el('span', text));
+      groups.append(item);
+    });
+    if (groups.children.length) card.append(groups);
+    const tasks = TASKS.filter(task => tabVisible(task.tab));
+    if (tasks.length) {
+      const row = el('div', '', 'admin-guide-tasks');
+      row.setAttribute('role', 'group');
+      row.setAttribute('aria-label', '常用任務');
+      tasks.forEach(task => row.append(root.AdminUI.Button({
+        label: task.label,
+        variant: 'primary',
+        onClick: () => {
+          if (!root.AdminUI.openPanel(task.tab, task.target)) return;
+          if (task.action) document.getElementById(task.action)?.click();
+        }
+      })));
+      card.append(row);
+    }
+    mount.replaceChildren(card);
+    mount.hidden = false;
+  }
+
+  // Todo items: { key, label, count, tab, target, onOpen }.
+  // Count 0 / failed / no permission -> item omitted entirely.
+  function renderTodos(mount, items) {
+    const shown = items.filter(item => item && item.count > 0 && tabVisible(item.tab));
+    if (!shown.length) { mount.hidden = true; mount.replaceChildren(); return; }
+    const title = el('h2', '待辦提醒', 'admin-todos-title');
+    const row = el('div', '', 'admin-todos-row');
+    shown.forEach(item => {
+      const button = root.AdminUI.Button({
+        label: `${item.label} ${item.count}`,
+        onClick: () => {
+          if (item.onOpen) item.onOpen();
+          else root.AdminUI.openPanel(item.tab, item.target);
+        }
+      });
+      button.classList.add('admin-todo-chip');
+      button.setAttribute('aria-label', `${item.label}，共 ${item.count} 項，點一下前往處理`);
+      row.append(button);
+    });
+    mount.replaceChildren(title, row);
+    mount.hidden = false;
+  }
+
+  async function collectTodos(profile, badgeCount) {
+    const client = root.questionnaireSupabase;
+    const can = permission => root.StaffAccess?.canAccess(profile, permission);
+    const isAdmin = profile.account_role === 'administrator';
+    const items = [];
+    const safe = async (key, task) => {
+      try { items.push(await task()); } catch { /* drop this source only */ }
+    };
+    const jobs = [];
+
+    // 待填諮詢代碼：沿用篩檢分析已載入紀錄的快捷篩選筆數，不另查。
+    if (can('questionnaire.read')) {
+      jobs.push(safe('needs-code', async () => ({
+        key: 'needs-code', label: '待填諮詢代碼', count: badgeCount(),
+        tab: 'admin-tab-questionnaire',
+        onOpen: () => {
+          if (!root.AdminUI.openPanel('admin-tab-questionnaire', 'questionnaire-title')) return;
+          const filter = document.querySelector('[data-records-quick-filter="needs-code"]');
+          if (filter && filter.getAttribute('aria-pressed') !== 'true') filter.click();
+        }
+      })));
+    }
+    // 待對帳差異 + 庫存警示（管理員）：差異與月結總覽同一支 RPC。
+    if (isAdmin && client) {
+      jobs.push(safe('reconciliation', async () => {
+        const { data, error } = await client.rpc('get_reconciliation_overview', {});
+        if (error || !data) return null;
+        const open = Object.values(data.open_items || {})
+          .reduce((sum, count) => sum + (Number(count) || 0), 0);
+        const shortage = (data.kits || []).filter(kit =>
+          root.ReconciliationModel
+            ? root.ReconciliationModel.kitStatus(kit).shortage
+            : (Number(kit.pending_use) || 0) > (Number(kit.available) || 0)).length;
+        return [
+          { key: 'recon', label: '待對帳差異', count: open + (Number(data.changed_items) || 0),
+            tab: 'admin-tab-reconciliation', target: 'reconciliation-items' },
+          { key: 'kit-shortage', label: '庫存警示（待領用多於可用）', count: shortage,
+            tab: 'admin-tab-reconciliation', target: 'reconciliation-overview' }
+        ];
+      }));
+      // 總務健康問題：總務主檔健康卡同一支 RPC。
+      jobs.push(safe('center-health', async () => {
+        const { data, error } = await client.rpc('get_center_health');
+        if (error || !data) return null;
+        const cards = root.ResourceCenterModel
+          ? root.ResourceCenterModel.cards(data)
+          : (data || []).map(row => ({ count: Number(row.count) || 0 }));
+        return { key: 'center', label: '總務健康問題',
+          count: cards.reduce((sum, card) => sum + (Number(card.count) || 0), 0),
+          tab: 'admin-tab-center', target: 'rc-health' };
+      }));
+    } else if (can('inventory.manage') && client) {
+      // 非管理員的庫存警示：試劑庫存批次中可用量歸零的試劑種類。
+      jobs.push(safe('kit-empty', async () => {
+        const { data, error } = await client.from('screening_stock_lots')
+          .select('kit,available').limit(500);
+        if (error || !data?.length) return null;
+        const totals = {};
+        data.forEach(row => { totals[row.kit] = (totals[row.kit] || 0) + (Number(row.available) || 0); });
+        return { key: 'kit-empty', label: '庫存警示（可用量為 0）',
+          count: Object.values(totals).filter(total => total <= 0).length,
+          tab: 'admin-tab-inventory' };
+      }));
+    }
+    // 待簽核刪除：簽到與文件同一張表，只算別人申請、等我簽核的。
+    if (can('staff.manage') && client) {
+      jobs.push(safe('deletion', async () => {
+        const { data, error } = await client.from('attendance_deletion_requests')
+          .select('id,requested_by').eq('status', 'pending');
+        if (error || !data) return null;
+        return { key: 'deletion', label: '待簽核刪除',
+          count: data.filter(row => row.requested_by !== profile.user_id).length,
+          tab: 'admin-tab-attendance', target: 'attendance-approvals' };
+      }));
+    }
+    await Promise.all(jobs);
+    return items.flat().filter(Boolean);
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    const guideMount = document.getElementById('admin-onboarding');
+    const todoMount = document.getElementById('admin-todos');
+    if (!guideMount || !todoMount || !root.AdminUI) return;
+    let generation = 0;
+    let profile = null;
+    let todoItems = [];
+    const badge = document.querySelector(
+      '[data-records-quick-filter="needs-code"] .filter-count-badge');
+    const badgeCount = () => Number.parseInt(badge?.textContent, 10) || 0;
+
+    const refreshTodos = async () => {
+      if (!profile) return;
+      const current = ++generation;
+      const items = await collectTodos(profile, badgeCount);
+      if (current !== generation) return;
+      todoItems = items;
+      renderTodos(todoMount, todoItems);
+    };
+    // 篩檢紀錄載入後筆數才更新；只更新該項，不重查其他來源。
+    if (badge && typeof MutationObserver === 'function') {
+      new MutationObserver(() => {
+        const item = todoItems.find(entry => entry.key === 'needs-code');
+        if (item) { item.count = badgeCount(); renderTodos(todoMount, todoItems); }
+        else if (profile) refreshTodos();
+      }).observe(badge, { childList: true, characterData: true, subtree: true });
+    }
+
+    const openGuide = () => {
+      renderGuide(guideMount);
+      guideMount.scrollIntoView({ block: 'start' });
+      guideMount.querySelector('button')?.focus({ preventScroll: true });
+    };
+    ['admin-guide-open', 'admin-guide-open-settings'].forEach(id => {
+      const button = document.getElementById(id);
+      if (button) button.addEventListener('click', openGuide);
+    });
+
+    document.addEventListener('staff-profile-ready', event => {
+      const next = event.detail;
+      const approved = next?.approval_status === 'approved' && next.privacy_consent_at;
+      profile = approved ? next : null;
+      generation += 1;
+      todoItems = [];
+      const helpButton = document.getElementById('admin-guide-open');
+      if (helpButton) helpButton.hidden = !approved;
+      if (!approved) {
+        guideMount.hidden = true; guideMount.replaceChildren();
+        todoMount.hidden = true; todoMount.replaceChildren();
+        return;
+      }
+      // Tabs are shown/hidden by admin.js in the same event turn;
+      // defer one frame so visibility (permission) is settled.
+      requestAnimationFrame(() => {
+        if (!dismissed()) renderGuide(guideMount);
+        refreshTodos();
+      });
+    });
+    root.questionnaireSupabase?.auth?.onAuthStateChange(event => {
+      if (event === 'SIGNED_OUT') {
+        profile = null; generation += 1; todoItems = [];
+        guideMount.hidden = true; guideMount.replaceChildren();
+        todoMount.hidden = true; todoMount.replaceChildren();
+      }
+    });
+  });
+
+  root.AdminOnboarding = Object.freeze({ KEY, GROUPS, TASKS, collectTodos });
+})(window);

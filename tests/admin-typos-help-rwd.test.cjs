@@ -34,7 +34,7 @@ test('typos: admin copy uses Taiwan wording, no mainland variants', () => {
 
 test('help: one shared AdminUI.help component with aligned 44px i', () => {
   const ui = read('assets/js/admin-ui.js');
-  assert.match(ui, /function help\(text, label\) \{\s*return global\.AdminInfoTip\.create\(text, label\);/);
+  assert.match(ui, /function help\(text, label\) \{[\s\S]*?global\.AdminInfoTip\.create\(text, label\)/);
   assert.match(ui, /function closeHelp\(\)/);
   // Call sites go through AdminUI, not the tip implementation directly.
   assert.ok(!read('assets/js/admin.js').includes('AdminInfoTip'));

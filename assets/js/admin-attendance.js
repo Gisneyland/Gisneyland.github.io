@@ -60,7 +60,7 @@
     form.append(labelled('活動', events), labelled('原定場次日期（改期時仍填原日期）', date), labelled('簽到開始', opens),
       labelled('簽到結束', closes), node('button', '建立／更新簽到入口', { type: 'submit', className: 'admin-button' }));
     const reasonInput = node('input', '', { maxLength: 500, placeholder: '申請刪除原因' });
-    const approvals = node('ul');
+    const approvals = node('ul', '', { id: 'attendance-approvals' });
     const expiring = node('ul');
     const tabLabel = document.querySelector('#admin-tab-attendance .admin-tab-label');
     let eventRows = new Map();
@@ -116,7 +116,7 @@
         client().from('event_attendance_records').select('id,attendee_name,retain_until,session_id').lte('retain_until', model.expiringBefore(60)).order('retain_until').limit(500)
       ]);
       if (titles.error || sessions.error || records.error || requests.error || due.error) {
-        output.textContent = '無法讀取簽到資料；請確認已套用 202612120001 migration。人工簽到仍可使用。';
+        output.textContent = '暫時無法讀取簽到資料，人工簽到仍可使用；若持續發生，請聯絡管理員確認系統已更新。';
         return;
       }
       const previous = events.value;
@@ -160,7 +160,6 @@
         item.append(sub, deletionButton(() => [...sub.querySelectorAll('input:checked')].map(box => box.value), () => reasonInput.value, '申請刪除勾選紀錄'));
         return item;
       }));
-      return sessions.data;
 
       const pendingIds = new Set(requests.data.flatMap(row => row.record_ids));
       const dueRows = due.data.filter(row => !pendingIds.has(row.id));
@@ -176,19 +175,32 @@
         expiring.lastChild.append(deletionButton(() => [...expiring.querySelectorAll('input:checked')].map(box => box.value),
           () => '保存期限屆滿，依年度結案後申請刪除', '申請刪除勾選的到期紀錄（仍須另一位管理員簽核）'));
       } else {
-        expiring.replaceChildren(node('li', '60 天內沒有到期的簽到紀錄。'));
+        expiring.replaceChildren(root.AdminUI.emptyState({
+          message: '60 天內沒有到期的簽到紀錄。',
+          hint: '紀錄到期前 60 天會出現在這裡，到期不會自動刪除。'
+        }));
       }
 
       if (can(profile, 'staff.manage')) {
         const others = requests.data.filter(row => row.requested_by !== profile.user_id);
         if (tabLabel) tabLabel.textContent = others.length ? `簽到與文件（${others.length}）` : '簽到與文件';
-        approvals.replaceChildren(...requests.data.map(row => {
+        if (!requests.data.length) {
+          approvals.replaceChildren(root.AdminUI.emptyState({
+            message: '目前沒有待簽核的刪除申請。',
+            hint: '有人申請刪除簽到紀錄時會出現在這裡，需由另一位管理員簽核。'
+          }));
+        } else approvals.replaceChildren(...requests.data.map(row => {
           const mine = row.requested_by === profile.user_id;
           const item = node('li', `${row.record_ids.length} 筆｜${row.reason}${mine ? '｜由您申請，須由另一位管理員簽核' : ''}`);
           const decide = (approve, text) => {
             const button = node('button', text, { type: 'button', disabled: mine });
             button.addEventListener('click', async () => {
-              if (approve && !confirm('核准後將永久刪除這些簽到紀錄，確定嗎？')) return;
+              if (approve) {
+                const ok = await root.AdminUI.confirmDialog({
+                  title: '核准刪除', message: '核准後將永久刪除這些簽到紀錄，無法復原。', confirmLabel: '核准刪除'
+                });
+                if (!ok) return;
+              }
               if (await run(output, () => client().rpc('decide_attendance_deletion', { p_request_id: row.id, p_approve: approve, p_note: null }), '已完成簽核。')) load();
             });
             return button;
@@ -197,6 +209,7 @@
           return item;
         }));
       }
+      return sessions.data;
     }
     const created = node('div', '', { className: 'attendance-created', hidden: true });
     form.addEventListener('submit', async event => {
@@ -222,6 +235,7 @@
       created.scrollIntoView({ block: 'nearest' });
     });
     section.append(node('h3', '電子簽到'),
+      root.AdminUI.stepGuide(['選活動與場次日期', '確認簽到起訖時間後建立', '複製 QR Code 或連結分享給參加者'], '建立簽到步驟'),
       node('p', '紀錄預設保存三年；刪除須經另一位管理員簽核。', { className: 'admin-section-note' }),
       form, created, labelled('申請刪除原因（勾選紀錄後申請刪除時填寫）', reasonInput), list,
       node('h4', '即將到期的簽到紀錄'),
@@ -327,7 +341,7 @@
         client().from('health_document_templates').select('*').eq('is_disabled', false).order('authority').order('name').order('version', { ascending: false }),
         client().from('site_content').select('id,title,event_start,location').eq('content_type', 'event').order('title')
       ]);
-      if (found.error) { output.textContent = '無法讀取文件範本；請確認已套用 202612120001 migration。人工處理仍可使用。'; return; }
+      if (found.error) { output.textContent = '暫時無法讀取文件範本，人工處理仍可使用；若持續發生，請聯絡管理員確認系統已更新。'; return; }
       templates = found.data;
       select.replaceChildren(...templates.map(row => node('option', `${row.authority}｜${row.name} v${row.version}`, { value: row.id })));
       fileForm?.refreshTargets();
@@ -647,6 +661,13 @@
       ]);
       if (docs.error || voids.error) { output.textContent = '無法讀取已簽署文件。'; return; }
       const voidOf = new Map(voids.data.map(row => [row.document_id, row]));
+      if (!docs.data.length) {
+        list.replaceChildren(root.AdminUI.emptyState({
+          message: '尚無已簽署文件。',
+          hint: '在上方「衛生局文件簽署」完成簽署後，文件會出現在這裡。'
+        }));
+        return;
+      }
       list.replaceChildren(...docs.data.map(doc => {
         const voided = voidOf.get(doc.id);
         const snapshot = doc.template_snapshot;
@@ -660,18 +681,29 @@
         if (can(profile, 'staff.manage') && !voided) {
           const cancel = node('button', '作廢', { type: 'button' });
           cancel.addEventListener('click', async () => {
-            const reason = prompt('請填寫作廢原因');
-            if (reason?.trim() && await run(output, () => client().rpc('void_health_document', { p_document_id: doc.id, p_reason: reason }), '已作廢。')) load();
+            const answer = await root.AdminUI.confirmDialog({
+              title: '作廢文件', message: '原文件不會被改寫，作廢原因會留存。',
+              confirmLabel: '確定作廢', requireReason: true, reasonLabel: '作廢原因',
+              chips: ['填寫錯誤', '重複簽署', '單位要求重簽']
+            });
+            if (answer?.reason && await run(output, () => client().rpc('void_health_document', { p_document_id: doc.id, p_reason: answer.reason }), '已作廢。')) load();
           });
           const fix = node('button', '更正', { type: 'button' });
           fix.addEventListener('click', async () => {
-            const reason = prompt('請填寫更正原因');
-            if (!reason?.trim()) return;
+            const reasonAnswer = await root.AdminUI.confirmDialog({
+              title: '更正文件', message: '更正會建立新文件並作廢原文件。',
+              confirmLabel: '下一步', requireReason: true, reasonLabel: '更正原因'
+            });
+            const reason = reasonAnswer?.reason;
+            if (!reason) return;
             const values = {};
             for (const field of snapshot.fields) {
-              const answer = prompt(field.label, doc.field_values[field.key] || '');
-              if (answer === null) return;
-              values[field.key] = answer;
+              const answer = await root.AdminUI.confirmDialog({
+                title: '更正欄位', confirmLabel: '下一步',
+                inputLabel: field.label, inputValue: doc.field_values[field.key] || ''
+              });
+              if (!answer) return;
+              values[field.key] = answer.input;
             }
             if (await run(output, () => client().rpc('correct_health_document', {
               p_document_id: doc.id, p_values: values, p_signature: '', p_method: 'paper_scan', p_reason: reason

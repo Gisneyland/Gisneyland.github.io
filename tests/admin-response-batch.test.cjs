@@ -17,7 +17,7 @@ function setup(storage = new Map()) {
   const window = {
     ResponseBatchModel: Model,
     localStorage: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) },
-    prompt: () => '刪除',
+    AdminUI: { confirmDialog: async () => ({ input: '刪除' }) },
     SiteData: { responses: {} }
   };
   const document = { getElementById: id => elements[id], createElement: () => ({}) };

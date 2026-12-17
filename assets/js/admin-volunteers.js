@@ -57,6 +57,11 @@
         });
         return chip;
       }));
+      if (!(badges.data || []).length) {
+        list.append(root.AdminUI.emptyState({
+          message: '尚無勳章門檻。', hint: '在下方填代碼、名稱與時數／場次門檻後儲存。'
+        }));
+      }
       out.push(node('h3', '勳章門檻'), list, form, status);
     }
     panel.replaceChildren(...out);

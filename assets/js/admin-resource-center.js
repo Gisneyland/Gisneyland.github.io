@@ -104,7 +104,7 @@
       return el;
     };
     const cards = model.cards(health.data);
-    const top = node('div');
+    const top = node('div', '', { id: 'rc-health' });
     if (isAdmin) {
       const bar = node('div', '', { className: 'rc-bar' });
       bar.append(node('i', '', { style: `width:${model.score(health.data)}%` }));
@@ -119,6 +119,16 @@
       top.append(bar, grid);
     }
 
+    if (isAdmin && !list(accounts.data).length) {
+      accountsSection.append(root.AdminUI.emptyState({
+        message: '尚無帳戶。', hint: '在下方填帳戶名稱與類型，按「＋」新增第一個帳戶。'
+      }));
+    }
+    if (canProduct && !list(items.data).length) {
+      productsSection.append(root.AdminUI.emptyState({
+        message: '尚無產品。', hint: '在下方填產品名稱、單位與類別，按「＋」新增。'
+      }));
+    }
     const codeOptions = [['', '科目（選填）'], ...list(codes.data).filter(c => c.enabled).map(c => [c.code, `${c.code} ${c.label}`])];
     const accountsSection = section('accounts', model.SECTIONS.accounts, 'account_balance');
     const categoryOptions = productCategories.filter(c => c.enabled).map(c => [c.id, c.label]);
@@ -159,7 +169,7 @@
         if (rule.item_kind === 'cash_amount_mismatch') {
           const tol = node('input', '', { type: 'number', min: 0, max: 1000, value: rule.tolerance, title: '容許差額（元）', ariaLabel: '容許差額', style: 'width:5rem' });
           tol.addEventListener('change', () => run(status, () => db.from('reconciliation_rules').update({ tolerance: Math.min(1000, Math.max(0, Math.trunc(tol.valueAsNumber) || 0)) }).eq('item_kind', rule.item_kind)));
-          label.append(icon('straighten'), tol);
+          label.append(icon('straighten'), tol, root.AdminUI.help('「容許差額」是現金對帳可接受的誤差上限（元）；差額在此範圍內不列為待處理差異。', '容許差額說明'));
         }
         return label;
       }));
