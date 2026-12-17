@@ -29,6 +29,25 @@ self.addEventListener('activate', (event) => {
 
 // Only same-origin GET requests are handled; Supabase, CDNs and form posts
 // go straight to the network so staff and screening data is never stale or cached.
+self.addEventListener('push', (event) => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch (error) { data = {}; }
+  event.waitUntil(self.registration.showNotification(String(data.title || 'GisneyLand 志工通知').slice(0, 80), {
+    body: String(data.body || '').slice(0, 200),
+    icon: '{{ "/assets/images/icon-192.png" | relative_url }}',
+    data: { url: '{{ "/admin/" | relative_url }}' }
+  }));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const target = new URL(event.notification.data?.url || '/', self.location.origin).href;
+  event.waitUntil(self.clients.matchAll({ type: 'window' }).then((windows) => {
+    const open = windows.find((client) => client.url.startsWith(target));
+    return open ? open.focus() : self.clients.openWindow(target);
+  }));
+});
+
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.method !== 'GET') return;

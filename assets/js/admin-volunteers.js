@@ -1,0 +1,69 @@
+(function (root) {
+  const node = (tag, text, props) => Object.assign(document.createElement(tag), text ? { textContent: text } : {}, props);
+  const client = () => root.questionnaireSupabase;
+
+  async function load(panel, profile, isCurrent) {
+    const db = client();
+    const isManager = profile.account_role === 'administrator' || root.StaffAccess.canAccess(profile, 'site_content.manage');
+    const [board, events, staff, badges] = await Promise.all([
+      db.rpc('volunteer_board'),
+      db.from('site_content').select('id,title').eq('content_type', 'event').order('created_at', { ascending: false }).limit(100),
+      isManager ? db.rpc('volunteer_staff_options') : { data: [] },
+      isManager ? db.rpc('volunteer_list_badges') : { data: [] }
+    ]);
+    if (!isCurrent()) return;
+    const reload = () => { if (isCurrent()) load(panel, profile, isCurrent); };
+    const body = node('div');
+    root.VolunteerBoard.render(body, { db, board: board.data || { groups: [] }, events: events.data || [], staff: staff.data || [], reload });
+    const status = node('span', '', { role: 'status' });
+    const out = [node('h2', '志工管理'), body];
+    if (isManager) {
+      const form = node('form', '', { className: 'vb-row' });
+      const inputs = [
+        node('input', '', { placeholder: '代碼 a-z0-9_', pattern: '[a-z0-9_]{1,30}', required: true, ariaLabel: '勳章代碼' }),
+        node('input', '', { placeholder: '名稱', maxLength: 20, required: true, ariaLabel: '勳章名稱' }),
+        node('input', '', { type: 'number', min: 0, step: 0.5, placeholder: '時數門檻', ariaLabel: '時數門檻', style: 'width:6rem' }),
+        node('input', '', { type: 'number', min: 0, placeholder: '場次門檻', ariaLabel: '場次門檻', style: 'width:6rem' })
+      ];
+      const save = node('button', '', { type: 'submit', className: 'vb-chip', ariaLabel: '儲存勳章' });
+      save.append(Object.assign(document.createElement('span'), { className: 'material-icons notranslate', textContent: 'military_tech', translate: false }));
+      form.append(...inputs, save);
+      form.addEventListener('submit', async event => {
+        event.preventDefault();
+        const [code, label, hours, shifts] = inputs.map(input => input.value.trim());
+        const { error } = await db.rpc('volunteer_save_badge', { p_code: code, p_label: label, p_icon: 'military_tech', p_color: '#d97706', p_min_hours: Number(hours) || 0, p_min_shifts: Math.trunc(Number(shifts)) || 0, p_enabled: true });
+        status.textContent = error ? `✕ ${root.VolunteerModel.errorText(error)}` : '✓';
+        if (!error) reload();
+      });
+      const list = node('div', '', { className: 'vb-row' });
+      list.append(...(badges.data || []).map(badge => {
+        const chip = node('button', `${badge.label}（${badge.min_hours > 0 ? `${badge.min_hours}h` : `${badge.min_shifts}場`}）`, { type: 'button', className: 'vb-chip', style: badge.enabled ? '' : 'opacity:.45', title: badge.enabled ? '點一下停用' : '點一下啟用' });
+        chip.addEventListener('click', async () => {
+          const { error } = await db.rpc('volunteer_save_badge', { p_code: badge.code, p_label: badge.label, p_icon: badge.icon, p_color: badge.color, p_min_hours: badge.min_hours, p_min_shifts: badge.min_shifts, p_enabled: !badge.enabled });
+          if (!error) reload();
+        });
+        return chip;
+      }));
+      out.push(node('h3', '勳章門檻'), list, form, status);
+    }
+    panel.replaceChildren(...out);
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    const panel = document.getElementById('volunteers');
+    if (!panel || !client() || !root.VolunteerBoard) return;
+    let generation = 0;
+    const reset = profile => {
+      const current = ++generation;
+      panel.replaceChildren();
+      if (profile?.approval_status === 'approved' && profile.privacy_consent_at) load(panel, profile, () => generation === current);
+    };
+    document.addEventListener('staff-profile-ready', event => reset(event.detail));
+    let identity;
+    client().auth.onAuthStateChange((event, session) => {
+      const next = session?.user?.id || null;
+      if (event === 'SIGNED_OUT' || (identity !== undefined && next !== identity)) reset(null);
+      identity = next;
+    });
+  });
+})(window);

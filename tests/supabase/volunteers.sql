@@ -1,0 +1,96 @@
+-- Run after schema and migrations in a disposable database.
+\set ON_ERROR_STOP on
+begin;
+
+insert into auth.users (id, aud, role, email, raw_user_meta_data)
+select ('10000000-0000-0000-0000-00000000000' || n)::uuid, 'authenticated', 'authenticated',
+  'volunteer-test-' || n || '@example.test',
+  case when n = 1 then '{"nickname":"volunteer-test-manager","privacy_consent":true,"privacy_notice_version":"staff-privacy-2026-10-v1"}'::jsonb
+       else '{"account_kind":"volunteer"}'::jsonb end
+from generate_series(1, 7) n;
+update public.admin_profiles set account_role = 'administrator', approval_status = 'approved', privacy_consent_at = now()
+where user_id = '10000000-0000-0000-0000-000000000001';
+insert into public.volunteer_profiles (user_id, display_name, privacy_notice_version, suspended)
+select ('10000000-0000-0000-0000-00000000000' || n)::uuid, 'Volunteer ' || n, 'test', n = 3
+from generate_series(2, 7) n;
+insert into public.volunteer_groups (id, label, owner_id)
+values ('20000000-0000-0000-0000-000000000001', 'Volunteer test group', '10000000-0000-0000-0000-000000000001');
+insert into public.volunteer_group_members (group_id, volunteer_id, status)
+select '20000000-0000-0000-0000-000000000001', ('10000000-0000-0000-0000-00000000000' || n)::uuid,
+  case when n = 4 then 'removed' else 'active' end from generate_series(2, 7) n;
+insert into public.site_content (id, content_type, title, event_start)
+values ('30000000-0000-0000-0000-000000000001', 'event', 'Volunteer test event', current_date);
+insert into public.volunteer_slots (id, group_id, content_id, starts_at, ends_at, needed)
+select ('40000000-0000-0000-0000-00000000000' || n)::uuid,
+  '20000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001',
+  case when n = 1 then now() - interval '2 hours' when n = 2 then now() - interval '1 hour' else now() + interval '1 hour' end,
+  case when n = 1 then now() - interval '1 hour' else now() + interval '2 hours' end, 1
+from generate_series(1, 5) n;
+insert into public.volunteer_assignments (slot_id, volunteer_id, status, source, hours, hours_source, changed_at)
+select ('40000000-0000-0000-0000-00000000000' || s)::uuid,
+  ('10000000-0000-0000-0000-00000000000' || v)::uuid,
+  case when v = 2 then 'confirmed' else 'waitlist' end, 'self',
+  case when s = 1 and v = 2 then 1 else null end,
+  case when s = 1 and v = 2 then 'manual' else null end, now() + v * interval '1 second'
+from generate_series(1, 5) s cross join generate_series(2, 6) v;
+
+create function pg_temp.expect_state(expected text, action text) returns void language plpgsql as $$
+begin
+  execute action;
+  raise exception 'Expected SQLSTATE % for %', expected, action;
+exception when others then
+  if sqlstate <> expected then raise; end if;
+end $$;
+
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"10000000-0000-0000-0000-000000000002","role":"authenticated"}', true);
+reset role;
+update public.volunteer_groups set enabled = false where id = '20000000-0000-0000-0000-000000000001';
+set local role authenticated;
+select pg_temp.expect_state('22023', $$select public.volunteer_signup('40000000-0000-0000-0000-000000000005')$$);
+select set_config('request.jwt.claims', '{"sub":"10000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+select pg_temp.expect_state('22023', $$select public.volunteer_assign('40000000-0000-0000-0000-000000000005','10000000-0000-0000-0000-000000000007','confirmed')$$);
+reset role;
+update public.volunteer_groups set enabled = true where id = '20000000-0000-0000-0000-000000000001';
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"10000000-0000-0000-0000-000000000002","role":"authenticated"}', true);
+select pg_temp.expect_state('22023', $$select public.volunteer_cancel('40000000-0000-0000-0000-000000000001')$$);
+select pg_temp.expect_state('42501', $$select public.volunteer_promote_waiter('40000000-0000-0000-0000-000000000003')$$);
+select pg_temp.expect_state('42501', $$select public.volunteer_assign('40000000-0000-0000-0000-000000000004','10000000-0000-0000-0000-000000000002','cancelled')$$);
+select pg_temp.expect_state('42501', $$select public.volunteer_record_hours('40000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000002',1)$$);
+select public.volunteer_cancel('40000000-0000-0000-0000-000000000003');
+
+select set_config('request.jwt.claims', '{"sub":"10000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+select pg_temp.expect_state('22023', $$select public.volunteer_assign('40000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000002','cancelled')$$);
+select pg_temp.expect_state('22023', $$select public.volunteer_record_hours('40000000-0000-0000-0000-000000000004','10000000-0000-0000-0000-000000000002',1)$$);
+select public.volunteer_record_hours('40000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000002',1.5);
+select public.volunteer_assign('40000000-0000-0000-0000-000000000004','10000000-0000-0000-0000-000000000002','cancelled');
+select public.volunteer_set_member('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000002','removed',false);
+
+reset role;
+do $$
+begin
+  if not exists (select 1 from public.volunteer_assignments
+    where slot_id = '40000000-0000-0000-0000-000000000001' and volunteer_id = '10000000-0000-0000-0000-000000000002'
+      and status = 'confirmed' and hours = 1 and hours_source = 'manual') then
+    raise exception 'Completed assignment was modified';
+  end if;
+  if exists (select 1 from public.volunteer_assignments
+    where slot_id in ('40000000-0000-0000-0000-000000000002','40000000-0000-0000-0000-000000000003',
+      '40000000-0000-0000-0000-000000000004','40000000-0000-0000-0000-000000000005')
+      and volunteer_id = '10000000-0000-0000-0000-000000000002' and status <> 'cancelled') then
+    raise exception 'Open assignment was not cancelled';
+  end if;
+  if (select count(*) from public.volunteer_assignments
+    where slot_id in ('40000000-0000-0000-0000-000000000002','40000000-0000-0000-0000-000000000003',
+      '40000000-0000-0000-0000-000000000004','40000000-0000-0000-0000-000000000005')
+      and volunteer_id = '10000000-0000-0000-0000-000000000005' and status = 'confirmed') <> 4 then
+    raise exception 'Oldest eligible waiter was not promoted';
+  end if;
+  if exists (select 1 from public.volunteer_assignments
+    where volunteer_id in ('10000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000004',
+      '10000000-0000-0000-0000-000000000006') and status = 'confirmed') then
+    raise exception 'Wrong waiter promoted';
+  end if;
+end $$;
+rollback;

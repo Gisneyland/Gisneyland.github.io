@@ -685,6 +685,24 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   document.getElementById('show-signup').addEventListener('click', () => showAuthForm(signupForm));
+  document.getElementById('show-volunteer-signup').addEventListener('click', async () => {
+    // Registration is password-based; in email-OTP mode the password field is
+    // hidden, so switch modes and let the user set one instead of signing up empty.
+    if (loginMode === 'otp') {
+      loginMode = 'password';
+      updateLoginMode();
+      showStatus(loginStatus, '志工註冊需設定密碼，請輸入至少 8 碼密碼後再按一次志工註冊。');
+      loginPasswordInput.focus();
+      return;
+    }
+    if (!loginForm.reportValidity()) return;
+    const { error } = await window.questionnaireSupabase.auth.signUp({
+      email: loginForm.elements.email.value.trim(),
+      password: loginForm.elements.password.value,
+      options: { emailRedirectTo: getAdminRedirectUrl(), data: { account_kind: 'volunteer' } }
+    });
+    showStatus(loginStatus, error ? '志工註冊失敗，請確認密碼至少 8 碼。' : '請到信箱點確認連結後，再用同一組帳密登入。', Boolean(error));
+  });
   const searchParams = new URLSearchParams(window.location.search);
   const openSignupAfterLoad = searchParams.get('signup') === '1';
   if (openSignupAfterLoad) {
@@ -955,7 +973,19 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   const setPaymentOrderLookupAccess = initializePaymentOrderLookup();
-  window.questionnaireSupabase.auth.onAuthStateChange(event => {
+  let volunteerIdentity;
+  function clearVolunteerPortals() {
+    ['my-volunteer', 'volunteer-portal'].forEach(id => {
+      const box = document.getElementById(id);
+      if (!box) return;
+      if (window.VolunteerPortal?.invalidate) window.VolunteerPortal.invalidate(box);
+      else box.replaceChildren();
+    });
+  }
+  window.questionnaireSupabase.auth.onAuthStateChange((event, session) => {
+    const identity = session?.user?.id || null;
+    if (event === 'SIGNED_OUT' || (volunteerIdentity !== undefined && identity !== volunteerIdentity)) clearVolunteerPortals();
+    volunteerIdentity = identity;
     if (event === 'SIGNED_OUT') {
       responseDetails.querySelector(':scope > .payment-reconciliation')?.remove();
       responseDetails.querySelectorAll(':scope > .response-stock-link, :scope > .response-document-link')
@@ -984,6 +1014,10 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     if (selectedTab.id === 'admin-tab-settings') refreshScreeningPlanOutlook();
+    if (selectedTab.id === 'admin-tab-my-volunteer') {
+      const box = document.getElementById('my-volunteer');
+      if (window.VolunteerPortal && !box.hasChildNodes()) window.VolunteerPortal.start(box);
+    }
   }
 
   function cashShortcutTab() {
@@ -1007,6 +1041,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const { data: profile, error } = await SiteData.profiles.fetchOwn(data.session.user.id, SiteData.profiles.columns.session);
 
+    if (!error && !profile && data.session.user.user_metadata?.account_kind === 'volunteer' && window.VolunteerPortal) {
+      document.dispatchEvent(new CustomEvent('staff-profile-ready', { detail: null }));
+      showLogin();
+      loginPanel.hidden = true;
+      document.getElementById('volunteer-home').hidden = false;
+      window.VolunteerPortal.start(document.getElementById('volunteer-portal'));
+      return;
+    }
     if (error || !profile) {
       document.dispatchEvent(new CustomEvent('staff-profile-ready', { detail: null }));
       await window.questionnaireSupabase.auth.signOut();
@@ -1049,6 +1091,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function showDashboard(session, profile) {
     const canReconcile = canReconcilePayments(profile);
     const accountChanged = dashboard.hidden || activeUser?.id !== session.user.id;
+    if (accountChanged) clearVolunteerPortals();
     if (accountChanged || !canReconcile) {
       responseDetails.querySelector(':scope > .payment-reconciliation')?.remove();
       responseDetails.querySelector(':scope > .response-document-link')?.remove();
@@ -1095,6 +1138,12 @@ document.addEventListener('DOMContentLoaded', () => {
       ['admin-tab-content', canManageContent],
       ['admin-tab-payments', canReceiveCash || canReadAccounting],
       ['admin-tab-inventory', window.StaffAccess.canAccess(profile, 'inventory.manage')],
+      ['admin-tab-attendance', canManageContent],
+      ['admin-tab-pos', canReceiveCash],
+      ['admin-tab-volunteers', isApproved && hasConsent],
+      ['admin-tab-my-volunteer', isApproved && hasConsent && Boolean(window.VolunteerPortal)],
+      ['admin-tab-reconciliation', isApproved && hasConsent && (profile.account_role === 'administrator' || window.StaffAccess.canAccess(profile, 'inventory.manage'))],
+      ['admin-tab-center', isApproved && hasConsent && (profile.account_role === 'administrator' || window.StaffAccess.canAccess(profile, 'inventory.manage') || window.StaffAccess.canAccess(profile, 'site_content.manage'))],
       ['admin-tab-settings', isApproved && hasConsent]
     ]);
     adminTabs.forEach(tab => { tab.hidden = !access.get(tab.id); });
@@ -1115,6 +1164,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     if (!isApproved || !hasConsent) {
+      clearVolunteerPortals();
       adminTabs.forEach(tab => {
         const panel = document.getElementById(tab.getAttribute('aria-controls'));
         if (panel) panel.hidden = true;
@@ -1761,6 +1811,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function showLogin() {
+    clearVolunteerPortals();
     activeStaffProfile = null;
     responseDetails.querySelector(':scope > .payment-reconciliation')?.remove();
     setPaymentOrderLookupAccess(false);
@@ -1768,6 +1819,7 @@ document.addEventListener('DOMContentLoaded', () => {
     screeningPlanEditable = false;
     document.dispatchEvent(new CustomEvent('screening-plan-calendar-change', { detail: null }));
     loginPanel.hidden = false;
+    document.getElementById('volunteer-home').hidden = true;
     dashboard.hidden = true;
     signOutButton.hidden = true;
     openQuestionnaireButton.hidden = true;
