@@ -20,7 +20,7 @@ test('outreach feed shared, timed out, cached', () => {
   const c = read('assets/js/content.js');
   assert.match(c, /outreachSlotsPromise/);
   assert.match(c, /AbortController/);
-  assert.match(c, /15000/);
+  assert.match(c, /30000/);
   assert.match(c, /sessionStorage\.setItem\(OUTREACH_CACHE_KEY/);
   assert.match(c, /if \(cached\) render\(cached\)/);
   // upcoming list shows all future slots (limit 12), not just current month

@@ -116,33 +116,50 @@ function renderNewsFeed(feed, records) {
   });
 }
 
-// The feed takes several seconds; share one in-flight request between
-// the upcoming list and the calendar, time out instead of hanging, and
-// keep the last result in sessionStorage for instant first paint.
+// The feed can take several seconds on a cold start; share one in-flight
+// request between the upcoming list and the calendar, allow a generous
+// timeout with one retry instead of hanging or failing on slow phones, and
+// keep the last non-empty result in sessionStorage for instant first paint.
+// Empty results are never cached: an empty cache used to mask later load
+// failures behind the "no sessions scheduled" empty state.
 const OUTREACH_CACHE_KEY = 'outreach-slots-cache-v1';
+const OUTREACH_CACHE_MAX_AGE = 15 * 60 * 1000;
 let outreachSlotsPromise = null;
 function cachedOutreachSlots() {
   try {
     const parsed = JSON.parse(sessionStorage.getItem(OUTREACH_CACHE_KEY) || 'null');
-    return Array.isArray(parsed?.slots) ? parsed.slots : null;
+    if (!Array.isArray(parsed?.slots) || !parsed.slots.length
+      || !(Date.now() - Number(parsed.at) < OUTREACH_CACHE_MAX_AGE)) return null;
+    return parsed.slots;
   } catch { return null; }
+}
+async function requestOutreachSlots() {
+  const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), 30000) : null;
+  try {
+    const response = await fetch(`${SUPABASE_URL}/functions/v1/public-calendar-feed?format=json`,
+      controller ? { signal: controller.signal } : undefined);
+    if (!response.ok) throw new Error('Outreach schedule unavailable');
+    return (await response.json()).outreach || [];
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }
 function fetchOutreachSlots() {
   if (typeof SUPABASE_URL !== 'string') return Promise.resolve([]);
   if (!outreachSlotsPromise) {
     outreachSlotsPromise = (async () => {
-      const controller = typeof AbortController === 'function' ? new AbortController() : null;
-      const timer = controller ? setTimeout(() => controller.abort(), 15000) : null;
+      let slots;
       try {
-        const response = await fetch(`${SUPABASE_URL}/functions/v1/public-calendar-feed?format=json`,
-          controller ? { signal: controller.signal } : undefined);
-        if (!response.ok) throw new Error('Outreach schedule unavailable');
-        const slots = (await response.json()).outreach || [];
-        try { sessionStorage.setItem(OUTREACH_CACHE_KEY, JSON.stringify({ at: Date.now(), slots })); } catch { /* storage unavailable */ }
-        return slots;
-      } finally {
-        if (timer) clearTimeout(timer);
+        slots = await requestOutreachSlots();
+      } catch (firstError) {
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        slots = await requestOutreachSlots();
       }
+      if (slots.length) {
+        try { sessionStorage.setItem(OUTREACH_CACHE_KEY, JSON.stringify({ at: Date.now(), slots })); } catch { /* storage unavailable */ }
+      }
+      return slots;
     })();
     // A failed load may be retried by the next caller.
     outreachSlotsPromise.catch(() => { outreachSlotsPromise = null; });
@@ -205,7 +222,22 @@ async function loadUpcomingOutreach() {
   try {
     render(await fetchOutreachSlots());
   } catch (error) {
-    if (!cached) renderEmpty('外展場次暫時無法載入，請查看下方行事曆或稍後再試。');
+    if (!cached) {
+      // Load failure is not the empty state: say so and offer a retry.
+      list.replaceChildren();
+      const message = document.createElement('p');
+      message.className = 'content-feed-empty';
+      message.textContent = '外展場次暫時無法載入，請查看下方行事曆，或重新載入。';
+      const retry = document.createElement('button');
+      retry.type = 'button';
+      retry.className = 'calendar-export-button';
+      retry.textContent = '重新載入外展場次';
+      retry.addEventListener('click', () => {
+        renderEmpty('外展場次載入中。');
+        loadUpcomingOutreach();
+      });
+      list.append(message, retry);
+    }
     console.warn('無法載入外展場次。', error);
   }
 }

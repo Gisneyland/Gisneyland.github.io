@@ -13,7 +13,9 @@ function handler({ users, records, changes = [], changeError = false, overrides 
   let serve;
   const changeBounds = {};
   const mockClient = {
-    auth: { admin: { async getUserById(id) { return { data: { user: users[id] }, error: authError ? new Error('unavailable') : null }; } } },
+    auth: { admin: { async listUsers() {
+      return { data: { users: Object.entries(users).map(([id, user]) => ({ id, ...user })) }, error: authError ? new Error('unavailable') : null };
+    } } },
     from(table) {
       const filters = {};
       const query = {

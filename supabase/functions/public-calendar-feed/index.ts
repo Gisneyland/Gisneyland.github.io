@@ -173,28 +173,46 @@ function latestTimestamp(...values: Array<string | null | undefined>) {
 }
 
 // Planned slots from approved screeners, with public cancellations and time changes applied.
+// Profiles and slot changes load concurrently, and screener preferences come
+// from one paged listUsers call instead of a getUserById per profile: the
+// per-user Auth lookups made this feed take 5-9s, which timed out on phones.
 async function loadOutreach(client: ReturnType<typeof createClient>, today: string, announceUntil: string) {
-  const { data: profiles, error: profileError } = await client.from('admin_profiles').select('user_id')
-    .in('account_role', ['administrator', 'screener']).eq('approval_status', 'approved').not('privacy_consent_at', 'is', null);
-  if (profileError) return null;
-  const changes: Array<Record<string, any>> = [];
-  for (let offset = 0; ; offset += 500) {
-    const { data, error } = await client.from('outreach_slot_changes')
-      .select('slot_date, start_time, end_time, place_label, is_cancelled, new_start_time, new_end_time, note, updated_at')
-      .gte('slot_date', today)
-      .lte('slot_date', announceUntil).order('slot_date').order('start_time').order('end_time').order('place_label')
-      .range(offset, offset + 499);
-    if (error) return null;
-    changes.push(...(data || []));
-    if (!data || data.length < 500) break;
-  }
+  const loadChanges = async () => {
+    const changes: Array<Record<string, any>> = [];
+    for (let offset = 0; ; offset += 500) {
+      const { data, error } = await client.from('outreach_slot_changes')
+        .select('slot_date, start_time, end_time, place_label, is_cancelled, new_start_time, new_end_time, note, updated_at')
+        .gte('slot_date', today)
+        .lte('slot_date', announceUntil).order('slot_date').order('start_time').order('end_time').order('place_label')
+        .range(offset, offset + 499);
+      if (error) return null;
+      changes.push(...(data || []));
+      if (!data || data.length < 500) break;
+    }
+    return changes;
+  };
+  const [profileResult, changes] = await Promise.all([
+    client.from('admin_profiles').select('user_id')
+      .in('account_role', ['administrator', 'screener']).eq('approval_status', 'approved').not('privacy_consent_at', 'is', null),
+    loadChanges()
+  ]);
+  if (profileResult.error || !changes) return null;
+  const profiles = profileResult.data || [];
   const changeByKey = new Map(changes.map((change: Record<string, any>) => [
     [change.slot_date, String(change.start_time).slice(0, 5), String(change.end_time).slice(0, 5), change.place_label].join('|'), change
   ]));
-  const userResults = await Promise.allSettled((profiles || []).map(profile => client.auth.admin.getUserById(profile.user_id)));
-  if (userResults.some(result => result.status !== 'fulfilled' || result.value.error || !result.value.data?.user)) return null;
-  const preferences = userResults.map(result => result.status === 'fulfilled'
-    ? result.value.data?.user?.user_metadata?.screening_preferences : null).filter(Boolean);
+  const wanted = new Set(profiles.map(profile => profile.user_id));
+  const preferencesById = new Map<string, unknown>();
+  for (let page = 1; preferencesById.size < wanted.size; page += 1) {
+    const { data, error } = await client.auth.admin.listUsers({ page, perPage: 1000 });
+    if (error || !data?.users) return null;
+    for (const user of data.users) {
+      if (wanted.has(user.id)) preferencesById.set(user.id, user.user_metadata?.screening_preferences || null);
+    }
+    if (data.users.length < 1000) break;
+  }
+  if (preferencesById.size < wanted.size) return null;
+  const preferences = [...preferencesById.values()].filter(Boolean);
   return outreachSlots(preferences, today, announceUntil).map(slot => {
     const change = changeByKey.get([slot.date, slot.startTime, slot.endTime, slot.place.label].join('|'));
     const moved = change?.new_start_time && change?.new_end_time;
@@ -209,6 +227,23 @@ async function loadOutreach(client: ReturnType<typeof createClient>, today: stri
   });
 }
 
+// Warm instances reuse the outreach result for a minute; concurrent
+// requests share one load. Failures are never cached.
+let outreachCache: { key: string; at: number; value: Promise<any> } | null = null;
+function cachedOutreach(client: ReturnType<typeof createClient>, today: string, announceUntil: string) {
+  const key = `${today}|${announceUntil}`;
+  if (outreachCache && outreachCache.key === key && Date.now() - outreachCache.at < 60000) return outreachCache.value;
+  const value = loadOutreach(client, today, announceUntil).then(result => {
+    if (!result && outreachCache?.value === value) outreachCache = null;
+    return result;
+  }, error => {
+    if (outreachCache?.value === value) outreachCache = null;
+    throw error;
+  });
+  outreachCache = { key, at: Date.now(), value };
+  return value;
+}
+
 Deno.serve(async request => {
   if (request.method === 'OPTIONS') return new Response('ok', { headers: cacheHeaders });
   if (request.method !== 'GET' && request.method !== 'HEAD') return response(405, 'Method not allowed');
@@ -217,7 +252,7 @@ Deno.serve(async request => {
   const client = createClient(projectUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
   const today = dateKey(new Date());
   const announceUntil = announcementLimit(today);
-  const outreach = await loadOutreach(client, today, announceUntil);
+  const outreach = await cachedOutreach(client, today, announceUntil);
   if (!outreach) return response(503, 'Calendar feed temporarily unavailable');
   if (new URL(request.url).searchParams.get('format') === 'json') {
     return new Response(request.method === 'HEAD' ? null : JSON.stringify({ outreach }), {
@@ -269,8 +304,10 @@ Deno.serve(async request => {
       if (instance.summary || instance.body) properties.push(`DESCRIPTION:${escapeText([instance.summary, instance.body].filter(Boolean).join('\n'))}`);
       if (instance.location) properties.push(`LOCATION:${escapeText(instance.location)}`);
       if (instance.url && /^https?:\/\//.test(instance.url)) properties.push(`URL:${escapeText(instance.url)}`);
-      if (instance.location_latitude != null && instance.location_longitude != null
-        && Number.isFinite(Number(instance.location_latitude)) && Number.isFinite(Number(instance.location_longitude))) {
+      if (instance.location_latitude != null && instance.location_longitude != null
+
+        && Number.isFinite(Number(instance.location_latitude)) && Number.isFinite(Number(instance.location_longitude))) {
+
         properties.push(`GEO:${instance.location_latitude};${instance.location_longitude}`);
       }
       const uid = occurrence === firstDate ? `activity-${record.id}` : `activity-${record.id}-${occurrence}`;

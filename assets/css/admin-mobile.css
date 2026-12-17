@@ -62,7 +62,7 @@
   .records-date-controls,
   .admin-filters { grid-template-columns: minmax(0, 1fr); }
   .map-mode-control { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .map-mode-control label { font-size: var(--text-sm); padding: 0 var(--space-1); }
+  .map-mode-control label { font-size: var(--text-sm); padding: 0 var(--space-2); }
   .screening-weekday-options { gap: 0.15rem; }
   .screening-weekday-options label { font-size: var(--text-xs); padding: 0.35rem 0.05rem; }
   .site-content-calendar-outlook-days { gap: 0; }
