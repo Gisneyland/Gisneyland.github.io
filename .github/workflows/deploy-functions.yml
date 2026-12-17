@@ -1,0 +1,61 @@
+# Edge Functions 自動部署（issue #62）
+# 需要在 repo Settings → Secrets and variables → Actions 設定：
+#   SUPABASE_ACCESS_TOKEN：Supabase personal access token（需 edge_functions_write 權限）
+#   SUPABASE_PROJECT_ID：Supabase 專案 ref
+# 未設定 secrets 時本 workflow 會明確失敗並提示，不會假裝部署成功。
+name: Deploy Edge Functions
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/functions/**'
+      - '.github/workflows/deploy-functions.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-functions
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+    steps:
+      - name: Check required secrets
+        run: |
+          missing=0
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then
+            echo "::error::缺少 repo secret SUPABASE_ACCESS_TOKEN，請在 Settings → Secrets and variables → Actions 設定後重跑。"
+            missing=1
+          fi
+          if [ -z "$SUPABASE_PROJECT_ID" ]; then
+            echo "::error::缺少 repo secret SUPABASE_PROJECT_ID，請在 Settings → Secrets and variables → Actions 設定後重跑。"
+            missing=1
+          fi
+          exit "$missing"
+
+      - uses: actions/checkout@v4
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      # 公開或自行驗證身分的函式：關閉 gateway JWT 驗證（與 README 部署方式一致）。
+      - name: Deploy functions without JWT verification
+        run: |
+          for fn in public-calendar-feed staff-calendar-feed submit-questionnaire screening-payments; do
+            supabase functions deploy "$fn" --project-ref "$SUPABASE_PROJECT_ID" --no-verify-jwt
+          done
+
+      # 後台登入後呼叫的函式：保留預設 JWT 驗證。
+      - name: Deploy functions with JWT verification
+        run: |
+          for fn in environment-feeds invite-staff; do
+            supabase functions deploy "$fn" --project-ref "$SUPABASE_PROJECT_ID"
+          done
