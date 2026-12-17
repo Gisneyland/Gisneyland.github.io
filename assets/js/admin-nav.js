@@ -44,18 +44,22 @@
     moreLabel.className = 'admin-tab-label';
     moreLabel.textContent = '更多';
     more.append(moreIcon, moreLabel);
-    // Narrow screens: secondary tabs come first in the DOM, then the
-    // primaries and "更多", so the open drawer's visual order matches
-    // DOM/focus order without CSS `order`. Wide screens restore the
-    // original sidebar order. Reordering only moves nodes; listeners,
-    // hidden state and roving tabindex are preserved.
+    // Narrow screens: secondary tabs move into a separate sheet that
+    // overlays above the bottom bar, so opening the drawer never
+    // squeezes the primary row (issue #65 field test). Wide screens
+    // restore the original sidebar order. Reordering only moves nodes;
+    // listeners, hidden state and roving tabindex are preserved.
+    const sheet = document.createElement('div');
+    sheet.className = 'admin-nav-sheet';
+    nav.insertBefore(sheet, tabsEl);
     const originalTabs = [...tabsEl.children];
     const arrangeTabs = () => {
-      const ordered = wide.matches ? originalTabs : [
-        ...originalTabs.filter(tab => !tab.hasAttribute('data-nav-primary')),
-        ...originalTabs.filter(tab => tab.hasAttribute('data-nav-primary'))
-      ];
-      tabsEl.append(...ordered, more);
+      if (wide.matches) {
+        tabsEl.append(...originalTabs, more);
+      } else {
+        sheet.append(...originalTabs.filter(tab => !tab.hasAttribute('data-nav-primary')));
+        tabsEl.append(...originalTabs.filter(tab => tab.hasAttribute('data-nav-primary')), more);
+      }
       if (wide.matches) {
         nav.classList.remove('is-more-open');
         more.setAttribute('aria-expanded', 'false');
@@ -78,6 +82,13 @@
       syncMore();
     }));
     syncMore();
+    // Selection changes happen in admin.js after our click handler, so
+    // observe aria-selected to keep "更多" highlighted for secondaries.
+    if (typeof MutationObserver === 'function') {
+      const observer = new MutationObserver(syncMore);
+      nav.querySelectorAll('.admin-tab').forEach(tab =>
+        observer.observe(tab, { attributes: true, attributeFilter: ['aria-selected'] }));
+    }
   }
   toggle.addEventListener('click', () => apply(!nav.classList.contains('is-collapsed'), true));
   wide.addEventListener('change', () => apply(read(), false));

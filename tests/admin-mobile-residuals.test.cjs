@@ -47,10 +47,9 @@ test('review Med: drawer flex sheet, sticky primary row, shrinkable labels, no o
   assert.doesNotMatch(css, /is-more-open[^{]*\{[^}]*display: none/);
   assert.doesNotMatch(css, /\border:/);
   assert.doesNotMatch(css, /grid-template-columns: repeat\(10/);
-  assert.match(css, /\.admin-nav\.is-more-open \.admin-tabs \{[^}]*display: flex; flex-wrap: wrap;/s);
-  assert.match(css, /max-height: min\(52dvh, calc\(100dvh - 4\.5rem\)\)/);
-  assert.match(css, /admin-tab:not\(\[data-nav-primary\]\) \{[^}]*flex: 1 1 calc\(50% - var\(--space-1\)\)/s);
-  assert.match(css, /is-more-open \.admin-tab\[data-nav-primary\],\s+\.admin-nav\.is-more-open \.admin-nav-more \{[^}]*position: sticky; bottom: 0; flex: 1 1 0;/s);
+  assert.match(css, /\.admin-nav\.is-more-open \.admin-nav-sheet \{[^}]*position: absolute;[^}]*bottom: 100%;[^}]*display: grid; grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/s);
+  assert.match(css, /max-height: min\(52dvh, calc\(100dvh - 6rem\)\)/);
+  assert.doesNotMatch(css, /is-more-open \.admin-tabs/);
   assert.match(css, /admin-tab-label \{[^}]*text-overflow: ellipsis/s);
   assert.match(css, /@media \(max-width: 380px\) \{[\s\S]*?admin-tab-label \{ font-size: 0\.72rem/);
   assert.doesNotMatch(read('assets/css/admin-nav.css'), /is-more-open \.admin-tab/);

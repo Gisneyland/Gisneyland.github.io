@@ -54,7 +54,7 @@ test('activity page lists upcoming outreach from the shared content.js slots', (
   assert.match(page, /即將到來的外展篩檢/);
   assert.match(page, /id="upcoming-outreach-list"/);
   assert.match(content, /loadUpcomingOutreach\(\)/);
-  assert.match(content, /upcomingOutreachEvents\(await fetchOutreachSlots\(\)\)/);
+  assert.match(content, /render\(await fetchOutreachSlots\(\)\)/);
   assert.match(content, /SiteCalendarModel\.outreachEvents/);
   assert.match(content, /目前沒有已排定的外展篩檢場次/);
   assert.match(style, /\.outreach-list \{[^}]*display: grid/);
