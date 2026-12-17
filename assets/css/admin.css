@@ -218,7 +218,7 @@ html[data-theme="dark"] .admin-body .content-switch-track::after { background: v
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.2rem;
   margin: 0;
-  padding: 0.2rem;
+  padding: var(--space-1);
   background: var(--surface-muted);
   border: 1px solid var(--border);
   border-radius: 0.45rem;
@@ -3106,7 +3106,7 @@ button.calendar-stream-event { cursor: pointer; }
 }
 
 .staff-privacy-notice {
-  padding: 0.9rem 1rem;
+  padding: var(--space-4); box-sizing: border-box;
   color: var(--text);
   background: var(--surface-muted);
   border: 1px solid var(--border);
@@ -4340,6 +4340,9 @@ html[data-theme="dark"] .admin-body .consultation-code-status.is-uploaded { colo
   overflow-x: auto; scrollbar-width: none;
   margin-inline: calc(-1 * var(--card-padding));
   padding: var(--space-2) var(--card-padding);
+  padding-inline-end: calc(var(--card-padding) + var(--space-5));
+  mask-image: linear-gradient(to right, black calc(100% - var(--space-5)), transparent);
+  -webkit-mask-image: linear-gradient(to right, black calc(100% - var(--space-5)), transparent);
   background: var(--surface); border-bottom: 1px solid var(--border);
 }
 .attendance-subnav a {

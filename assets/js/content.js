@@ -116,11 +116,38 @@ function renderNewsFeed(feed, records) {
   });
 }
 
-async function fetchOutreachSlots() {
-  if (typeof SUPABASE_URL !== 'string') return [];
-  const response = await fetch(`${SUPABASE_URL}/functions/v1/public-calendar-feed?format=json`);
-  if (!response.ok) throw new Error('Outreach schedule unavailable');
-  return (await response.json()).outreach || [];
+// The feed takes several seconds; share one in-flight request between
+// the upcoming list and the calendar, time out instead of hanging, and
+// keep the last result in sessionStorage for instant first paint.
+const OUTREACH_CACHE_KEY = 'outreach-slots-cache-v1';
+let outreachSlotsPromise = null;
+function cachedOutreachSlots() {
+  try {
+    const parsed = JSON.parse(sessionStorage.getItem(OUTREACH_CACHE_KEY) || 'null');
+    return Array.isArray(parsed?.slots) ? parsed.slots : null;
+  } catch { return null; }
+}
+function fetchOutreachSlots() {
+  if (typeof SUPABASE_URL !== 'string') return Promise.resolve([]);
+  if (!outreachSlotsPromise) {
+    outreachSlotsPromise = (async () => {
+      const controller = typeof AbortController === 'function' ? new AbortController() : null;
+      const timer = controller ? setTimeout(() => controller.abort(), 15000) : null;
+      try {
+        const response = await fetch(`${SUPABASE_URL}/functions/v1/public-calendar-feed?format=json`,
+          controller ? { signal: controller.signal } : undefined);
+        if (!response.ok) throw new Error('Outreach schedule unavailable');
+        const slots = (await response.json()).outreach || [];
+        try { sessionStorage.setItem(OUTREACH_CACHE_KEY, JSON.stringify({ at: Date.now(), slots })); } catch { /* storage unavailable */ }
+        return slots;
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+    })();
+    // A failed load may be retried by the next caller.
+    outreachSlotsPromise.catch(() => { outreachSlotsPromise = null; });
+  }
+  return outreachSlotsPromise;
 }
 
 // Upcoming outreach list (issue #64): reuse the same public-calendar-feed
@@ -144,8 +171,8 @@ async function loadUpcomingOutreach() {
     empty.textContent = message;
     list.append(empty);
   };
-  try {
-    const events = upcomingOutreachEvents(await fetchOutreachSlots());
+  const render = slots => {
+    const events = upcomingOutreachEvents(slots);
     if (!events.length) {
       renderEmpty('目前沒有已排定的外展篩檢場次，請留意後續公告。');
       return;
@@ -172,8 +199,13 @@ async function loadUpcomingOutreach() {
       }
       list.append(card);
     });
+  };
+  const cached = cachedOutreachSlots();
+  if (cached) render(cached);
+  try {
+    render(await fetchOutreachSlots());
   } catch (error) {
-    renderEmpty('外展場次暫時無法載入，請查看下方行事曆或稍後再試。');
+    if (!cached) renderEmpty('外展場次暫時無法載入，請查看下方行事曆或稍後再試。');
     console.warn('無法載入外展場次。', error);
   }
 }

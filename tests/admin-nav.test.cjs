@@ -44,10 +44,13 @@ test('narrow screens move secondary tabs first in DOM; wide restores order', () 
     setAttribute(name, value) { this.attributes[name] = value; },
     getAttribute(name) { return name === 'aria-selected' ? 'false' : this.attributes[name]; },
     addEventListener(name, fn) { this.listeners[name] = fn; },
-    append() {}, classList: { toggle() {} }
+    children: [],
+    append(...nodes) { for (const n of nodes) { const i = tabsElRef.children.indexOf(n); if (i >= 0) tabsElRef.children.splice(i, 1); const j = this.children.indexOf(n); if (j >= 0) this.children.splice(j, 1); this.children.push(n); } },
+    classList: { toggle() {} }
   });
+  let tabsElRef = { children: [] };
   const tabs = [makeTab('a', true), makeTab('b', false), makeTab('c', true), makeTab('d', false)];
-  const tabsEl = {
+  const tabsEl = tabsElRef = {
     children: [...tabs],
     append(...nodes) {
       for (const node of nodes) {
@@ -69,7 +72,8 @@ test('narrow screens move secondary tabs first in DOM; wide restores order', () 
       contains(name) { return classes.has(name); }
     },
     querySelector: selector => (selector === '.admin-tabs' ? tabsEl : null),
-    querySelectorAll: () => tabs
+    querySelectorAll: () => tabs,
+    insertBefore(node) { this.sheet = node; }
   };
   const toggle = {
     label: {}, icon: {},
@@ -87,8 +91,9 @@ test('narrow screens move secondary tabs first in DOM; wide restores order', () 
     localStorage: { getItem: () => null, setItem() {} }
   });
 
-  // Drawer visual order == DOM order: secondaries, primaries, more.
-  assert.deepEqual(tabsEl.children.map(tab => tab.id), ['b', 'd', 'a', 'c', 'more']);
+  // Secondaries live in the overlay sheet; primary row stays intact.
+  assert.deepEqual(tabsEl.children.map(tab => tab.id), ['a', 'c', 'more']);
+  assert.deepEqual(nav.sheet.children.map(tab => tab.id), ['b', 'd']);
   const more = tabsEl.children.at(-1);
   more.listeners.click();
   assert.equal(nav.classList.contains('is-more-open'), true);

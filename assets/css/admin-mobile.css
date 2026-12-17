@@ -137,32 +137,23 @@
     white-space: nowrap; font-size: var(--text-xs); line-height: 1.15;
     max-width: 100%; overflow: hidden; text-overflow: ellipsis;
   }
-  /* More drawer as a sheet above the bottom nav. admin-nav.js moves
-     secondary tabs before primaries in the DOM on narrow screens, so
-     visual order == DOM/focus order with no CSS `order`. Flex wrap:
-     secondaries two per row (an odd last one grows full-width, and
-     permission-hidden tabs simply reflow), primaries + more form the
-     last row and stick to the sheet bottom so short windows scroll
-     only the secondaries. */
-  .admin-nav.is-more-open .admin-tabs {
-    display: flex; flex-wrap: wrap; align-content: flex-start;
-    max-height: min(52dvh, calc(100dvh - 4.5rem));
-    overflow-y: auto; gap: var(--space-1);
-    padding: var(--space-2) var(--space-2) 0;
-    border-top: 1px solid var(--border);
+  /* More drawer: independent sheet overlaying above the bottom bar.
+     Secondary tabs live in .admin-nav-sheet (admin-nav.js); the primary
+     row is never part of drawer layout, so it cannot be squeezed. */
+  .admin-nav-sheet { display: none; }
+  .admin-nav.is-more-open .admin-nav-sheet {
+    position: absolute; left: 0; right: 0; bottom: 100%;
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-1); padding: var(--space-2);
+    max-height: min(52dvh, calc(100dvh - 6rem)); overflow-y: auto;
+    background: var(--surface); border-top: 1px solid var(--border);
     box-shadow: var(--shadow);
   }
-  .admin-nav.is-more-open .admin-tab:not([data-nav-primary]) {
-    display: flex; flex: 1 1 calc(50% - var(--space-1)); min-width: 0;
-    flex-direction: column; align-items: center;
+  .admin-nav.is-more-open .admin-nav-sheet .admin-tab:not([hidden]) {
+    display: flex; flex-direction: column; align-items: center;
     justify-content: center; gap: 0.15rem; min-height: var(--touch-target);
-  }
-  .admin-nav.is-more-open .admin-tab[data-nav-primary],
-  .admin-nav.is-more-open .admin-nav-more {
-    position: sticky; bottom: 0; flex: 1 1 0; min-width: 0;
-    display: flex; margin-bottom: var(--space-2);
-    background: var(--surface);
-    box-shadow: 0 -1px 0 var(--border), 0 var(--space-2) 0 var(--surface);
+    width: auto; min-width: 0; padding: var(--space-2) var(--space-1);
+    font-size: var(--text-xs); text-align: center;
   }
 }
 
