@@ -1,0 +1,11 @@
+/* Extracted from JS inline STYLE (issue #65 mobile readability round 2). */
+.rc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(8.5rem,1fr));gap:.6rem}
+    .rc-card{border:0;border-radius:.9rem;padding:.7rem;text-align:left;color:#fff;cursor:pointer;min-height:5rem}
+    .rc-card.ok{background:var(--status-success-text)}.rc-card.warn{background:var(--status-warning-text)}
+    .rc-card b{display:block;font-size:1.6rem}
+    .rc-chip{display:inline-flex;align-items:center;gap:.3rem;border-radius:2rem;padding:.35rem .8rem;margin:.2rem;min-height:2.5rem;background:rgba(127,127,127,.15)}
+    .rc-chip.off{opacity:.45}.rc-dot{width:.8rem;height:.8rem;border-radius:50%}
+    .rc-add{display:flex;flex-wrap:wrap;gap:.4rem;margin:.6rem 0}.rc-add input,.rc-add select{min-height:2.5rem}
+    .rc-chip,.rc-card,.admin-button{touch-action:manipulation}.rc-chip:active,.rc-card:active{transform:scale(.96)}.rc-chip:focus-visible,.rc-card:focus-visible{outline:3px solid var(--focus)}
+    @media(prefers-reduced-motion:reduce){.rc-chip:active,.rc-card:active{transform:none}}
+    .rc-bar{height:.5rem;border-radius:1rem;background:rgba(127,127,127,.25);overflow:hidden}.rc-bar i{display:block;height:100%;background:var(--status-success-text)}

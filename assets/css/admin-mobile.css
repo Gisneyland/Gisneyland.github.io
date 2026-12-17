@@ -1,0 +1,105 @@
+/* Admin mobile readability layer (issue #65 round 2), loaded last.
+   Fixes: stats 3-col squeeze, table scroll burden, undefined vb-*
+   classes, multi-column grids, tiny text, nested padding. */
+
+/* Volunteer badge rows/chips (previously unstyled). */
+.vb-row {
+  display: flex; flex-wrap: wrap; gap: var(--space-2);
+  align-items: center; margin: var(--space-2) 0;
+}
+.vb-row input, .vb-row select { min-height: var(--touch-target); min-width: 0; }
+.vb-chip {
+  display: inline-flex; align-items: center; gap: var(--space-1);
+  min-height: var(--touch-target); padding: var(--space-2) var(--space-3);
+  font: inherit; font-size: var(--text-sm); font-weight: 700;
+  color: var(--text); background: var(--surface-muted);
+  border: 1px solid var(--border); border-radius: var(--radius-pill);
+  cursor: pointer; touch-action: manipulation;
+}
+.vb-chip:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+/* Attendance document fields/signature (previously unstyled). */
+.admin-body .signature { margin-top: var(--space-4); }
+.admin-body .signature img { max-width: min(18rem, 100%); height: auto; }
+
+@media (max-width: 899.98px) {
+  /* POS sticky bar must clear the bottom navigation. */
+  .pos-bar { bottom: calc(3.6rem + env(safe-area-inset-bottom, 0px)); z-index: 5; }
+}
+
+@media (max-width: 640px) {
+  .admin-body { --card-padding: 0.75rem; }
+
+  /* Stats: 4 cards in 2 columns instead of 3 squeezed columns. */
+  .admin-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+  /* Tables: less sliding, capped sticky first column, tighter cells,
+     long values wrap instead of forcing width. Full card layout is
+     only used by records-table (has data-label); generic tables keep
+     scroll + sticky because JS-generated tables lack data-labels. */
+  .admin-table { min-width: 0; }
+  .staff-table { min-width: 0; }
+  .admin-table :is(th, td), .staff-table :is(th, td) {
+    padding: 0.5rem; overflow-wrap: anywhere; font-size: var(--text-sm);
+  }
+  .admin-table :is(th, td):first-child,
+  .staff-table :is(th, td):first-child {
+    max-width: 40vw; min-width: 0;
+  }
+  .staff-identity { min-width: 0; max-width: 40vw; }
+  .staff-permission-details { min-width: 0; }
+
+  /* Multi-column grids collapse; weekday/calendar 7-col grids stay
+     (they encode a week) but with smaller type and gaps. */
+  .screening-plan-rule-monthly,
+  .screening-plan-times,
+  .records-date-controls,
+  .admin-filters { grid-template-columns: minmax(0, 1fr); }
+  .map-mode-control { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .map-mode-control label { font-size: var(--text-sm); padding: 0 var(--space-1); }
+  .screening-weekday-options { gap: 0.15rem; }
+  .screening-weekday-options label { font-size: var(--text-xs); padding: 0.35rem 0.05rem; }
+  .site-content-calendar-outlook-days { gap: 0; }
+  .site-content-calendar-outlook-day { min-height: 3rem; font-size: var(--text-xs); }
+
+  /* Actions wrap instead of nowrap squeeze. */
+  .admin-actions { flex-wrap: wrap; justify-content: flex-start; }
+  .admin-actions .admin-button { white-space: normal; }
+
+  /* Nested padding: disclosure inner layer adds no extra inset. */
+  .admin-disclosure-body, .site-content-disclosure-body {
+    padding: var(--space-3) 0 0;
+  }
+
+  /* Heading stacks; actions full-width row below. */
+  .questionnaire-heading { flex-direction: column; align-items: stretch; }
+  .questionnaire-heading .admin-actions { justify-content: flex-start; }
+
+  /* Quick filters: scroll with fade hint at the right edge. */
+  .records-quick-filters {
+    flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(to right, #000 92%, transparent);
+    mask-image: linear-gradient(to right, #000 92%, transparent);
+  }
+  .records-quick-filters::-webkit-scrollbar { display: none; }
+
+  /* Place text gets two lines instead of one clamped line. */
+  .records-table .records-place {
+    -webkit-line-clamp: 2; line-clamp: 2; font-size: var(--text-sm);
+  }
+
+  /* POS / resource grids fit small screens. */
+  .pos-grid { grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); }
+  .rc-grid { grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); }
+  .pos-total { font-size: 1.3rem; }
+}
+
+/* Text floor: body copy >= 0.9rem, labels >= 0.82rem on mobile. */
+@media (max-width: 640px) {
+  .admin-body p, .admin-body li, .admin-body td, .admin-body th {
+    font-size: max(0.9rem, var(--text-sm));
+  }
+  .admin-body label, .admin-body small, .admin-body .admin-muted {
+    font-size: max(0.82rem, var(--text-xs));
+  }
+}

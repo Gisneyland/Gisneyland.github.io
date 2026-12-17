@@ -4,17 +4,6 @@
   const client = () => root.questionnaireSupabase;
   const model = root.ResourceCenterModel;
   const KINDS = { cash: '現金', bank: '銀行', line_pay: 'LINE Pay', other: '其他' };
-  const STYLE = `
-    .rc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(8.5rem,1fr));gap:.6rem}
-    .rc-card{border:0;border-radius:.9rem;padding:.7rem;text-align:left;color:#fff;cursor:pointer;min-height:5rem}
-    .rc-card.ok{background:rgba(22,163,74,.85)}.rc-card.warn{background:#d97706}
-    .rc-card b{display:block;font-size:1.6rem}
-    .rc-chip{display:inline-flex;align-items:center;gap:.3rem;border-radius:2rem;padding:.35rem .8rem;margin:.2rem;min-height:2.5rem;background:rgba(127,127,127,.15)}
-    .rc-chip.off{opacity:.45}.rc-dot{width:.8rem;height:.8rem;border-radius:50%}
-    .rc-add{display:flex;flex-wrap:wrap;gap:.4rem;margin:.6rem 0}.rc-add input,.rc-add select{min-height:2.5rem}
-    .rc-chip,.rc-card,.admin-button{touch-action:manipulation}.rc-chip:active,.rc-card:active{transform:scale(.96)}.rc-chip:focus-visible,.rc-card:focus-visible{outline:3px solid #2563eb}
-    @media(prefers-reduced-motion:reduce){.rc-chip:active,.rc-card:active{transform:none}}
-    .rc-bar{height:.5rem;border-radius:1rem;background:rgba(127,127,127,.25);overflow:hidden}.rc-bar i{display:block;height:100%;background:#16a34a}`;
 
   async function runTask(status, task, isCurrent, isIdentityCurrent) {
     if (!isCurrent()) return false;
@@ -306,7 +295,7 @@
     help.addEventListener('click', () => { guide.hidden = !guide.hidden; });
     const intro = node('div');
     intro.append(help, guide);
-    panel.replaceChildren(node('style', STYLE), node('h2', '總務中心'), intro, top,
+    panel.replaceChildren(node('h2', '總務中心'), intro, top,
       ...[accountsSection, productsSection, rulesSection, activitiesSection, linksSection].filter(el => el.children.length > 1), status);
   }
 
