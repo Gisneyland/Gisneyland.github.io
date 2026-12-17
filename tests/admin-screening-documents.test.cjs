@@ -85,7 +85,7 @@ test('validates document numbers and saves only against the displayed cash recei
   const paragraphs = descendants(panel, 'p').map(node => node.textContent);
   assert.ok(paragraphs.some(text => text?.includes('已全額退款')));
   assert.ok(paragraphs.some(text => text?.includes('未確認付款')));
-  assert.ok(paragraphs.some(text => text?.includes('供應商發票不在此登錄')));
+  assert.ok(paragraphs.some(text => text?.includes('供應商發票不在此登記')));
   const [cashForm, orderForm] = descendants(panel, 'form');
   assert.equal(descendants(cashForm, 'input')[0].value, 'DOC-2');
   assert.equal(descendants(orderForm, 'input')[0].value, 'DOC-3');

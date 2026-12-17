@@ -43,7 +43,7 @@ test('admin requires screening only when completing a draft and preserves untouc
     window: {
       questionnaireSupabase: client,
       StaffAccess: { canAccess: () => true },
-      AdminInfoTip: { create: element },
+      AdminUI: { help: element, closeHelp() {} },
       AdminPlacePicker: { create: ({ value }) => Object.assign(element(), {
         getValue: () => value, getCoordinates: () => null, dataset: { editKind: 'place' }
       }) },

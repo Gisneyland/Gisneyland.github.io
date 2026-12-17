@@ -26,5 +26,14 @@
     }
     return dl;
   }
-  global.AdminUI = { el, button, card, definitionList };
+  // Shared help ("i") component: every admin help/tooltip goes through
+  // here so size, alignment, popover placement and aria stay uniform.
+  // AdminInfoTip loads after this file; resolve it at call time.
+  function help(text, label) {
+    return global.AdminInfoTip.create(text, label);
+  }
+  function closeHelp() {
+    global.AdminInfoTip?.closeAll();
+  }
+  global.AdminUI = { el, button, card, definitionList, help, closeHelp };
 })(window);

@@ -64,7 +64,7 @@
     panel.dataset.tab = 'overview';
     panel.open = true;
     const title = element('summary', '收據關聯（僅限管理員）', 'response-section-title');
-    const note = element('p', '只連結既有現金收據、登錄既有捐款收據編號，不會開立收據或變更款項。供應商發票不在此登錄；付款狀態以帳本或 LINE Pay 訂單為準。');
+    const note = element('p', '只連結既有現金收據、登記既有捐款收據編號，不會開立收據或變更款項。供應商發票不在此登記；付款狀態以帳本或 LINE Pay 訂單為準。');
     const status = element('p', '正在載入收據關聯。', 'admin-status');
     status.setAttribute('role', 'status');
     const refresh = button('重新載入收據關聯與付款狀態');

@@ -2,15 +2,15 @@
   // Short labels and icons keep the dashboard readable at a glance.
   const HEALTH = Object.freeze({
     methods_unclassified: { label: '付款方式未分類', icon: 'help_outline', section: 'accounts' },
-    methods_without_account: { label: '付款方式沒帳戶', icon: 'account_balance_wallet', section: 'accounts' },
-    accounts_without_code: { label: '帳戶沒科目', icon: 'tag', section: 'accounts' },
+    methods_without_account: { label: '付款方式未綁定帳戶', icon: 'account_balance_wallet', section: 'accounts' },
+    accounts_without_code: { label: '帳戶未設定科目', icon: 'tag', section: 'accounts' },
     methods_on_retired_account: { label: '帳戶已停用', icon: 'block', section: 'accounts' },
-    lots_without_product: { label: '庫存沒產品', icon: 'inventory_2', section: 'products' },
+    lots_without_product: { label: '庫存未指定產品', icon: 'inventory_2', section: 'products' },
     stock_on_retired_product: { label: '產品已停用', icon: 'block', section: 'products' },
     stock_variances: { label: '盤點差異', icon: 'balance', section: 'rules' },
     open_reconciliation_items: { label: '待對帳', icon: 'fact_check', section: 'rules' },
     links_to_retired_resources: { label: '連結失效', icon: 'link_off', section: 'links' },
-    events_without_category: { label: '活動沒類別', icon: 'event_busy', section: 'activities' }
+    events_without_category: { label: '活動未設定類別', icon: 'event_busy', section: 'activities' }
   });
 
   const SECTIONS = Object.freeze({ accounts: '帳戶與科目', products: '產品與類別', rules: '對帳規則', activities: '活動類別與頻率', links: '資源連結' });

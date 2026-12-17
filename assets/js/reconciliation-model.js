@@ -93,7 +93,7 @@
     const open = Object.entries(report.open_items || {}).filter(([, value]) => Number(value) > 0);
     lines.push(open.length ? `未結對帳項目：${open.map(([kind, value]) => `${ITEM_KINDS[kind] || kind} ${value}`).join('、')}` : '未結對帳項目：無');
     if (report.resolved_items) lines.push(`已簽註說明的項目：${report.resolved_items}`);
-    if (report.closed_at) lines.push(`此月份已月結（${String(report.closed_at).slice(0, 10)}），以上為結算時保存的快照。`);
+    if (report.closed_at) lines.push(`此月份已月結（${String(report.closed_at).slice(0, 10)}），以上為結算時儲存的快照。`);
     if (report.closed_with_open_items) lines.push(`結帳時仍有 ${report.closed_with_open_items} 項未處理，已由管理員確認。`);
     return lines;
   }

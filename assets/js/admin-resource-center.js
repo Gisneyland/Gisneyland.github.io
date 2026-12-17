@@ -291,12 +291,14 @@
     dismiss.append(icon('done'));
     dismiss.addEventListener('click', () => { localStorage.setItem('rcGuideSeen', '1'); guide.hidden = true; });
     guide.append(dismiss);
+    guide.id = 'rc-guide';
     const help = node('button', '', { type: 'button', className: 'rc-chip rc-help', ariaLabel: '使用教學', ariaExpanded: String(guide.hidden === false) });
+    help.setAttribute('aria-controls', guide.id);
     help.append(icon('help_outline'));
     help.addEventListener('click', () => { guide.hidden = !guide.hidden; help.setAttribute('aria-expanded', String(!guide.hidden)); });
-    const intro = node('div');
-    intro.append(help, guide);
-    panel.replaceChildren(node('h2', '總務中心'), intro, top,
+    const titleRow = node('div', '', { className: 'rc-title-row' });
+    titleRow.append(node('h2', '總務中心'), help);
+    panel.replaceChildren(titleRow, guide, top,
       ...[accountsSection, productsSection, rulesSection, activitiesSection, linksSection].filter(el => el.children.length > 1), status);
   }
 

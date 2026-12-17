@@ -148,7 +148,7 @@
     const label = node('label', '月份');
     label.append(month);
     section.append(node('h3', '去識別化月報與月結'),
-      node('p', '月報只含數量與金額。月結會保存快照且無法撤銷；之後的簽註不會改寫快照。'), label, view, close, print, body, output);
+      node('p', '月報只含數量與金額。月結會儲存快照且無法撤銷；之後的簽註不會改寫快照。'), label, view, close, print, body, output);
     panel.append(section);
 
     async function fetchReport() {
