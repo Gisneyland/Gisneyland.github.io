@@ -9,9 +9,9 @@
   const GROUPS = [
     ['篩檢業務', '篩檢分析、試劑庫存、簽到與文件'],
     ['內容活動', '新聞與活動的建立與上下架'],
-    ['財務總務', '現金與付款、義賣收銀、差異與月結、總務主檔'],
-    ['人員志工', '志工管理與我的志工'],
-    ['系統設定', '帳號、付款方式、串接、排程與人員權限']
+    ['財務總務', '一個入口，子分頁切換現金與付款、義賣收銀、差異與月結、總務主檔'],
+    ['人員志工', '「志工」入口分「管理」與「我的」子分頁'],
+    ['系統設定', '依主題分子分頁：帳號、篩檢排程、外部串接、付款方式、人員權限']
   ];
   // Common first tasks; shown only when the target tab is visible
   // (permission already decided by admin.js tab hiding).
@@ -25,7 +25,10 @@
   const el = (tag, text, className) => root.AdminUI.el(tag, text, className);
   const tabVisible = id => {
     const tab = document.getElementById(id);
-    return Boolean(tab && !tab.hidden && !tab.disabled);
+    if (tab) return !tab.hidden && !tab.disabled;
+    // Merged panels live as subtabs; legacy ids check the subtab.
+    const sub = document.getElementById(id.replace('admin-tab-', 'admin-subtab-'));
+    return Boolean(sub && !sub.hidden && !sub.disabled);
   };
   const dismissed = () => {
     try { return localStorage.getItem(KEY) === '1'; } catch { return false; }

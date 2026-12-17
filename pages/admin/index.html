@@ -145,29 +145,13 @@ permalink: /admin/
         <span class="material-icons notranslate" translate="no" aria-hidden="true">campaign</span>
         <span class="admin-tab-label">新聞與活動</span>
       </button>
-      <button id="admin-tab-payments" class="admin-tab" data-nav-group="財務總務" type="button" role="tab" aria-label="現金與付款紀錄" aria-selected="false" aria-controls="admin-panel-payments" tabindex="-1" hidden>
+      <button id="admin-tab-finance" class="admin-tab" data-nav-group="財務總務" type="button" role="tab" aria-label="財務總務" aria-selected="false" aria-controls="admin-panel-finance" tabindex="-1" hidden>
         <span class="material-icons notranslate" translate="no" aria-hidden="true">payments</span>
-        <span class="admin-tab-label">現金與付款紀錄</span>
+        <span class="admin-tab-label">財務總務</span>
       </button>
-      <button id="admin-tab-pos" class="admin-tab" data-nav-group="財務總務" type="button" role="tab" aria-label="義賣收銀" aria-selected="false" aria-controls="admin-panel-pos" tabindex="-1" hidden>
-        <span class="material-icons notranslate" translate="no" aria-hidden="true">point_of_sale</span>
-        <span class="admin-tab-label">義賣收銀</span>
-      </button>
-      <button id="admin-tab-reconciliation" class="admin-tab" data-nav-group="財務總務" type="button" role="tab" aria-label="差異與月結" aria-selected="false" aria-controls="admin-panel-reconciliation" tabindex="-1" hidden>
-        <span class="material-icons notranslate" translate="no" aria-hidden="true">fact_check</span>
-        <span class="admin-tab-label">差異與月結</span>
-      </button>
-      <button id="admin-tab-center" class="admin-tab" data-nav-group="財務總務" type="button" role="tab" aria-label="總務主檔" aria-selected="false" aria-controls="admin-panel-center" tabindex="-1" hidden>
-        <span class="material-icons notranslate" translate="no" aria-hidden="true">hub</span>
-        <span class="admin-tab-label">總務主檔</span>
-      </button>
-      <button id="admin-tab-volunteers" class="admin-tab" data-nav-group="人員志工" type="button" role="tab" aria-label="志工管理" aria-selected="false" aria-controls="admin-panel-volunteers" tabindex="-1" hidden>
+      <button id="admin-tab-volunteer" class="admin-tab" data-nav-group="人員志工" type="button" role="tab" aria-label="志工" aria-selected="false" aria-controls="admin-panel-volunteer" tabindex="-1" hidden>
         <span class="material-icons notranslate" translate="no" aria-hidden="true">volunteer_activism</span>
-        <span class="admin-tab-label">志工管理</span>
-      </button>
-      <button id="admin-tab-my-volunteer" class="admin-tab" data-nav-group="人員志工" type="button" role="tab" aria-label="我的志工" aria-selected="false" aria-controls="admin-panel-my-volunteer" tabindex="-1" hidden>
-        <span class="material-icons notranslate" translate="no" aria-hidden="true">military_tech</span>
-        <span class="admin-tab-label">我的志工</span>
+        <span class="admin-tab-label">志工</span>
       </button>
       <button id="admin-tab-settings" class="admin-tab" data-nav-group="系統設定" data-nav-primary type="button" role="tab" aria-label="設定" aria-selected="false" aria-controls="admin-panel-settings" tabindex="-1">
         <span class="material-icons notranslate" translate="no" aria-hidden="true">settings</span>
@@ -639,7 +623,7 @@ permalink: /admin/
     </section>
     </section>
     {% capture account_settings %}
-      <section class="settings-group" aria-labelledby="settings-account-title">
+      <section id="settings-group-account" class="settings-group" role="tabpanel" aria-labelledby="admin-subtab-settings-account" tabindex="0">
       <h2 id="settings-account-title" class="settings-group-title">我的帳號</h2>
       <section class="admin-panel account-settings" aria-labelledby="admin-account-title">
         <div>
@@ -681,7 +665,7 @@ permalink: /admin/
       </section>
     {% endcapture %}
     {% capture payment_method_settings %}
-      <section class="settings-group" aria-labelledby="settings-payment-title">
+      <section id="settings-group-payment" class="settings-group" role="tabpanel" aria-labelledby="admin-subtab-settings-payment" tabindex="0" hidden>
       <h2 id="settings-payment-title" class="settings-group-title">付款方式</h2>
       <details id="payment-method-settings" class="admin-panel admin-disclosure" aria-labelledby="payment-method-settings-title" hidden>
         <summary class="admin-disclosure-summary">
@@ -748,116 +732,147 @@ permalink: /admin/
       </details>
       </section>
     {% endcapture %}
-    <section id="admin-panel-payments" class="admin-tab-panel payments-panel" role="tabpanel" aria-labelledby="admin-tab-payments" tabindex="0" hidden>
-      <div class="admin-panel-header"><div class="admin-panel-header-text"><h2>現金與付款紀錄</h2><p class="admin-panel-description">登記現金收款、查現金日結與 LINE Pay 訂單；差異處理請到「差異與月結」。</p></div></div>
-      <section id="cash-ledger" class="admin-panel" aria-labelledby="cash-ledger-title" hidden>
-        <h3 id="cash-ledger-title">現金收銀台</h3>
-          <p id="cash-ledger-help" class="admin-muted">請手動輸入這一筆要登記的金額。實際收款並找零後才確認；同一筆現金只用一個收款編號，請勿輸入問卷編號或受檢者資料。</p>
-          <form id="cash-ledger-entry" class="screening-institution-form cash-register" aria-describedby="cash-ledger-help">
-            <label>收款編號（收據或收款簿流水號）
-              <input name="receipt" required maxlength="40" autocomplete="off" spellcheck="false">
-            </label>
-            <label class="cash-register-money">本筆金額（NT$）
-              <input name="amount" type="number" min="1" max="9999999" step="1" inputmode="numeric" required>
-            </label>
-            <label class="cash-register-money">交付現金（NT$）
-              <input name="tender" type="number" min="1" max="9999999" step="1" inputmode="numeric" required>
-            </label>
-            <output id="cash-register-change" class="cash-register-display" role="status">輸入金額後顯示找零。</output>
-            <button class="admin-button" type="submit" disabled><span class="material-icons notranslate" translate="no" aria-hidden="true">payments</span>確認現金已收</button>
-          </form>
-          <p id="cash-ledger-entry-status" class="admin-status" role="status" hidden></p>
-      </section>
-      <details id="cash-ledger-review" class="admin-panel admin-disclosure" hidden>
-        <summary class="admin-disclosure-summary"><div><h3>現金會計</h3><p class="admin-muted">日結與點交差額</p></div><span class="material-icons notranslate disclosure-chevron" translate="no" aria-hidden="true">expand_more</span></summary>
-        <div class="admin-disclosure-body">
-          <div id="cash-ledger-admin-adjustments" hidden>
-            <h3>現金更正與退款</h3>
-            <p class="admin-muted">先查詢原收款編號。更正請填更正後的收款總額；退款請在實際退還現金後，填本次退還的金額。</p>
-            <form id="cash-ledger-lookup" class="screening-institution-form">
-              <label>原收款編號
+    <section id="admin-panel-finance" class="admin-tab-panel" role="tabpanel" aria-labelledby="admin-tab-finance" tabindex="0" hidden>
+      <div class="admin-panel-header"><div class="admin-panel-header-text"><h2>財務總務</h2><p class="admin-panel-description">現金、義賣、差異月結與總務主檔都在這裡，用下方子分頁切換；只會看到你有權限的功能。</p></div></div>
+      <div class="admin-subtabs" role="tablist" aria-label="財務總務子功能">
+        <button id="admin-subtab-payments" class="admin-subtab" data-subtab-group="finance" data-subtab="payments" type="button" role="tab" aria-label="現金與付款紀錄" aria-selected="true" aria-controls="admin-panel-payments" tabindex="0" hidden>現金與付款紀錄</button>
+        <button id="admin-subtab-pos" class="admin-subtab" data-subtab-group="finance" data-subtab="pos" type="button" role="tab" aria-label="義賣收銀" aria-selected="false" aria-controls="admin-panel-pos" tabindex="-1" hidden>義賣收銀</button>
+        <button id="admin-subtab-reconciliation" class="admin-subtab" data-subtab-group="finance" data-subtab="reconciliation" type="button" role="tab" aria-label="差異與月結" aria-selected="false" aria-controls="admin-panel-reconciliation" tabindex="-1" hidden>差異與月結</button>
+        <button id="admin-subtab-center" class="admin-subtab" data-subtab-group="finance" data-subtab="center" type="button" role="tab" aria-label="總務主檔" aria-selected="false" aria-controls="admin-panel-center" tabindex="-1" hidden>總務主檔</button>
+      </div>
+      <section id="admin-panel-payments" class="admin-subpanel payments-panel" role="tabpanel" aria-labelledby="admin-subtab-payments" tabindex="0" hidden>
+        <div class="admin-panel-header"><div class="admin-panel-header-text"><h2>現金與付款紀錄</h2><p class="admin-panel-description">登記現金收款、查現金日結與 LINE Pay 訂單；差異處理請到「差異與月結」。</p></div></div>
+        <section id="cash-ledger" class="admin-panel" aria-labelledby="cash-ledger-title" hidden>
+          <h3 id="cash-ledger-title">現金收銀台</h3>
+            <p id="cash-ledger-help" class="admin-muted">請手動輸入這一筆要登記的金額。實際收款並找零後才確認；同一筆現金只用一個收款編號，請勿輸入問卷編號或受檢者資料。</p>
+            <form id="cash-ledger-entry" class="screening-institution-form cash-register" aria-describedby="cash-ledger-help">
+              <label>收款編號（收據或收款簿流水號）
                 <input name="receipt" required maxlength="40" autocomplete="off" spellcheck="false">
               </label>
-              <button class="admin-button secondary" type="submit"><span class="material-icons notranslate" translate="no" aria-hidden="true">search</span>查詢原收款</button>
+              <label class="cash-register-money">本筆金額（NT$）
+                <input name="amount" type="number" min="1" max="9999999" step="1" inputmode="numeric" required>
+              </label>
+              <label class="cash-register-money">交付現金（NT$）
+                <input name="tender" type="number" min="1" max="9999999" step="1" inputmode="numeric" required>
+              </label>
+              <output id="cash-register-change" class="cash-register-display" role="status">輸入金額後顯示找零。</output>
+              <button class="admin-button" type="submit" disabled><span class="material-icons notranslate" translate="no" aria-hidden="true">payments</span>確認現金已收</button>
             </form>
-            <p id="cash-ledger-lookup-status" class="admin-status" role="status" hidden></p>
-            <form id="cash-ledger-adjustment" class="screening-institution-form" aria-describedby="cash-ledger-lookup-status" hidden>
-              <label>操作
-                <select name="action">
-                  <option value="correct">更正收款總額（未退款可填 0 作廢）</option>
-                  <option value="refund">登記已退還的現金</option>
+            <p id="cash-ledger-entry-status" class="admin-status" role="status" hidden></p>
+        </section>
+        <details id="cash-ledger-review" class="admin-panel admin-disclosure" hidden>
+          <summary class="admin-disclosure-summary"><div><h3>現金會計</h3><p class="admin-muted">日結與點交差額</p></div><span class="material-icons notranslate disclosure-chevron" translate="no" aria-hidden="true">expand_more</span></summary>
+          <div class="admin-disclosure-body">
+            <div id="cash-ledger-admin-adjustments" hidden>
+              <h3>現金更正與退款</h3>
+              <p class="admin-muted">先查詢原收款編號。更正請填更正後的收款總額；退款請在實際退還現金後，填本次退還的金額。</p>
+              <form id="cash-ledger-lookup" class="screening-institution-form">
+                <label>原收款編號
+                  <input name="receipt" required maxlength="40" autocomplete="off" spellcheck="false">
+                </label>
+                <button class="admin-button secondary" type="submit"><span class="material-icons notranslate" translate="no" aria-hidden="true">search</span>查詢原收款</button>
+              </form>
+              <p id="cash-ledger-lookup-status" class="admin-status" role="status" hidden></p>
+              <form id="cash-ledger-adjustment" class="screening-institution-form" aria-describedby="cash-ledger-lookup-status" hidden>
+                <label>操作
+                  <select name="action">
+                    <option value="correct">更正收款總額（未退款可填 0 作廢）</option>
+                    <option value="refund">登記已退還的現金</option>
+                  </select>
+                </label>
+                <label>金額（NT$）
+                  <input name="amount" type="number" min="0" max="9999999" step="1" inputmode="numeric" required disabled>
+                </label>
+                <button class="admin-button" type="submit" disabled><span class="material-icons notranslate" translate="no" aria-hidden="true">edit</span>登記更正</button>
+              </form>
+              <p id="cash-ledger-adjustment-status" class="admin-status" role="status" hidden></p>
+            </div>
+              <h3>現金日結（台灣時間）</h3>
+              <p class="admin-muted">本日淨額為本日登記的收款加上更正、扣除退款。不含期初零用金，也不含 LINE Pay 或問卷填報金額。</p>
+              <form id="cash-ledger-review-form" class="screening-institution-form">
+                <label>登記日期 <input name="date" type="date" required></label>
+                <button class="admin-button secondary" type="submit"><span class="material-icons notranslate" translate="no" aria-hidden="true">search</span>查詢收款紀錄</button>
+              </form>
+              <p id="cash-ledger-review-status" class="admin-status" role="status" hidden></p>
+              <fieldset id="cash-ledger-count" class="screening-institution-form" hidden>
+                <legend>現金點交試算（不入帳）</legend>
+                <p class="admin-muted">僅比較同一天、涵蓋相同收款範圍的現金；如有其他現金進出，請在帳外另行核對。</p>
+                <label>期初零用金（NT$）
+                  <input id="cash-ledger-opening" type="number" min="0" step="1" inputmode="numeric">
+                </label>
+                <label>實際盤點現金（NT$）
+                  <input id="cash-ledger-counted" type="number" min="0" step="1" inputmode="numeric">
+                </label>
+                <output id="cash-ledger-difference" role="status"></output>
+              </fieldset>
+              <ul id="cash-ledger-events" class="screening-institution-list"></ul>
+          </div>
+        </details>
+        <details id="payment-order-lookup" class="admin-panel admin-disclosure" aria-labelledby="payment-order-lookup-title" hidden>
+          <summary class="admin-disclosure-summary">
+            <div><p class="eyebrow">付款紀錄</p><h3 id="payment-order-lookup-title">LINE Pay 訂單查詢</h3></div>
+            <span class="material-icons notranslate disclosure-chevron" translate="no" aria-hidden="true">expand_more</span>
+          </summary>
+          <div class="admin-disclosure-body">
+            <p id="payment-order-lookup-help" class="admin-muted">可查詢已解除問卷關聯的訂單。對帳不會請款或退款。</p>
+            <h4>依建立日期瀏覽</h4>
+            <p id="payment-order-browse-help" class="admin-muted">以台灣時間的訂單建立日篩選，含起訖日，最多 31 天；不是付款、退款或入帳日期。金額以本站最近已知的紀錄為準；淨額為已確認收款減累計退款。累計退款是各訂單迄今的退款額，不是期間退款流水。</p>
+            <form id="payment-order-browse-form" class="screening-institution-form" aria-describedby="payment-order-browse-help">
+              <label for="payment-order-browse-start">起日
+                <input id="payment-order-browse-start" type="date" required>
+              </label>
+              <label for="payment-order-browse-end">訖日
+                <input id="payment-order-browse-end" type="date" required>
+              </label>
+              <label for="payment-order-browse-state">訂單狀態
+                <select id="payment-order-browse-state">
+                  <option value="all">全部</option>
+                  <option value="pending">待確認（不視為已付款）</option>
+                  <option value="confirmed">已確認付款（未退款）</option>
+                  <option value="partially_refunded">已部分退款</option>
+                  <option value="refunded">已全額退款</option>
                 </select>
               </label>
-              <label>金額（NT$）
-                <input name="amount" type="number" min="0" max="9999999" step="1" inputmode="numeric" required disabled>
-              </label>
-              <button class="admin-button" type="submit" disabled><span class="material-icons notranslate" translate="no" aria-hidden="true">edit</span>登記更正</button>
+              <button class="admin-button secondary" type="submit"><span class="material-icons notranslate" translate="no" aria-hidden="true">search</span>查詢訂單</button>
             </form>
-            <p id="cash-ledger-adjustment-status" class="admin-status" role="status" hidden></p>
+            <p id="payment-order-browse-status" class="admin-status" role="status" hidden></p>
+            <p id="payment-order-browse-summary" class="admin-muted" hidden></p>
+            <dl id="payment-order-browse-result" class="response-details"></dl>
+            <button id="payment-order-browse-next" class="admin-button secondary" type="button" hidden>下一頁<span class="material-icons notranslate" translate="no" aria-hidden="true">chevron_right</span></button>
+            <h4>依完整 UUID 查詢</h4>
+            <form id="payment-order-lookup-form" class="screening-institution-form">
+              <label for="payment-order-lookup-id">付款訂單編號（UUID）
+                <input id="payment-order-lookup-id" type="text" autocomplete="off" spellcheck="false" aria-describedby="payment-order-lookup-help" required>
+              </label>
+              <button class="admin-button secondary" type="submit"><span class="material-icons notranslate" translate="no" aria-hidden="true">search</span>查詢訂單</button>
+            </form>
+            <p id="payment-order-lookup-status" class="admin-status" role="status" hidden></p>
+            <dl id="payment-order-lookup-result" class="response-details"></dl>
           </div>
-            <h3>現金日結（台灣時間）</h3>
-            <p class="admin-muted">本日淨額為本日登記的收款加上更正、扣除退款。不含期初零用金，也不含 LINE Pay 或問卷填報金額。</p>
-            <form id="cash-ledger-review-form" class="screening-institution-form">
-              <label>登記日期 <input name="date" type="date" required></label>
-              <button class="admin-button secondary" type="submit"><span class="material-icons notranslate" translate="no" aria-hidden="true">search</span>查詢收款紀錄</button>
-            </form>
-            <p id="cash-ledger-review-status" class="admin-status" role="status" hidden></p>
-            <fieldset id="cash-ledger-count" class="screening-institution-form" hidden>
-              <legend>現金點交試算（不入帳）</legend>
-              <p class="admin-muted">僅比較同一天、涵蓋相同收款範圍的現金；如有其他現金進出，請在帳外另行核對。</p>
-              <label>期初零用金（NT$）
-                <input id="cash-ledger-opening" type="number" min="0" step="1" inputmode="numeric">
-              </label>
-              <label>實際盤點現金（NT$）
-                <input id="cash-ledger-counted" type="number" min="0" step="1" inputmode="numeric">
-              </label>
-              <output id="cash-ledger-difference" role="status"></output>
-            </fieldset>
-            <ul id="cash-ledger-events" class="screening-institution-list"></ul>
-        </div>
-      </details>
-      <details id="payment-order-lookup" class="admin-panel admin-disclosure" aria-labelledby="payment-order-lookup-title" hidden>
-        <summary class="admin-disclosure-summary">
-          <div><p class="eyebrow">付款紀錄</p><h3 id="payment-order-lookup-title">LINE Pay 訂單查詢</h3></div>
-          <span class="material-icons notranslate disclosure-chevron" translate="no" aria-hidden="true">expand_more</span>
-        </summary>
-        <div class="admin-disclosure-body">
-          <p id="payment-order-lookup-help" class="admin-muted">可查詢已解除問卷關聯的訂單。對帳不會請款或退款。</p>
-          <h4>依建立日期瀏覽</h4>
-          <p id="payment-order-browse-help" class="admin-muted">以台灣時間的訂單建立日篩選，含起訖日，最多 31 天；不是付款、退款或入帳日期。金額以本站最近已知的紀錄為準；淨額為已確認收款減累計退款。累計退款是各訂單迄今的退款額，不是期間退款流水。</p>
-          <form id="payment-order-browse-form" class="screening-institution-form" aria-describedby="payment-order-browse-help">
-            <label for="payment-order-browse-start">起日
-              <input id="payment-order-browse-start" type="date" required>
-            </label>
-            <label for="payment-order-browse-end">訖日
-              <input id="payment-order-browse-end" type="date" required>
-            </label>
-            <label for="payment-order-browse-state">訂單狀態
-              <select id="payment-order-browse-state">
-                <option value="all">全部</option>
-                <option value="pending">待確認（不視為已付款）</option>
-                <option value="confirmed">已確認付款（未退款）</option>
-                <option value="partially_refunded">已部分退款</option>
-                <option value="refunded">已全額退款</option>
-              </select>
-            </label>
-            <button class="admin-button secondary" type="submit"><span class="material-icons notranslate" translate="no" aria-hidden="true">search</span>查詢訂單</button>
-          </form>
-          <p id="payment-order-browse-status" class="admin-status" role="status" hidden></p>
-          <p id="payment-order-browse-summary" class="admin-muted" hidden></p>
-          <dl id="payment-order-browse-result" class="response-details"></dl>
-          <button id="payment-order-browse-next" class="admin-button secondary" type="button" hidden>下一頁<span class="material-icons notranslate" translate="no" aria-hidden="true">chevron_right</span></button>
-          <h4>依完整 UUID 查詢</h4>
-          <form id="payment-order-lookup-form" class="screening-institution-form">
-            <label for="payment-order-lookup-id">付款訂單編號（UUID）
-              <input id="payment-order-lookup-id" type="text" autocomplete="off" spellcheck="false" aria-describedby="payment-order-lookup-help" required>
-            </label>
-            <button class="admin-button secondary" type="submit"><span class="material-icons notranslate" translate="no" aria-hidden="true">search</span>查詢訂單</button>
-          </form>
-          <p id="payment-order-lookup-status" class="admin-status" role="status" hidden></p>
-          <dl id="payment-order-lookup-result" class="response-details"></dl>
-        </div>
-      </details>
+        </details>
+      </section>
+      <section id="admin-panel-pos" class="admin-subpanel" role="tabpanel" aria-labelledby="admin-subtab-pos" tabindex="0" hidden>
+        <section id="pos" class="admin-panel"></section>
+      </section>
+      <section id="admin-panel-reconciliation" class="admin-subpanel" role="tabpanel" aria-labelledby="admin-subtab-reconciliation" tabindex="0" hidden>
+        <section id="reconciliation" class="admin-panel"></section>
+      </section>
+      <section id="admin-panel-center" class="admin-subpanel" role="tabpanel" aria-labelledby="admin-subtab-center" tabindex="0" hidden>
+        <section id="resource-center" class="admin-panel"></section>
+      </section>
+    </section>
+    <section id="admin-panel-volunteer" class="admin-tab-panel" role="tabpanel" aria-labelledby="admin-tab-volunteer" tabindex="0" hidden>
+      <div class="admin-panel-header"><div class="admin-panel-header-text"><h2>志工</h2><p class="admin-panel-description">「管理」處理組別、排班與邀請；「我的」看自己的排班與服務紀錄。</p></div></div>
+      <div class="admin-subtabs" role="tablist" aria-label="志工子功能">
+        <button id="admin-subtab-volunteers" class="admin-subtab" data-subtab-group="volunteer" data-subtab="volunteers" type="button" role="tab" aria-label="志工管理" aria-selected="true" aria-controls="admin-panel-volunteers" tabindex="0" hidden>管理</button>
+        <button id="admin-subtab-my-volunteer" class="admin-subtab" data-subtab-group="volunteer" data-subtab="my-volunteer" type="button" role="tab" aria-label="我的志工" aria-selected="false" aria-controls="admin-panel-my-volunteer" tabindex="-1" hidden>我的</button>
+      </div>
+      <section id="admin-panel-volunteers" class="admin-subpanel" role="tabpanel" aria-labelledby="admin-subtab-volunteers" tabindex="0" hidden>
+        <section id="volunteers" class="admin-panel"></section>
+      </section>
+      <section id="admin-panel-my-volunteer" class="admin-subpanel" role="tabpanel" aria-labelledby="admin-subtab-my-volunteer" tabindex="0" hidden>
+        <section id="my-volunteer" class="admin-panel"></section>
+      </section>
     </section>
     <section id="admin-panel-inventory" class="admin-tab-panel" role="tabpanel" aria-labelledby="admin-tab-inventory" tabindex="0" hidden>
       <section id="kit-inventory" class="admin-panel" aria-labelledby="kit-inventory-title"></section>
@@ -865,26 +880,18 @@ permalink: /admin/
     <section id="admin-panel-attendance" class="admin-tab-panel" role="tabpanel" aria-labelledby="admin-tab-attendance" tabindex="0" hidden>
       <section id="attendance-documents" class="admin-panel"></section>
     </section>
-    <section id="admin-panel-pos" class="admin-tab-panel" role="tabpanel" aria-labelledby="admin-tab-pos" tabindex="0" hidden>
-      <section id="pos" class="admin-panel"></section>
-    </section>
-    <section id="admin-panel-my-volunteer" class="admin-tab-panel" role="tabpanel" aria-labelledby="admin-tab-my-volunteer" tabindex="0" hidden>
-      <section id="my-volunteer" class="admin-panel"></section>
-    </section>
-    <section id="admin-panel-volunteers" class="admin-tab-panel" role="tabpanel" aria-labelledby="admin-tab-volunteers" tabindex="0" hidden>
-      <section id="volunteers" class="admin-panel"></section>
-    </section>
-    <section id="admin-panel-reconciliation" class="admin-tab-panel" role="tabpanel" aria-labelledby="admin-tab-reconciliation" tabindex="0" hidden>
-      <section id="reconciliation" class="admin-panel"></section>
-    </section>
-    <section id="admin-panel-center" class="admin-tab-panel" role="tabpanel" aria-labelledby="admin-tab-center" tabindex="0" hidden>
-      <section id="resource-center" class="admin-panel"></section>
-    </section>
     <section id="admin-panel-settings" class="admin-tab-panel settings-panel" role="tabpanel" aria-labelledby="admin-tab-settings" tabindex="0" hidden>
-      <div class="admin-panel-header"><div class="admin-panel-header-text"><h2>設定</h2><p class="admin-panel-description">帳號、付款方式、外部串接、篩檢排程與人員權限。</p></div><div class="admin-panel-header-actions"><button id="admin-guide-open-settings" class="admin-button secondary" type="button">重新開啟首次使用引導</button></div></div>
+      <div class="admin-panel-header"><div class="admin-panel-header-text"><h2>設定</h2><p class="admin-panel-description">依主題分子分頁：「帳號」是自己的資料；篩檢排程、外部串接、付款方式與人員權限依你的權限顯示。</p></div><div class="admin-panel-header-actions"><button id="admin-guide-open-settings" class="admin-button secondary" type="button">重新開啟首次使用引導</button></div></div>
+      <div class="admin-subtabs" role="tablist" aria-label="設定主題">
+        <button id="admin-subtab-settings-account" class="admin-subtab" data-subtab-group="settings" data-subtab="account" type="button" role="tab" aria-label="帳號設定" aria-selected="true" aria-controls="settings-group-account" tabindex="0">帳號</button>
+        <button id="admin-subtab-settings-screening" class="admin-subtab" data-subtab-group="settings" data-subtab="screening" type="button" role="tab" aria-label="篩檢與排程設定" aria-selected="false" aria-controls="settings-group-screening" tabindex="-1">篩檢排程</button>
+        <button id="admin-subtab-settings-integration" class="admin-subtab" data-subtab-group="settings" data-subtab="integration" type="button" role="tab" aria-label="外部連結與串接設定" aria-selected="false" aria-controls="settings-group-integration" tabindex="-1" hidden>外部串接</button>
+        <button id="admin-subtab-settings-payment" class="admin-subtab" data-subtab-group="settings" data-subtab="payment" type="button" role="tab" aria-label="付款方式設定" aria-selected="false" aria-controls="settings-group-payment" tabindex="-1" hidden>付款方式</button>
+        <button id="admin-subtab-settings-staff" class="admin-subtab" data-subtab-group="settings" data-subtab="staff" type="button" role="tab" aria-label="人員與權限設定" aria-selected="false" aria-controls="settings-group-staff" tabindex="-1" hidden>人員權限</button>
+      </div>
       {{ account_settings }}
       {% capture integration_settings %}
-      <section class="settings-group" aria-labelledby="settings-integration-title">
+      <section id="settings-group-integration" class="settings-group" role="tabpanel" aria-labelledby="admin-subtab-settings-integration" tabindex="0" hidden>
       <h2 id="settings-integration-title" class="settings-group-title">外部連結與串接</h2>
       <details id="external-links-card" class="admin-panel admin-disclosure" aria-labelledby="external-links-title" hidden>
         <summary class="admin-disclosure-summary"><div><p class="eyebrow">待辦連結</p><h2 id="external-links-title">外國問卷與衛生局／疾管署網站</h2></div><span class="material-icons notranslate disclosure-chevron" translate="no" aria-hidden="true">expand_more</span></summary>
@@ -966,7 +973,7 @@ permalink: /admin/
       </details>
       </section>
       {% endcapture %}
-      <section class="settings-group" aria-labelledby="settings-screening-title">
+      <section id="settings-group-screening" class="settings-group" role="tabpanel" aria-labelledby="admin-subtab-settings-screening" tabindex="0" hidden>
       <h2 id="settings-screening-title" class="settings-group-title">篩檢與排程</h2>
       <details id="screening-plan-card" class="admin-panel admin-disclosure screening-plan-card" aria-labelledby="screening-plan-title">
         <summary class="admin-disclosure-summary"><div><p class="eyebrow">篩檢規劃</p><h2 id="screening-plan-title">常用地點與時段</h2></div><span class="material-icons notranslate disclosure-chevron" translate="no" aria-hidden="true">expand_more</span></summary>
@@ -1100,7 +1107,7 @@ permalink: /admin/
       </section>
       {{ integration_settings }}
       {{ payment_method_settings }}
-      <section class="settings-group" aria-labelledby="settings-staff-title">
+      <section id="settings-group-staff" class="settings-group" role="tabpanel" aria-labelledby="admin-subtab-settings-staff" tabindex="0" hidden>
       <h2 id="settings-staff-title" class="settings-group-title">人員與權限</h2>
       <details id="staff-management" class="admin-panel admin-disclosure staff-management" aria-labelledby="staff-management-title" hidden>
         <summary class="admin-disclosure-summary">

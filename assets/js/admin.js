@@ -867,8 +867,12 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
   window.addEventListener('hashchange', () => {
-    const tab = cashShortcutTab();
-    if (tab) selectAdminTab(tab);
+    // Old panel id/hash deep links land on the merged entry's subtab.
+    if (!dashboard.hidden) window.AdminStructure?.openHash(window.location.hash);
+  });
+  document.addEventListener('admin-subtab-selected', event => {
+    if (event.detail?.group === 'volunteer' && event.detail.sub === 'my-volunteer'
+      && !document.getElementById('admin-panel-volunteer').hidden) startMyVolunteer();
   });
   previousPageButton.addEventListener('click', () => changePage(-1));
   nextPageButton.addEventListener('click', () => changePage(1));
@@ -1032,16 +1036,33 @@ document.addEventListener('DOMContentLoaded', () => {
       window.requestAnimationFrame(() => screeningMap?.invalidateSize());
     }
 
-    if (selectedTab.id === 'admin-tab-settings') refreshScreeningPlanOutlook();
-    if (selectedTab.id === 'admin-tab-my-volunteer') {
-      const box = document.getElementById('my-volunteer');
-      if (window.VolunteerPortal && !box.hasChildNodes()) window.VolunteerPortal.start(box);
+    if (selectedTab.id === 'admin-tab-settings') {
+      refreshScreeningPlanOutlook();
+      window.AdminStructure?.syncSettingsSubtabs();
     }
+    if (selectedTab.id === 'admin-tab-volunteer'
+      && window.AdminStructure?.selectedSub('volunteer') === 'my-volunteer') startMyVolunteer();
   }
 
-  function cashShortcutTab() {
-    if (window.location.hash !== '#cash-ledger') return null;
-    return adminTabs.find(tab => tab.id === 'admin-tab-payments' && !tab.hidden && !tab.disabled);
+  function startMyVolunteer() {
+    const box = document.getElementById('my-volunteer');
+    if (window.VolunteerPortal && !box.hasChildNodes()) window.VolunteerPortal.start(box);
+  }
+
+  // Deep link (incl. legacy #cash-ledger and old panel ids) resolved
+  // to a merged entry; null when unknown or not permitted.
+  function deepLinkTab() {
+    const location = window.AdminStructure?.resolveHash(window.location.hash);
+    if (!location) return null;
+    const tab = adminTabs.find(item => item.id === location.tab && !item.hidden && !item.disabled);
+    if (!tab) return null;
+    if (location.sub) {
+      const subId = location.group === 'settings'
+        ? `admin-subtab-settings-${location.sub}` : `admin-subtab-${location.sub}`;
+      const sub = document.getElementById(subId);
+      if (!sub || sub.hidden || sub.disabled) return null;
+    }
+    return { tab, location };
   }
 
   async function loadSession() {
@@ -1156,20 +1177,29 @@ document.addEventListener('DOMContentLoaded', () => {
     const canManageContent = isApproved && hasConsent && window.StaffAccess.canAccess(profile, 'site_content.manage');
     const canManageStaff = isApproved && hasConsent && window.StaffAccess.canAccess(profile, 'staff.manage');
     const canReceiveCash = isApproved && hasConsent && ['administrator', 'screener'].includes(profile.account_role);
+    // Permission expressions unchanged; finance/volunteer results now
+    // hide subtabs, and the merged entry hides when all subtabs do.
+    const subAccess = new Map([
+      ['admin-subtab-payments', canReceiveCash || canReadAccounting],
+      ['admin-subtab-pos', canReceiveCash],
+      ['admin-subtab-volunteers', isApproved && hasConsent],
+      ['admin-subtab-my-volunteer', isApproved && hasConsent && Boolean(window.VolunteerPortal)],
+      ['admin-subtab-reconciliation', isApproved && hasConsent && (profile.account_role === 'administrator' || window.StaffAccess.canAccess(profile, 'inventory.manage'))],
+      ['admin-subtab-center', isApproved && hasConsent && (profile.account_role === 'administrator' || window.StaffAccess.canAccess(profile, 'inventory.manage') || window.StaffAccess.canAccess(profile, 'site_content.manage'))]
+    ]);
+    subAccess.forEach((allowed, id) => {
+      const button = document.getElementById(id);
+      if (button) button.hidden = !allowed;
+    });
     const access = new Map([
       ['admin-tab-questionnaire', canRead],
       ['admin-tab-content', canManageContent],
-      ['admin-tab-payments', canReceiveCash || canReadAccounting],
       ['admin-tab-inventory', window.StaffAccess.canAccess(profile, 'inventory.manage')],
       ['admin-tab-attendance', canManageContent],
-      ['admin-tab-pos', canReceiveCash],
-      ['admin-tab-volunteers', isApproved && hasConsent],
-      ['admin-tab-my-volunteer', isApproved && hasConsent && Boolean(window.VolunteerPortal)],
-      ['admin-tab-reconciliation', isApproved && hasConsent && (profile.account_role === 'administrator' || window.StaffAccess.canAccess(profile, 'inventory.manage'))],
-      ['admin-tab-center', isApproved && hasConsent && (profile.account_role === 'administrator' || window.StaffAccess.canAccess(profile, 'inventory.manage') || window.StaffAccess.canAccess(profile, 'site_content.manage'))],
       ['admin-tab-settings', isApproved && hasConsent]
     ]);
     adminTabs.forEach(tab => { tab.hidden = !access.get(tab.id); });
+    window.AdminStructure?.syncGroupVisibility();
 
     acceptStaffPrivacyButton.hidden = hasConsent;
     staffAccessGate.hidden = isApproved && hasConsent;
@@ -1195,14 +1225,16 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    const selected = (accountChanged ? cashShortcutTab() : null)
+    const deepLink = accountChanged ? deepLinkTab() : null;
+    const selected = deepLink?.tab
       || (!accountChanged && adminTabs.find(tab => !tab.hidden && tab.getAttribute('aria-selected') === 'true'))
       || adminTabs.find(tab => !tab.hidden && tab.id === 'admin-tab-questionnaire')
       || adminTabs.find(tab => !tab.hidden);
     if (selected) selectAdminTab(selected);
+    if (deepLink) window.AdminStructure?.openLocation(deepLink.location);
     if (!canRead) showStatus(dashboardStatus, canManageStaff ? '你可以從「設定」管理工作人員帳號與權限。'
-      : canReadAccounting ? '你可以從「現金與付款紀錄」查看現金日結及查證 LINE Pay 訂單。'
-      : canReceiveCash ? '你可以從「現金與付款紀錄」登記現金。' : '帳號已核准，請聯絡管理員設定後台權限。');
+      : canReadAccounting ? '你可以從「財務總務」的「現金與付款紀錄」查看現金日結及查證 LINE Pay 訂單。'
+      : canReceiveCash ? '你可以從「財務總務」的「現金與付款紀錄」登記現金。' : '帳號已核准，請聯絡管理員設定後台權限。');
   }
 
   async function saveAccountProfile(event) {

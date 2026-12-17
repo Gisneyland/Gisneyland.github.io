@@ -8,7 +8,7 @@ const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 test('phase1: mobile nav has 4 primary tabs and a more drawer', () => {
   const html = read('pages/admin/index.html');
   assert.equal((html.match(/data-nav-primary/g) || []).length, 4);
-  assert.equal((html.match(/class="admin-tab"/g) || []).length, 11);
+  assert.equal((html.match(/class="admin-tab"/g) || []).length, 7); // merged entries, structure phase 1
   const navCss = read('assets/css/admin-nav.css');
   assert.match(navCss, /admin-tab:not\(\[data-nav-primary\]\) \{ display: none; \}/);
   assert.match(read('assets/css/admin-mobile.css'), /is-more-open/);
