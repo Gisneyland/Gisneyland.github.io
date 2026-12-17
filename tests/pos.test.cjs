@@ -7,7 +7,7 @@ const { setImmediate: nextTurn } = require('node:timers/promises');
 const model = require('../assets/js/pos-model.js');
 
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
-const sql = read('supabase/migrations/202612170001_pos.sql');
+const sql = read('supabase/migrations/202612170002_pos.sql');
 
 test('cart never exceeds stock and removes lines at zero', () => {
   let cart = model.add({}, 'a', 2);

@@ -29,7 +29,7 @@ alter table public.payment_methods
 -- Only unambiguous rows are classified; everything else stays null and is
 -- reported as unclassified until an administrator chooses a value.
 update public.payment_methods set settlement = 'line_pay'
-  where settlement is null and checkout_provider = 'line_pay';
+  where settlement is null and (checkout_provider = 'line_pay' or id = 'line_pay');
 update public.payment_methods set settlement = id
   where settlement is null and id in ('cash', 'bank_transfer') and checkout_provider is null;
 update public.payment_methods set settlement = 'other'
