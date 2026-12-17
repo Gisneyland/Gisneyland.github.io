@@ -294,3 +294,16 @@
   .attendance-subnav a { justify-content: center; text-align: center; padding: var(--space-2); }
   #attendance-documents h3 { scroll-margin-top: calc(var(--touch-target) * 2 + var(--space-5)); }
 }
+
+/* Round 5: help alignment + narrow-width (320/375/540) overflow. */
+@media (max-width: 640px) {
+  /* Header/toolbar/dialog rows wrap instead of squeezing the title
+     block against fixed-size action buttons. */
+  .admin-header, .admin-toolbar, .dialog-header {
+    flex-wrap: wrap;
+  }
+  .admin-header-actions { flex-wrap: wrap; }
+  /* Long unbroken values (codes, URLs) wrap inside panels. */
+  .admin-panel, .admin-tab-panel { min-width: 0; overflow-wrap: anywhere; }
+  .admin-panel :is(h2, h3, h4) { overflow-wrap: anywhere; }
+}

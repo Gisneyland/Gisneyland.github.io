@@ -55,7 +55,7 @@
         const { error } = await root.SiteData.responses.removePhotos(PHOTO_BUCKET, pendingPhotos);
         if (error) return error.message || 'Storage 刪除失敗';
         pendingPhotos = [];
-        if (!savePendingPhotos()) return '無法更新瀏覽器保存的待清理路徑';
+        if (!savePendingPhotos()) return '無法更新瀏覽器儲存的待清理路徑';
         return '';
       } catch (error) {
         return error.message || 'Storage 刪除失敗';

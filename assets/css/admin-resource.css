@@ -15,7 +15,9 @@
 .rc-add{display:flex;flex-wrap:wrap;gap:var(--space-2);margin:var(--space-2) 0;align-items:center}
 .rc-add input,.rc-add select{min-height:var(--touch-target);flex:1 1 9rem;min-width:0;max-width:100%}
 .rc-add .admin-button{flex:none}
-.rc-help{width:var(--touch-target);height:var(--touch-target);min-height:var(--touch-target);border-radius:50%;padding:0;justify-content:center}
+.rc-title-row{display:flex;align-items:center;flex-wrap:wrap;gap:var(--space-2)}
+.rc-title-row h2{margin:0;min-width:0}
+.rc-help{width:var(--touch-target);height:var(--touch-target);min-width:var(--touch-target);min-height:var(--touch-target);border-radius:50%;padding:0;justify-content:center;flex:none}
 .rc-guide{flex-wrap:wrap}
 .rc-chip,.rc-card{touch-action:manipulation}.rc-chip:active,.rc-card:active{transform:scale(.98)}.rc-chip:focus-visible,.rc-card:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 @media(prefers-reduced-motion:reduce){.rc-chip:active,.rc-card:active{transform:none}}

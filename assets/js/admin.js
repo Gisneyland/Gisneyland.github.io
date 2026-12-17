@@ -792,7 +792,7 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    showStatus(loginStatus, '若此電子郵件已註冊，您將收到密碼重設連結。請檢查收件匣與垃圾郵件。');
+    showStatus(loginStatus, '若此電子郵件已註冊，你將收到密碼重設連結。請檢查收件匣與垃圾郵件。');
   });
 
   passwordUpdateForm.addEventListener('submit', async event => {
@@ -3528,7 +3528,7 @@ document.addEventListener('DOMContentLoaded', () => {
     dialog.classList.remove('is-split');
     currentDialogResponse = response;
     dirtyDialogForms.clear();
-    window.AdminInfoTip?.closeAll();
+    window.AdminUI?.closeHelp();
     const data = response.response_data || {};
     const tasksPanel = buildTasksPanel(response);
     if (tasksPanel) responseDetails.append(tasksPanel);
@@ -3773,7 +3773,7 @@ document.addEventListener('DOMContentLoaded', () => {
         generation++;
         next.disabled = false;
       }
-      showStatus(status, '對帳後，訂單狀態及合計可能已變更。請重新查詢以刷新列表及合計。');
+      showStatus(status, '對帳後，訂單狀態及合計可能已變更。請重新查詢以更新列表及合計。');
     }
 
     async function loadPage() {
@@ -4073,7 +4073,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function selectDialogTab(key) {
     activeDialogTab = key;
-    window.AdminInfoTip?.closeAll();
+    window.AdminUI?.closeHelp();
     responseTabs.querySelectorAll('[role="tab"]').forEach(button => {
       const active = button.dataset.tab === key;
       button.setAttribute('aria-selected', String(active));
@@ -4350,7 +4350,7 @@ document.addEventListener('DOMContentLoaded', () => {
     form.className = 'response-edit-form';
     const note = document.createElement('p');
     note.className = 'response-edit-note';
-    note.append('修正填答與篩檢結果 ', window.AdminInfoTip.create('可修正受檢者的問卷填答與篩檢結果；清空欄位會移除該筆答案。可為陽性結果選擇試劑照片，儲存變更時上傳，並於「照片」分頁查看。陽性轉介聯絡方式需由受檢者端送出，此處不會變更。', '編輯說明'));
+    note.append('修正填答與篩檢結果 ', window.AdminUI.help('可修正受檢者的問卷填答與篩檢結果；清空欄位會移除該筆答案。可為陽性結果選擇試劑照片，儲存變更時上傳，並於「照片」分頁查看。陽性轉介聯絡方式需由受檢者端送出，此處不會變更。', '編輯說明'));
     form.append(note);
     form.addEventListener('input', () => markDialogDirty('editor'));
     form.addEventListener('change', () => markDialogDirty('editor'));
@@ -4621,7 +4621,7 @@ document.addEventListener('DOMContentLoaded', () => {
     heading.textContent = '匿名諮詢處理';
     const headingRow = document.createElement('div');
     headingRow.className = 'consultation-workflow-heading';
-    const note = window.AdminInfoTip.create('以下依匿名諮詢網題目順序整理本站可對照答案。外站未詢問或本站未收集的資料會明確標示，請依受檢者意願在外站補填；完成後將諮詢代碼存回此筆紀錄。', '匿名諮詢處理說明');
+    const note = window.AdminUI.help('以下依匿名諮詢網題目順序整理本站可對照答案。外站未詢問或本站未收集的資料會明確標示，請依受檢者意願在外站補填；完成後將諮詢代碼存回此筆紀錄。', '匿名諮詢處理說明');
 
     const answerFor = key => {
       if (key === 'frequency_closed_relationship' && data[key] === 'none') return '沒有固定性伴侶';

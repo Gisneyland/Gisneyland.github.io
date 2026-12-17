@@ -336,11 +336,11 @@ permalink: /admin/
         <button type="button" class="admin-button secondary" data-records-quick-filter="needs-upload" aria-pressed="false"><span class="material-icons notranslate" translate="no" aria-hidden="true">cloud_upload</span>待上傳 <span class="filter-count-badge">0</span></button>
         <button type="button" class="admin-button secondary" data-records-quick-filter="draft" aria-pressed="false"><span class="material-icons notranslate" translate="no" aria-hidden="true">drafts</span>草稿 <span class="filter-count-badge">0</span></button>
       </div>
-      <p id="records-quick-filter-help" class="records-next-step" aria-live="polite"><span class="material-icons notranslate" translate="no" aria-hidden="true">arrow_forward</span><span id="records-next-step-text"></span><span data-info-note>筆數依目前日期及其他條件計算，不受處理狀態及串接狀態篩選影響。</span></p>
+      <p id="records-quick-filter-help" class="records-next-step" aria-live="polite"><span class="material-icons notranslate" translate="no" aria-hidden="true">arrow_forward</span><span id="records-next-step-text"></span><span data-info-note data-info-label="筆數計算說明">筆數依目前日期及其他條件計算，不受處理狀態及串接狀態篩選影響。</span></p>
       <div id="active-filters" class="active-filters" aria-live="polite" hidden></div>
       <p id="dashboard-status" class="admin-status" role="status" hidden></p>
       <div id="response-photo-cleanup" hidden>
-        <p>以下照片尚未刪除。請重試；若瀏覽器無法保存，請先複製路徑以便手動清理。</p>
+        <p>以下照片尚未刪除。請重試；若瀏覽器無法儲存，請先複製路徑以便手動清理。</p>
         <textarea id="response-photo-cleanup-paths" aria-label="待刪除照片路徑" readonly></textarea>
         <button id="response-photo-cleanup-retry" class="admin-button secondary" type="button"><span class="material-icons notranslate" translate="no" aria-hidden="true">replay</span>重試刪除照片</button>
       </div>
@@ -1196,7 +1196,7 @@ permalink: /admin/
       </label>
     </div>
     <label class="cdc-export-check"><input name="includeUploaded" type="checkbox"> 包含已標記上傳過的代碼</label>
-    <p class="admin-muted" data-info-note>篩檢地點類別與快篩檢驗項目由紀錄自動判斷：設定頁「機構內篩檢地點」清單中的機構為 1（機構內），其餘為 7（外展）；一個月空窗期試劑為 4（Ag/Ab combo），三個月空窗期為 5（抗體快篩）。同一諮詢代碼只能選一種篩檢方式；快篩與初篩並行者請改用單筆登錄。每個檔案最多 500 筆，超過會自動分成多個檔案。</p>
+    <p class="admin-muted" data-info-note>篩檢地點類別與快篩檢驗項目由紀錄自動判斷：設定頁「機構內篩檢地點」清單中的機構為 1（機構內），其餘為 7（外展）；一個月空窗期試劑為 4（Ag/Ab combo），三個月空窗期為 5（抗體快篩）。同一諮詢代碼只能選一種篩檢方式；快篩與初篩並行者請改用單筆登記。每個檔案最多 500 筆，超過會自動分成多個檔案。</p>
     <ul id="cdc-export-skipped" class="cdc-export-skipped" hidden></ul>
     <p id="cdc-export-status" class="admin-status" role="status" hidden></p>
     <div class="cdc-export-actions">
