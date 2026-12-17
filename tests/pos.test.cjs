@@ -302,3 +302,29 @@ test('void locks the shift before the sale and rejects closed shifts', () => {
   const body = sql.slice(sql.indexOf('create or replace function public.pos_void_sale'), sql.indexOf('create or replace function public.pos_restock'));
   assert.match(body, /from public\.pos_shifts where id = shift_id for update;[\s\S]*shift_closed_at is not null[\s\S]*from public\.pos_sales where id = p_sale for update/);
 });
+
+test('no-op cart taps keep the checkout request ID for a lost-response retry', async () => {
+  const h = posHarness({ items: [
+    { id: 'item', label: 'Item', price: 100, on_hand: 5 },
+    { id: 'other', label: 'Other', price: 50, on_hand: 5 }
+  ] });
+  await nextTurn();
+  const tiles = () => h.all().filter(node => node.className?.startsWith('pos-tile'));
+  tiles()[0].events.click();
+  h.find(node => node.ariaLabel === '轉帳').events.click();
+  let checkout = h.find(node => node.ariaLabel === '結帳').events.click();
+  h.pending.shift()({ error: { code: 'network', message: 'Network error' } });
+  await checkout;
+  // Right-clicking a product that is not in the cart changes nothing.
+  tiles()[1].events.contextmenu({ preventDefault() {} });
+  checkout = h.find(node => node.ariaLabel === '結帳').events.click();
+  assert.equal(h.calls.filter(call => call.name === 'pos_checkout')[1].args.p_request_id, 'request-1');
+  h.pending.shift()({ error: { code: 'network', message: 'Network error' } });
+  await checkout;
+  // A real quantity change still starts a new request.
+  tiles()[0].events.click();
+  checkout = h.find(node => node.ariaLabel === '結帳').events.click();
+  assert.equal(h.calls.filter(call => call.name === 'pos_checkout')[2].args.p_request_id, 'request-2');
+  h.pending.shift()({ error: { code: 'network', message: 'Network error' } });
+  await checkout;
+});

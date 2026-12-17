@@ -229,6 +229,9 @@ as $$
     ) as used
     where r.status = 'submitted' and used.used_at is not null
       and payment.confirmed_at is null and payment.refunded_amount = 0
+      -- Fallback only: a donation snapshot for the same kind is already
+      -- reported by the branch above, so emitting both would double-count.
+      and jsonb_typeof(r.response_data -> 'screening_donations' -> payment.kind) is distinct from 'object'
       and not exists (select 1 from public.screening_cash_document_links as link where link.response_id = r.id)
     union all
     select 'receipt_unlinked', null::bigint, receipt.receipt, rf.first_at,

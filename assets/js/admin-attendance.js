@@ -460,7 +460,9 @@
 
   async function exportPdf(doc, voided, profileId, output) {
     // Only the signer's own stamp may seal a document; anyone else exports it unstamped.
-    const stampRow = doc.signed_by === profileId
+    // Voided documents export unstamped: record_stamp_use rejects them, and the
+    // retained copy must stay downloadable.
+    const stampRow = !voided && doc.signed_by === profileId
       ? (await client().from('staff_stamps').select('storage_path').eq('owner_id', profileId).eq('is_active', true).maybeSingle()).data
       : null;
     let stampImage = null;
@@ -501,7 +503,9 @@
     const link = node('a', '', { href: URL.createObjectURL(new Blob([pdf], { type: 'application/pdf' })), download: `${doc.id}.pdf` });
     link.click();
     URL.revokeObjectURL(link.href);
-    output.textContent = stampImage ? '已產生 PDF 並套用您的印章（已登記用印）。' : (doc.signed_by === profileId ? '已產生 PDF（您尚未被指派印章，未用印）。' : '已產生 PDF（您不是此文件的簽署人，未用印）。');
+    output.textContent = stampImage ? '已產生 PDF 並套用您的印章（已登記用印）。'
+      : voided ? '已產生 PDF（文件已作廢，未用印）。'
+      : (doc.signed_by === profileId ? '已產生 PDF（您尚未被指派印章，未用印）。' : '已產生 PDF（您不是此文件的簽署人，未用印）。');
   }
 
   async function stampSection(panel) {

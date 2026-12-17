@@ -26,7 +26,7 @@
       const start = Date.parse(event.event_start_at);
       startTime = taipei(start).time;
       const length = event.event_end_at ? (Date.parse(event.event_end_at) - start) / 60000 : 0;
-      if (length > 0 && length <= 1440) minutes = length;
+      if (length > 0) minutes = length;
     }
     return { opens: shift(date, startTime, -60), closes: shift(date, startTime, minutes + 60) };
   }

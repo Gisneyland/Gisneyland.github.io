@@ -397,3 +397,14 @@ test('print layout uses the same row-major field ordering as the PDF', () => {
   const fields = page.body.children.find(element => element.className === 'fields');
   assert.deepEqual(fields.children.map(element => element.textContent), ['First：', 'Second：', 'Third：']);
 });
+
+test('voided documents export unstamped even when the signer has an active stamp', async () => {
+  const doc = { id: 'doc', signed_by: 'owner', signed_at: '2026-01-01T00:00:00Z', signing_method: 'paper',
+    field_values: { value: 'ok' },
+    template_snapshot: { authority: 'A', name: 'N', version: 1, fields: [{ key: 'value', label: 'Value' }], layout: {} } };
+  const page = pdfHarness(true);
+  const output = {};
+  await page.window.testExportPdf(doc, { reason: '填寫錯誤' }, 'owner', output);
+  assert.deepEqual(page.calls, ['download']);
+  assert.match(output.textContent, /已作廢，未用印/);
+});

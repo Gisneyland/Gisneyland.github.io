@@ -686,6 +686,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
   document.getElementById('show-signup').addEventListener('click', () => showAuthForm(signupForm));
   document.getElementById('show-volunteer-signup').addEventListener('click', async () => {
+    // Registration is password-based; in email-OTP mode the password field is
+    // hidden, so switch modes and let the user set one instead of signing up empty.
+    if (loginMode === 'otp') {
+      loginMode = 'password';
+      updateLoginMode();
+      showStatus(loginStatus, '志工註冊需設定密碼，請輸入至少 8 碼密碼後再按一次志工註冊。');
+      loginPasswordInput.focus();
+      return;
+    }
     if (!loginForm.reportValidity()) return;
     const { error } = await window.questionnaireSupabase.auth.signUp({
       email: loginForm.elements.email.value.trim(),

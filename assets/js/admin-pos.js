@@ -86,8 +86,17 @@
         const tile = node('button', '', { type: 'button', className: `pos-tile ${model.stockLevel(item.on_hand)}`, style: `background:${item.color}`, disabled: checkingOut || item.on_hand <= 0, ariaLabel: `${item.label} ${money(item.price)}` });
         tile.append(node('span', item.label), node('b', money(item.price)), node('span', String(item.on_hand - (cart[item.id] || 0)), { className: 'pos-badge', style: level === 'out' ? 'background:#6b7280' : '' }));
         if (cart[item.id]) tile.append(node('span', `×${cart[item.id]}`, { className: 'pos-qty' }));
-        tile.addEventListener('click', () => { if (checkingOut) return; cart = model.add(cart, item.id, item.on_hand); requestId = null; draw(); });
-        tile.addEventListener('contextmenu', event => { event.preventDefault(); if (checkingOut) return; cart = model.add(cart, item.id, item.on_hand, -1); requestId = null; draw(); });
+        const adjust = delta => {
+          if (checkingOut) return;
+          const before = cart[item.id] || 0;
+          cart = model.add(cart, item.id, item.on_hand, delta);
+          // Keep the checkout request ID when the cart is unchanged, so retrying
+          // a checkout whose response was lost cannot record a duplicate sale.
+          if ((cart[item.id] || 0) !== before) requestId = null;
+          draw();
+        };
+        tile.addEventListener('click', () => adjust(1));
+        tile.addEventListener('contextmenu', event => { event.preventDefault(); adjust(-1); });
         return tile;
       }));
       bar.replaceChildren(node('span', money(amount), { className: 'pos-total' }));

@@ -94,7 +94,9 @@
       isAdmin ? db.from('reconciliation_rules').select('*').order('item_kind') : { data: [] },
       canEvents ? db.from('activity_materials').select('*').order('label') : none,
       canEvents ? db.from('activity_profiles').select('*') : none,
-      canEvents ? db.from('site_content').select('id,title,content_type').order('created_at', { ascending: false }).limit(200) : none,
+      // Inventory staff also need the RLS-visible events so the activity
+      // resource picker renders; editing activity definitions stays canEvents-only.
+      (canEvents || canProduct) ? db.from('site_content').select('id,title,content_type').order('created_at', { ascending: false }).limit(200) : none,
       canEvents ? db.from('content_relations').select('*') : none,
       db.from('resource_links').select('*')
     ]);

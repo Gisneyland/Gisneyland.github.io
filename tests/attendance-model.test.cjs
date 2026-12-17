@@ -13,6 +13,10 @@ test('default check-in window runs from an hour before the start to an hour afte
   const event = { event_start_at: '2026-12-20T06:00:00Z', event_end_at: '2026-12-20T08:30:00Z', is_all_day: false };
   assert.deepEqual({ ...model.defaultWindow(event, '2026-12-27') }, { opens: '2026-12-27T13:00', closes: '2026-12-27T17:30' });
   assert.deepEqual({ ...model.defaultWindow({ is_all_day: true }, '2026-12-27') }, { opens: '2026-12-27T08:00', closes: '2026-12-27T12:00' });
+  // Multi-day timed events keep their real duration: Sat 09:00 to Sun 17:00
+  // Taipei closes an hour after the end, not two hours after the start.
+  const multiDay = { event_start_at: '2026-12-19T01:00:00Z', event_end_at: '2026-12-20T09:00:00Z', is_all_day: false };
+  assert.deepEqual({ ...model.defaultWindow(multiDay, '2026-12-19') }, { opens: '2026-12-19T08:00', closes: '2026-12-20T18:00' });
 });
 
 test('prefill reads only the selected event and tolerates missing values', () => {

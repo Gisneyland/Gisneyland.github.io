@@ -160,6 +160,9 @@ test('hardening replaces heuristics with recorded settlement, submission time, r
   assert.match(hardening, /e\.detected_at >= from_time and e\.detected_at < until_time/);
   assert.doesNotMatch(hardening, /payment\.refunded_amount\) filter/);
   assert.match(hardening, /latest\.fingerprint = keyed\.fp/);
+  // The unconfirmed-order branch is a fallback: a donation snapshot for the
+  // same kind must not also emit payment_unverified from the order branch.
+  assert.match(hardening, /payment\.confirmed_at is null and payment\.refunded_amount = 0[\s\S]*?jsonb_typeof\(r\.response_data -> 'screening_donations' -> payment\.kind\) is distinct from 'object'/);
   assert.match(hardening, /current_item\.fingerprint/);
   assert.match(hardening, /alter table public\.screening_payment_refund_events enable row level security/);
   assert.doesNotMatch(hardening, /grant [^;]*on[^;]*public\.screening_payment_refund_events/);

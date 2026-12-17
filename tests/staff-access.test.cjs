@@ -73,3 +73,9 @@ test('staff invitations call the protected function with normalized email and ni
     body: { email: 'staff@example.org', nickname: 'Staff One' }
   } ]]);
 });
+test('volunteer registration switches out of email-OTP mode before password sign-up', () => {
+  const admin = fs.readFileSync(path.join(__dirname, '../assets/js/admin.js'), 'utf8');
+  const handler = admin.slice(admin.indexOf("getElementById('show-volunteer-signup')"));
+  assert.match(handler, /if \(loginMode === 'otp'\) \{[\s\S]*?loginMode = 'password';[\s\S]*?updateLoginMode\(\);[\s\S]*?return;\s*\}/);
+  assert.ok(handler.indexOf("loginMode === 'otp'") < handler.indexOf('auth.signUp'));
+});

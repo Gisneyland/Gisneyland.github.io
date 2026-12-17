@@ -257,3 +257,14 @@ test('new receipts map lots by kit without overwriting explicit links', () => {
   assert.match(sql, /before insert on public\.screening_stock_lots\s+for each row execute function public\.map_stock_lot_catalog_item\(\)/);
   assert.match(sql, /revoke all on function public\.map_stock_lot_catalog_item\(\) from public, anon, authenticated, service_role/);
 });
+
+test('inventory-only staff load events so the activity resource picker renders', async () => {
+  const { panel } = fixture(false, [], { rows: {
+    site_content: [{ id: 'e1', title: '外展活動', content_type: 'event' }],
+    resource_links: []
+  } });
+  await tick();
+  const picker = descendants(panel, 'select').find(select => select.ariaLabel === '活動');
+  assert.ok(picker, 'activity picker should render for inventory staff');
+  assert.equal(picker.children[0].value, 'e1');
+});
