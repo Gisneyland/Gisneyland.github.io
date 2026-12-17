@@ -173,7 +173,7 @@ function fetchOutreachSlots() {
 function upcomingOutreachEvents(slots, now = new Date(), limit = 12) {
   if (!window.SiteCalendarModel?.outreachEvents) return [];
   return window.SiteCalendarModel.outreachEvents(slots)
-    .filter(event => new Date(`${event.end}:00+08:00`) >= now)
+    .filter(event => new Date(`${event.end}+08:00`) >= now)
     .sort((a, b) => a.start.localeCompare(b.start))
     .slice(0, limit);
 }
