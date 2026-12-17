@@ -1,7 +1,7 @@
 (function (global) {
   'use strict';
-  // Shared admin UI helpers (issue #65 phase 3). New modules should use
-  // AdminUI instead of writing their own element/button helpers.
+  // Shared admin UI helpers (issue #65). New modules should use AdminUI
+  // instead of writing their own element/button/error helpers.
   function el(tag, text, className) {
     const node = document.createElement(tag);
     if (text) node.textContent = text;
@@ -13,11 +13,16 @@
     node.type = type;
     return node;
   }
+  // Options-object button: AdminUI.Button({ label, variant, onClick }).
+  function Button({ label, variant = 'secondary', type = 'button', onClick, className } = {}) {
+    const node = button(label, type,
+      className || (variant === 'primary' ? 'admin-button' : `admin-button ${variant}`));
+    if (onClick) node.addEventListener('click', onClick);
+    return node;
+  }
   function card(className) {
     return el('section', '', className ? `admin-panel ${className}` : 'admin-panel');
   }
-  // Label/value definition list: replaces pipe-separated long sentences
-  // so mobile cards scan as aligned rows (issue #65 residuals).
   function definitionList(pairs, className) {
     const dl = el('dl', '', className ? `admin-defs ${className}` : 'admin-defs');
     for (const [label, value] of pairs) {
@@ -26,14 +31,152 @@
     }
     return dl;
   }
-  // Shared help ("i") component: every admin help/tooltip goes through
-  // here so size, alignment, popover placement and aria stay uniform.
-  // AdminInfoTip loads after this file; resolve it at call time.
+  // Shared help ("i") component; AdminInfoTip loads after this file.
   function help(text, label) {
     return global.AdminInfoTip.create(text, label);
   }
   function closeHelp() {
     global.AdminInfoTip?.closeAll();
   }
-  global.AdminUI = { el, button, card, definitionList, help, closeHelp };
+
+  // Single source for backend error wording; callers pass domain
+  // overrides (code -> message) for cases the shared map cannot know.
+  const ERROR_MESSAGES = {
+    '42501': '沒有權限執行此操作。',
+    '23505': '資料重複或狀態已改變，請重新整理後再確認。',
+    P0002: '項目已不存在，請重新整理。',
+    '22023': '輸入或狀態不符，請重新整理後核對。'
+  };
+  function errorText(error, overrides) {
+    const map = overrides ? { ...ERROR_MESSAGES, ...overrides } : ERROR_MESSAGES;
+    if (error?.code && map[error.code]) return map[error.code];
+    // Unknown errors stay plain-language; keep only the code for support.
+    return error?.code ? `操作未成功，請稍後再試。（代碼 ${error.code}）` : '操作未成功，請稍後再試。';
+  }
+
+  // Uniform panel heading: title matches the nav label, plus one
+  // sentence saying what the panel is for (issue #65 phase 2).
+  function panelHeader({ title, description, id, actions } = {}) {
+    const header = el('div', '', 'admin-panel-header');
+    const text = el('div', '', 'admin-panel-header-text');
+    const heading = el('h2', title);
+    if (id) heading.id = id;
+    text.append(heading);
+    if (description) text.append(el('p', description, 'admin-panel-description'));
+    header.append(text);
+    if (actions?.length) {
+      const row = el('div', '', 'admin-panel-header-actions');
+      row.append(...actions);
+      header.append(row);
+    }
+    return header;
+  }
+
+  // Uniform empty state: what is empty plus the next step as a CTA
+  // instead of a dead-end sentence.
+  function emptyState({ message, hint, actionLabel, onAction, secondaryLabel, onSecondary } = {}) {
+    const box = el('div', '', 'admin-empty-state');
+    box.append(el('p', message, 'admin-empty-state-message'));
+    if (hint) box.append(el('p', hint, 'admin-empty-state-hint'));
+    const actions = [];
+    if (actionLabel) actions.push(Button({ label: actionLabel, variant: 'primary', onClick: onAction }));
+    if (secondaryLabel) actions.push(Button({ label: secondaryLabel, onClick: onSecondary }));
+    if (actions.length) {
+      const row = el('div', '', 'admin-empty-state-actions');
+      row.append(...actions);
+      box.append(row);
+    }
+    return box;
+  }
+
+  function statusBanner(text, kind = 'info') {
+    const node = el('p', text, `admin-status-banner is-${kind}`);
+    node.setAttribute('role', kind === 'error' ? 'alert' : 'status');
+    return node;
+  }
+  function setStatus(node, text, kind = 'info') {
+    node.textContent = text;
+    node.className = `admin-status-banner is-${kind}`;
+    node.setAttribute('role', kind === 'error' ? 'alert' : 'status');
+    node.hidden = !text;
+  }
+
+  // In-page confirm dialog replacing window.prompt for flows that need
+  // a reason: chips fill the reason in one tap, free text stays
+  // editable. Resolves null on cancel, { reason } on confirm.
+  function confirmDialog({ title, message, confirmLabel = '確認', cancelLabel = '取消',
+    requireReason = false, reasonLabel = '說明', chips = [] } = {}) {
+    return new Promise(resolve => {
+      const dialog = el('dialog', '', 'admin-confirm-dialog');
+      dialog.setAttribute('aria-label', title || confirmLabel);
+      const form = el('form', '', 'admin-confirm-form');
+      if (title) form.append(el('h3', title));
+      if (message) form.append(el('p', message, 'admin-muted'));
+      let reason = null;
+      if (requireReason) {
+        const label = el('label', reasonLabel);
+        reason = el('textarea', '', 'admin-confirm-reason');
+        reason.rows = 3;
+        reason.required = true;
+        label.append(reason);
+        form.append(label);
+        if (chips.length) {
+          const row = el('div', '', 'admin-confirm-chips');
+          chips.forEach(chip => {
+            const pick = Button({ label: chip, onClick: () => { reason.value = chip; reason.focus(); } });
+            pick.className = 'admin-button secondary admin-confirm-chip';
+            row.append(pick);
+          });
+          form.append(row);
+        }
+      }
+      const actions = el('div', '', 'admin-confirm-actions');
+      const cancel = Button({ label: cancelLabel, onClick: () => finish(null) });
+      const confirm = Button({ label: confirmLabel, variant: 'primary', type: 'submit' });
+      actions.append(cancel, confirm);
+      form.append(actions);
+      dialog.append(form);
+      document.body.append(dialog);
+      let done = false;
+      function finish(value) {
+        if (done) return;
+        done = true;
+        dialog.close();
+        dialog.remove();
+        resolve(value);
+      }
+      form.addEventListener('submit', event => {
+        event.preventDefault();
+        if (requireReason && !reason.value.trim()) { reason.focus(); return; }
+        finish({ reason: reason ? reason.value.trim() : '' });
+      });
+      dialog.addEventListener('cancel', event => { event.preventDefault(); finish(null); });
+      dialog.showModal();
+      (reason || confirm).focus();
+    });
+  }
+
+  // Cross-panel shortcut: switch through the existing tab button so
+  // permission/hidden logic in admin.js stays authoritative, then
+  // scroll the target section into view.
+  function openPanel(tabId, targetId) {
+    const tab = document.getElementById(tabId);
+    if (!tab || tab.hidden || tab.disabled) return false;
+    tab.click();
+    if (targetId) {
+      const target = document.getElementById(targetId);
+      if (target) {
+        target.scrollIntoView({ block: 'start' });
+        if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+        target.focus({ preventScroll: true });
+      }
+    }
+    return true;
+  }
+
+  global.AdminUI = {
+    el, button, Button, card, definitionList, help, closeHelp,
+    errorText, panelHeader, emptyState, statusBanner, setStatus,
+    confirmDialog, openPanel
+  };
 })(window);

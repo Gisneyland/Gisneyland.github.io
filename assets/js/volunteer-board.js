@@ -7,7 +7,7 @@
     .vb-row{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;margin:.4rem 0}.vb-row input,.vb-row select,.vb-row textarea{min-height:2.5rem}
     .vb-chip{display:inline-flex;align-items:center;gap:.3rem;border:0;border-radius:2rem;padding:.3rem .8rem;min-height:2.5rem;cursor:pointer;touch-action:manipulation;background:rgba(127,127,127,.18);color:inherit}
     .vb-chip.lead{background:rgba(217,119,6,.35)}.vb-chip:active{transform:scale(.96)}.vb-chip:focus-visible{outline:3px solid #2563eb}
-    .vb-bar{height:.5rem;border-radius:1rem;background:rgba(127,127,127,.25);overflow:hidden;flex:1 1 6rem}.vb-bar i{display:block;height:100%;background:#16a34a}.vb-bar.short i{background:#d97706}
+    .vb-invite-hint{margin:.2rem 0;font-size:.85rem;opacity:.8}.vb-invite-pending{margin:.4rem 0}.vb-bar{height:.5rem;border-radius:1rem;background:rgba(127,127,127,.25);overflow:hidden;flex:1 1 6rem}.vb-bar i{display:block;height:100%;background:#16a34a}.vb-bar.short i{background:#d97706}
     @media(prefers-reduced-motion:reduce){.vb-chip:active{transform:none}}`;
 
   async function call(status, task) {
@@ -84,21 +84,43 @@
     return box;
   }
 
-  // Records an invite; the invitee registers with this email and then joins the group directly.
+  // Records an invite; the invitee registers with this email and then
+  // joins the group directly. No email is sent by the system, so the
+  // inviter gets copyable text (with the login link) to pass along,
+  // plus a pending hint until the invitee joins.
   function inviteForm(group, ctx, status) {
+    const wrap = node('div');
     const form = node('form', '', { className: 'vb-row' });
     const email = field({ type: 'email', required: true, maxLength: 254, placeholder: '受邀者電子郵件', ariaLabel: '受邀者電子郵件' });
     const send = node('button', '', { type: 'submit', className: 'vb-chip', ariaLabel: '邀請加入組別', title: '邀請加入組別' });
     send.append(icon('mail'), node('span', '邀請'));
+    const hint = node('p', '系統不會寄信：邀請建立後，請複製邀請說明傳給對方。', { className: 'vb-invite-hint' });
+    const pending = node('div', '', { className: 'vb-invite-pending', hidden: true });
     form.append(email, send);
+    wrap.append(form, hint, pending);
     form.addEventListener('submit', async event => {
       event.preventDefault();
-      if (await call(status, () => ctx.db.rpc('volunteer_create_invite', { p_email: email.value.trim(), p_group: group.id }))) {
-        status.textContent = '✓ 已記錄邀請（14 天內有效），請通知對方用此信箱註冊/登入 /admin/';
+      const invited = email.value.trim();
+      if (await call(status, () => ctx.db.rpc('volunteer_create_invite', { p_email: invited, p_group: group.id }))) {
+        const link = new URL('/admin/', document.baseURI).href;
+        const text = `邀請你加入風城部屋「${group.label}」志工組別。請用 ${invited} 到 ${link} 註冊／登入，登入後即可直接加入（邀請 14 天內有效）。`;
+        const box = field({ tag: 'textarea', readOnly: true, rows: 3, value: text, ariaLabel: '邀請說明（可複製）', style: 'width:100%' });
+        const copy = node('button', '', { type: 'button', className: 'vb-chip' });
+        copy.append(icon('content_copy'), node('span', '複製邀請說明'));
+        copy.addEventListener('click', async () => {
+          box.select();
+          try { await navigator.clipboard.writeText(text); status.textContent = '✓ 已複製邀請說明'; }
+          catch { status.textContent = '請長按或 Ctrl+C 複製邀請說明'; }
+        });
+        pending.replaceChildren(
+          node('p', `⏳ 待加入：已邀請 ${invited}，對方用此信箱註冊／登入後會直接加入本組（14 天內有效）。`),
+          box, copy);
+        pending.hidden = false;
+        status.textContent = '✓ 已記錄邀請，請複製下方說明傳給對方';
         form.reset();
       }
     });
-    return form;
+    return wrap;
   }
 
   function slotForm(group, ctx, status) {

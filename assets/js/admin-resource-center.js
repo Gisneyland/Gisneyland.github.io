@@ -296,9 +296,12 @@
     help.setAttribute('aria-controls', guide.id);
     help.append(icon('help_outline'));
     help.addEventListener('click', () => { guide.hidden = !guide.hidden; help.setAttribute('aria-expanded', String(!guide.hidden)); });
-    const titleRow = node('div', '', { className: 'rc-title-row' });
-    titleRow.append(node('h2', '總務中心'), help);
-    panel.replaceChildren(titleRow, guide, top,
+    const header = root.AdminUI.panelHeader({
+      title: '總務主檔',
+      description: '維護帳戶、商品、規則與活動主檔，供收銀、庫存與內容引用。',
+      actions: [help]
+    });
+    panel.replaceChildren(header, guide, top,
       ...[accountsSection, productsSection, rulesSection, activitiesSection, linksSection].filter(el => el.children.length > 1), status);
   }
 

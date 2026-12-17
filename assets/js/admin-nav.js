@@ -53,13 +53,47 @@
     sheet.className = 'admin-nav-sheet';
     nav.insertBefore(sheet, tabsEl);
     const originalTabs = [...tabsEl.children];
+    // Group headings (issue #65 phase 2) come from data-nav-group;
+    // tabs without one keep the plain order. Headings are decorative
+    // (tabs keep their own aria-labels) and hide when permission
+    // hiding leaves a group empty in that container.
+    const groupHeadings = new Map();
+    const headingFor = group => {
+      if (!groupHeadings.has(group)) {
+        const heading = document.createElement('div');
+        heading.className = 'admin-nav-group';
+        heading.setAttribute('aria-hidden', 'true');
+        heading.textContent = group;
+        groupHeadings.set(group, heading);
+      }
+      return groupHeadings.get(group);
+    };
+    const withHeadings = tabs => {
+      const nodes = [];
+      let current = null;
+      tabs.forEach(tab => {
+        const group = tab.getAttribute('data-nav-group');
+        if (group && group !== current) nodes.push(headingFor(group));
+        if (group) current = group;
+        nodes.push(tab);
+      });
+      return nodes;
+    };
+    const syncGroupHeadings = () => {
+      groupHeadings.forEach((heading, group) => {
+        const siblings = heading.parentNode ? [...heading.parentNode.children] : [];
+        heading.hidden = !originalTabs.some(tab =>
+          tab.getAttribute('data-nav-group') === group && !tab.hidden && siblings.includes(tab));
+      });
+    };
     const arrangeTabs = () => {
       if (wide.matches) {
-        tabsEl.append(...originalTabs, more);
+        tabsEl.append(...withHeadings(originalTabs), more);
       } else {
-        sheet.append(...originalTabs.filter(tab => !tab.hasAttribute('data-nav-primary')));
+        sheet.append(...withHeadings(originalTabs.filter(tab => !tab.hasAttribute('data-nav-primary'))));
         tabsEl.append(...originalTabs.filter(tab => tab.hasAttribute('data-nav-primary')), more);
       }
+      syncGroupHeadings();
       if (wide.matches) {
         nav.classList.remove('is-more-open');
         more.setAttribute('aria-expanded', 'false');
@@ -85,9 +119,9 @@
     // Selection changes happen in admin.js after our click handler, so
     // observe aria-selected to keep "更多" highlighted for secondaries.
     if (typeof MutationObserver === 'function') {
-      const observer = new MutationObserver(syncMore);
+      const observer = new MutationObserver(() => { syncMore(); syncGroupHeadings(); });
       nav.querySelectorAll('.admin-tab').forEach(tab =>
-        observer.observe(tab, { attributes: true, attributeFilter: ['aria-selected'] }));
+        observer.observe(tab, { attributes: true, attributeFilter: ['aria-selected', 'hidden'] }));
     }
   }
   toggle.addEventListener('click', () => apply(!nav.classList.contains('is-collapsed'), true));

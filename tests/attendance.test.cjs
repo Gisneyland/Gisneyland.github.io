@@ -220,6 +220,7 @@ test('session defaults use a moved occurrence while preserving the original date
   };
   const source = read('assets/js/admin-attendance.js').replace("  document.addEventListener('DOMContentLoaded', () => {",
     "  root.testSessionsSection = sessionsSection;\n  document.addEventListener('DOMContentLoaded', () => {");
+  vm.runInNewContext(read('assets/js/admin-ui.js'), { window, document });
   vm.runInNewContext(source, { window, document, Date, URL });
   window.testSessionsSection(new Element('div'), {});
   await new Promise(resolve => setImmediate(resolve));
@@ -260,6 +261,7 @@ test('pending stamp sections cannot reappear after a profile change or sign-out'
       }
     }
   };
+  vm.runInNewContext(read('assets/js/admin-ui.js'), { window, document });
   vm.runInNewContext(read('assets/js/admin-attendance.js'), { window, document });
   handlers.DOMContentLoaded();
   const admin = { 'site_content.manage': true, 'staff.manage': true };

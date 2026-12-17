@@ -51,7 +51,7 @@ test('review Med: drawer flex sheet, sticky primary row, shrinkable labels, no o
   assert.match(css, /max-height: min\(52dvh, calc\(100dvh - 6rem\)\)/);
   assert.doesNotMatch(css, /is-more-open \.admin-tabs/);
   assert.match(css, /admin-tab-label \{[^}]*text-overflow: ellipsis/s);
-  assert.match(css, /@media \(max-width: 380px\) \{[\s\S]*?admin-tab-label \{ font-size: 0\.72rem/);
+  assert.match(css, /@media \(max-width: 380px\) \{[\s\S]*?admin-tab-label \{ font-size: 0\.68rem/);
   assert.doesNotMatch(read('assets/css/admin-nav.css'), /is-more-open \.admin-tab/);
   assert.match(read('assets/js/admin.js'), /availableTabs = \[\.\.\.document\.querySelectorAll\('\.admin-tab'\)\]/);
 });
@@ -170,6 +170,7 @@ test('review Med/Low: attendance subnav DOM, hash-free click, signature canvas a
     addEventListener: (name, fn) => { handlers[name] = fn; },
     baseURI: 'https://example.test/admin/'
   };
+  vm.runInNewContext(read('assets/js/admin-ui.js'), { window, document });
   vm.runInNewContext(read('assets/js/admin-attendance.js'), { window, document, URL, crypto });
   handlers.DOMContentLoaded();
   handlers['staff-profile-ready']({ detail: { user_id: 'u1' } });
@@ -177,7 +178,7 @@ test('review Med/Low: attendance subnav DOM, hash-free click, signature canvas a
 
   const subnav = panel.children[0];
   assert.equal(subnav.className, 'attendance-subnav');
-  assert.equal(subnav.ariaLabel, '簽到文件子導覽');
+  assert.equal(subnav.ariaLabel, '簽到與文件子導覽');
   assert.deepEqual(subnav.children.map(link => link.textContent),
     ['電子簽到', '已簽署文件', '衛生局文件簽署', '工作人員印章']);
   assert.deepEqual(subnav.children.map(link => link.href),

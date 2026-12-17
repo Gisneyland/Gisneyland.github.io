@@ -27,12 +27,11 @@
   const lotPageSize = 500;
   const taipeiMidnight = (date, dayOffset = 0) =>
     new Date(Date.parse(`${date}T00:00:00+08:00`) + dayOffset * 86_400_000).toISOString();
-  const message = error => ({
+  const message = error => (error?.code && {
     '23505': '紀錄已存在，請重新整理後核對，不要重複登記。',
     '22023': '無法登記：請核對批號、問卷試劑、數量及可用庫存。',
-    '23514': '無法登記：請核對數量及可用庫存。',
-    '42501': '沒有權限執行此操作。'
-  })[error?.code];
+    '23514': '無法登記：請核對數量及可用庫存。'
+  }[error.code]) || (error?.code === '42501' ? root.AdminUI.errorText(error) : undefined);
 
   function formSubmit(form, submit, output, isCurrent, payload, onSuccess) {
     let pending;
@@ -195,7 +194,15 @@
   }
 
   function renderInventory(panel, isCurrent) {
-    const header = Object.assign(node('h2', '試劑庫存與採購單據'), { id: 'kit-inventory-title' });
+    const header = root.AdminUI.panelHeader({
+      title: '試劑庫存',
+      id: 'kit-inventory-title',
+      description: '登記試劑到貨、報廢與更正，查看各批次可用量與採購單據。',
+      actions: [root.AdminUI.Button({
+        label: '盤點',
+        onClick: () => root.AdminUI.openPanel('admin-tab-reconciliation', 'reconciliation-counts')
+      })]
+    });
     const notice = node('p', '只登記既有採購單號及供應商發票號碼。請勿填入問卷或受檢者資料。');
     const receive = node('form');
     const kit = select();
@@ -265,7 +272,16 @@
           return li;
         }));
         history.updateLots(lots.map(row => option(row.id, lotLabel(row))));
-        listing.textContent = lots.length ? '' : '尚未建立庫存批次。';
+        listing.textContent = '';
+        if (!lots.length) {
+          list.replaceChildren(node('li', '', {}));
+          list.firstChild.append(root.AdminUI.emptyState({
+            message: '尚未建立庫存批次。',
+            hint: '試劑到貨後，先在下方登記到貨入庫。',
+            actionLabel: '登記到貨入庫',
+            onAction: () => lot.focus()
+          }));
+        }
       } catch {
         if (isCurrent() && ticket === run) listing.textContent = '無法載入庫存，請稍後重試。';
       }

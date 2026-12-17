@@ -13,13 +13,15 @@
 
   // Map backend errors to plain language; keep the code for support.
   function errorText(error) {
-    const message = String(error?.message || '');
-    const known = error?.code === '22023' || /not available for check-in/i.test(message)
-      ? '此活動場次目前無法建立簽到入口，請確認活動日期與場次是否正確。'
-      : error?.code === '42501' ? '沒有權限執行這個操作。'
-      : error?.code === '23505' ? '資料重複，請確認是否已建立過。'
-      : '操作未成功，請稍後再試。';
-    return error?.code ? `${known}（代碼 ${error.code}）` : known;
+    if (/not available for check-in/i.test(String(error?.message || ''))) {
+      const text = '此活動場次目前無法建立簽到入口，請確認活動日期與場次是否正確。';
+      return error?.code ? `${text}（代碼 ${error.code}）` : text;
+    }
+    const known = root.AdminUI.errorText(error, {
+      '22023': '此活動場次目前無法建立簽到入口，請確認活動日期與場次是否正確。',
+      '23505': '資料重複，請確認是否已建立過。'
+    });
+    return error?.code && !known.includes('代碼') ? `${known}（代碼 ${error.code}）` : known;
   }
 
   async function run(output, task, success) {
@@ -119,12 +121,31 @@
       }
       const previous = events.value;
       eventRows = new Map(titles.data.map(row => [row.id, row]));
-      events.replaceChildren(...titles.data.map(row => node('option', row.title, { value: row.id })));
+      // Upcoming events first (soonest on top), past events after.
+      const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Taipei' });
+      const sorted = [...titles.data].sort((a, b) => {
+        const aPast = (a.event_end || a.event_start || '') < today;
+        const bPast = (b.event_end || b.event_start || '') < today;
+        if (aPast !== bPast) return aPast ? 1 : -1;
+        return aPast
+          ? String(b.event_start || '').localeCompare(String(a.event_start || ''))
+          : String(a.event_start || '9999').localeCompare(String(b.event_start || '9999'));
+      });
+      events.replaceChildren(...sorted.map(row => node('option',
+        `${row.event_start ? `${row.event_start} ` : ''}${row.title}${(row.event_end || row.event_start || '') < today ? '（已結束）' : ''}`,
+        { value: row.id })));
       if (eventRows.has(previous)) events.value = previous;
       if (!opens.value) applyDefaults(true);
       const names = new Map(titles.data.map(row => [row.id, row.title]));
       const sessionOf = new Map(sessions.data.map(row => [row.id, row]));
-      list.replaceChildren(...sessions.data.map(session => {
+      if (!sessions.data.length) {
+        list.replaceChildren(root.AdminUI.emptyState({
+          message: '尚未建立任何簽到入口。',
+          hint: '選好活動與場次日期後按「建立／更新簽到入口」，QR Code 會直接顯示在這裡。',
+          actionLabel: '建立簽到入口',
+          onAction: () => events.focus()
+        }));
+      } else list.replaceChildren(...sessions.data.map(session => {
         const item = node('li', `${names.get(session.series_id) || '活動'} ${session.occurrence_date}${session.is_valid ? '' : '（場次已變更，請重新設定簽到入口）'}`);
         const url = new URL('../checkin/', document.baseURI);
         url.searchParams.set('t', session.entry_token);
@@ -139,6 +160,7 @@
         item.append(sub, deletionButton(() => [...sub.querySelectorAll('input:checked')].map(box => box.value), () => reasonInput.value, '申請刪除勾選紀錄'));
         return item;
       }));
+      return sessions.data;
 
       const pendingIds = new Set(requests.data.flatMap(row => row.record_ids));
       const dueRows = due.data.filter(row => !pendingIds.has(row.id));
@@ -159,7 +181,7 @@
 
       if (can(profile, 'staff.manage')) {
         const others = requests.data.filter(row => row.requested_by !== profile.user_id);
-        if (tabLabel) tabLabel.textContent = others.length ? `簽到文件（${others.length}）` : '簽到文件';
+        if (tabLabel) tabLabel.textContent = others.length ? `簽到與文件（${others.length}）` : '簽到與文件';
         approvals.replaceChildren(...requests.data.map(row => {
           const mine = row.requested_by === profile.user_id;
           const item = node('li', `${row.record_ids.length} 筆｜${row.reason}${mine ? '｜由您申請，須由另一位管理員簽核' : ''}`);
@@ -176,15 +198,32 @@
         }));
       }
     }
+    const created = node('div', '', { className: 'attendance-created', hidden: true });
     form.addEventListener('submit', async event => {
       event.preventDefault();
-      if (await run(output, () => client().rpc('open_attendance_session', {
-        p_series_id: events.value, p_date: date.value, p_opens_at: local(opens.value), p_closes_at: local(closes.value)
-      }), '簽到入口已更新。')) load();
+      const seriesId = events.value;
+      const occurrence = date.value;
+      if (!await run(output, () => client().rpc('open_attendance_session', {
+        p_series_id: seriesId, p_date: occurrence, p_opens_at: local(opens.value), p_closes_at: local(closes.value)
+      }), '簽到入口已建立／更新，QR Code 在下方。')) return;
+      const sessions = await load();
+      const session = (sessions || []).find(row => row.series_id === seriesId && row.occurrence_date === occurrence);
+      if (!session) return;
+      const url = new URL('../checkin/', document.baseURI);
+      url.searchParams.set('t', session.entry_token);
+      const copy = root.AdminUI.Button({ label: '複製簽到連結', onClick: async () => {
+        try { await navigator.clipboard.writeText(url.href); output.textContent = '✓ 已複製簽到連結'; }
+        catch { output.textContent = url.href; }
+      } });
+      created.replaceChildren(
+        node('p', `✓ ${eventRows.get(seriesId)?.title || '活動'} ${occurrence} 簽到入口已就緒：`),
+        node('a', url.href, { href: url.href }), qrCanvas(url.href), copy);
+      created.hidden = false;
+      created.scrollIntoView({ block: 'nearest' });
     });
     section.append(node('h3', '電子簽到'),
       node('p', '紀錄預設保存三年；刪除須經另一位管理員簽核。', { className: 'admin-section-note' }),
-      form, labelled('申請刪除原因（勾選紀錄後申請刪除時填寫）', reasonInput), list,
+      form, created, labelled('申請刪除原因（勾選紀錄後申請刪除時填寫）', reasonInput), list,
       node('h4', '即將到期的簽到紀錄'),
       node('p', '到期不會自動刪除。', { className: 'admin-section-note' }), expiring);
     if (can(profile, 'staff.manage')) section.append(node('h4', '待簽核刪除申請'), approvals);
@@ -656,12 +695,16 @@
     function reset(profile) {
       panel.replaceChildren();
       if (can(profile, 'site_content.manage')) {
+        panel.append(root.AdminUI.panelHeader({
+          title: '簽到與文件',
+          description: '建立活動簽到入口（QR Code）、管理簽到紀錄與衛生局文件簽署。'
+        }));
         sessionsSection(panel, profile);
         const refreshSigned = signedSection(panel, profile);
         documentsSection(panel, profile, refreshSigned);
         if (can(profile, 'staff.manage')) stampSection(panel);
         // Sticky sub-navigation for the long attendance page (mobile).
-        const subnav = node('nav', '', { className: 'attendance-subnav', ariaLabel: '簽到文件子導覽' });
+        const subnav = node('nav', '', { className: 'attendance-subnav', ariaLabel: '簽到與文件子導覽' });
         [...(panel.querySelectorAll ? panel.querySelectorAll('h3') : [])].forEach((heading, index) => {
           heading.id = heading.id || `attendance-section-${index}`;
           heading.tabIndex = -1;

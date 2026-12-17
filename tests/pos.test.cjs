@@ -64,7 +64,8 @@ function posHarness(options = {}) {
     tag, children: [], events: {},
     append(...children) { this.children.push(...children); },
     replaceChildren(...children) { this.children = children; },
-    addEventListener(type, handler) { this.events[type] = handler; }
+    addEventListener(type, handler) { this.events[type] = handler; },
+    setAttribute() {}
   });
   const panel = element('section');
   const pending = [];
@@ -95,6 +96,7 @@ function posHarness(options = {}) {
   };
   const window = { questionnaireSupabase: db, PosModel: model, print() { printing = classes.has('pos-print'); } };
   let uuid = 0;
+  vm.runInNewContext(read('assets/js/admin-ui.js'), { document, window });
   vm.runInNewContext(read('assets/js/admin-pos.js'), { document, window, crypto: { randomUUID: () => `request-${++uuid}` } });
   events.DOMContentLoaded();
   events['staff-profile-ready']({ detail: { account_role: 'administrator', approval_status: 'approved', privacy_consent_at: 'now' } });

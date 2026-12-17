@@ -66,8 +66,8 @@ test('nested padding reduced on mobile', () => {
 
 test('round 3: nav labels single line, drawer keeps primaries visible, toggle row hidden', () => {
   const html = read('pages/admin/index.html');
-  assert.match(html, /admin-tab-label">新聞活動</);
-  assert.match(html, /admin-tab-label">簽到文件</);
+  assert.match(html, /admin-tab-label">新聞與活動</);
+  assert.match(html, /admin-tab-label">簽到與文件</);
   assert.match(html, /aria-label="新聞與活動"/);
   const css = read('assets/css/admin-mobile.css');
   assert.match(css, /\.admin-nav \.admin-nav-toggle \{ display: none; \}/);

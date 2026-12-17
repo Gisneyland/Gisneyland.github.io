@@ -5,9 +5,9 @@
   const model = root.PosModel;
   const money = value => `$${Number(value || 0).toLocaleString('zh-TW')}`;
 
-  const errorText = error => ({
-    '42501': '沒有權限', '23505': '已有進行中的班次', P0002: '找不到資料'
-  }[error.code] || (/Insufficient stock/.test(error.message) ? '庫存不足' : /Open your own shift/.test(error.message) ? '請先開班' : error.message));
+  const errorText = error => (/Insufficient stock/.test(error?.message || '') ? '庫存不足'
+    : /Open your own shift/.test(error?.message || '') ? '請先開班'
+    : root.AdminUI.errorText(error, { '23505': '已有進行中的班次', P0002: '找不到資料' }));
 
   async function load(panel, profile, isCurrent, reload, notice) {
     const db = client();
@@ -16,7 +16,10 @@
     if (!isCurrent()) return;
     const status = node('span', '', { role: 'status' });
     const say = text => { status.textContent = text; };
-    const head = node('h2', '義賣收銀');
+    const head = root.AdminUI.panelHeader({
+      title: '義賣收銀',
+      description: '義賣攤位開班、結帳與結班；現金捐款請到「現金與付款紀錄」登記。'
+    });
     const guide = node('div', '', { className: 'pos-row' });
     guide.append(...model.GUIDE.map(step => { const chip = node('span', '', { className: 'pos-chip' }); chip.append(icon(step.icon), node('span', step.text)); return chip; }));
 

@@ -71,6 +71,7 @@ function fixture(admin = true, extraLots = [], options = {}) {
     ResourceCenterModel: require('../assets/js/resource-center-model.js'),
     StaffAccess: { canAccess: (_, permission) => permission === 'inventory.manage' }
   };
+  vm.runInNewContext(fs.readFileSync('assets/js/admin-ui.js', 'utf8'), { window, document });
   vm.runInNewContext(source, { window, document, localStorage: { getItem: () => null, setItem() {} } });
   document.events.DOMContentLoaded();
   document.events['staff-profile-ready']({ detail: {

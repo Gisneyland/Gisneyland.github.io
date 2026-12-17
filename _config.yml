@@ -16,3 +16,4 @@ exclude:
   - supabase/
   - tests/
   - scripts/
+  - docs/
