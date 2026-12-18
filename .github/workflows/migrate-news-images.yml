@@ -1,0 +1,53 @@
+name: Migrate news images
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install pillow requests
+      - name: Download and compress images
+        run: |
+          set +e
+          python3 scripts/migrate-news-images/download_news_images.py \
+            scripts/migrate-news-images/image-migration-inventory.csv . \
+            | tee migrate-log.txt
+          {
+            echo "## 圖片遷移結果"
+            echo '```'
+            tail -n 30 migrate-log.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit 0
+      - name: Commit images to branch and open PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/images/news
+          if git diff --cached --quiet; then
+            echo "no images to commit"
+            exit 1
+          fi
+          git checkout -b feat/news-images-repo
+          git commit -m "feat(images): migrate legacy news images into repo"
+          git push --force origin feat/news-images-repo
+          if gh pr view feat/news-images-repo --json url >/dev/null 2>&1; then
+            echo "PR exists: $(gh pr view feat/news-images-repo --json url -q .url)"
+          else
+            gh pr create --base main --head feat/news-images-repo --title "feat(images): 舊站新聞圖片遷移進 repo" --body "由 workflow Migrate news images 自動產生。合併部署後再批次更新 DB 文章圖片連結。"
+          fi
