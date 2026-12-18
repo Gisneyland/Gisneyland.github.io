@@ -37,6 +37,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const urlInput = document.getElementById('site-content-url');
   const discussionInput = document.getElementById('site-content-discussion');
   const publishedInput = document.getElementById('site-content-published');
+  const screeningMapInput = document.getElementById('site-content-screening-map');
+  const screeningMapHint = document.getElementById('site-content-screening-map-hint');
   const filterSelect = document.getElementById('site-content-filter');
   const saveButton = contentForm.querySelector('[type="submit"]');
   const model = window.SiteCalendarModel;
@@ -100,8 +102,20 @@ document.addEventListener('DOMContentLoaded', () => {
       else initializeCalendar();
     });
   }));
-  contentForm.addEventListener('input', () => { editorDirty = true; });
-  contentForm.addEventListener('change', () => { editorDirty = true; });
+  contentForm.addEventListener('input', () => { editorDirty = true; updateScreeningMapHint(); });
+  contentForm.addEventListener('change', () => { editorDirty = true; updateScreeningMapHint(); });
+
+  // The screening-map toggle only takes effect with coordinates; warn
+  // (without blocking save) when staff turned it on but has not picked a
+  // place yet, so the session does not silently stay off the map.
+  function updateScreeningMapHint() {
+    if (!screeningMapInput || !screeningMapHint) return;
+    const latitude = document.getElementById('event-location-latitude')?.value;
+    const longitude = document.getElementById('event-location-longitude')?.value;
+    const hasCoordinates = latitude !== '' && longitude !== ''
+      && Number.isFinite(Number(latitude)) && Number.isFinite(Number(longitude));
+    screeningMapHint.hidden = !(contentType.value === 'event' && screeningMapInput.checked && !hasCoordinates);
+  }
   document.getElementById('close-site-content-editor').addEventListener('click', () => closeContentEditor());
   contentEditor.addEventListener('cancel', event => {
     event.preventDefault();
@@ -201,7 +215,7 @@ document.addEventListener('DOMContentLoaded', () => {
       for (let offset = 0; ; offset += 500) {
         // Explicit columns only: created_by is not readable via column grants.
         const { data, error } = await supabase.from('site_content')
-          .select('id, content_type, title, category, summary, body, body_format, url, discussion_urls, location, event_start, event_end, is_published, published_at, created_at, updated_at, is_all_day, event_start_at, event_end_at, location_latitude, location_longitude, recurrence_frequency, recurrence_weekdays, recurrence_ordinal, recurrence_weekday, recurrence_until')
+          .select('id, content_type, title, category, summary, body, body_format, url, discussion_urls, location, event_start, event_end, is_published, published_at, created_at, updated_at, is_all_day, event_start_at, event_end_at, location_latitude, location_longitude, recurrence_frequency, recurrence_weekdays, recurrence_ordinal, recurrence_weekday, recurrence_until, show_on_screening_map')
           .order('created_at', { ascending: false }).order('id', { ascending: false }).range(offset, offset + 499);
         if (error) throw error;
         loaded.push(...(data || []));
@@ -1186,6 +1200,7 @@ document.addEventListener('DOMContentLoaded', () => {
     urlInput.value = record.url || '';
     discussionInput.value = (record.discussion_urls || []).join('\n');
     publishedInput.checked = series ? series.is_published : record.is_published;
+    screeningMapInput.checked = Boolean(record.show_on_screening_map);
     eventPlace.load(record);
     updateEventFields();
     formStatus.hidden = true;
@@ -1224,6 +1239,7 @@ document.addEventListener('DOMContentLoaded', () => {
     repeatWeekly.querySelectorAll('input').forEach(input => { input.disabled = repeatWeekly.hidden; });
     repeatOrdinal.disabled = !repeats || repeatSelect.value !== 'monthly';
     repeatUntil.disabled = !repeats;
+    updateScreeningMapHint();
     if (isEvent && contentEditor.open) window.requestAnimationFrame(() => eventPlace.show());
   }
 
@@ -1298,6 +1314,7 @@ document.addEventListener('DOMContentLoaded', () => {
       ...coordinates,
       ...recurrence,
       location: isEvent ? locationInput.value.trim() : '',
+      show_on_screening_map: isEvent && screeningMapInput.checked,
       is_published: isPublished,
       published_at: isPublished ? existing?.published_at || new Date().toISOString() : null,
       updated_at: new Date().toISOString()

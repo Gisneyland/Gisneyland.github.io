@@ -14,7 +14,7 @@ const readableColumns = [
   'is_published', 'published_at', 'created_at', 'updated_at', 'is_all_day',
   'event_start_at', 'event_end_at', 'location_latitude', 'location_longitude',
   'recurrence_frequency', 'recurrence_weekdays', 'recurrence_ordinal',
-  'recurrence_weekday', 'recurrence_until'
+  'recurrence_weekday', 'recurrence_until', 'show_on_screening_map'
 ];
 
 function selectColumns(source) {
@@ -36,16 +36,29 @@ test('site_content read grants exclude created_by', () => {
   assert.match(migration, /revoke select on table public\.site_content from anon, authenticated;/);
   const grant = migration.match(/grant select \(([^)]+)\) on table public\.site_content/);
   assert.ok(grant, 'migration must grant column-level select');
+  // The 202612170001 grant predates show_on_screening_map; the later
+  // migration grants exactly that one extra column.
   assert.deepEqual(
     grant[1].split(',').map(column => column.trim()).filter(Boolean),
-    readableColumns
+    readableColumns.filter(column => column !== 'show_on_screening_map')
+  );
+
+  const flagMigration = read('supabase/migrations/202612180007_screening_map_event_flag.sql');
+  assert.match(flagMigration, /add column if not exists show_on_screening_map boolean not null default false/);
+  const flagGrant = flagMigration.match(/grant select \(([^)]+)\)\s+on table public\.site_content/);
+  assert.ok(flagGrant, 'screening-map migration must grant column-level select');
+  assert.deepEqual(
+    flagGrant[1].split(',').map(column => column.trim()).filter(Boolean),
+    ['show_on_screening_map']
   );
 
   const schema = read('supabase/schema.sql');
   assert.doesNotMatch(schema, /grant select on table public\.site_content/);
+  assert.match(schema, /show_on_screening_map boolean not null default false/);
   const schemaGrant = schema.match(/grant select \(([^)]+)\) on table public\.site_content/);
   assert.ok(schemaGrant, 'schema.sql must grant column-level select');
   assert.ok(!schemaGrant[1].includes('created_by'));
+  assert.ok(schemaGrant[1].includes('show_on_screening_map'));
 });
 
 test('screening places data uses aliases and list sources', () => {

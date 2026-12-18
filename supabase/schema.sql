@@ -250,6 +250,9 @@ create table if not exists public.site_content (
   location text not null default '',
   event_start date,
   event_end date,
+  -- Staff opt-in: activity offers screening and may appear on the public
+  -- screening map (migration 202612180007).
+  show_on_screening_map boolean not null default false,
   is_published boolean not null default false,
   published_at timestamptz,
   created_by uuid references auth.users(id) on delete set null,
@@ -260,6 +263,10 @@ create table if not exists public.site_content (
     or (event_start is not null and (event_end is null or event_end >= event_start))
   )
 );
+
+-- For databases created before 202612180007; no-op on fresh installs.
+alter table public.site_content
+  add column if not exists show_on_screening_map boolean not null default false;
 
 create index if not exists site_content_public_events_idx
   on public.site_content (event_start, event_end)
@@ -277,7 +284,7 @@ revoke all on table public.site_content from anon, authenticated;
 grant select (
   id, content_type, title, category, summary, body, body_format, url,
   discussion_urls, location, event_start, event_end, is_published,
-  published_at, created_at, updated_at
+  published_at, created_at, updated_at, show_on_screening_map
 ) on table public.site_content to anon, authenticated;
 grant insert, update, delete on table public.site_content to authenticated;
 

@@ -16,7 +16,7 @@ async function fetchPublishedContent(contentType) {
   // not granted for public reads (see the site_content audit privacy migration).
   let query = window.questionnaireSupabase
     .from('site_content')
-    .select('id, content_type, title, category, summary, body, body_format, url, discussion_urls, location, event_start, event_end, is_published, published_at, created_at, updated_at, is_all_day, event_start_at, event_end_at, location_latitude, location_longitude, recurrence_frequency, recurrence_weekdays, recurrence_ordinal, recurrence_weekday, recurrence_until')
+    .select('id, content_type, title, category, summary, body, body_format, url, discussion_urls, location, event_start, event_end, is_published, published_at, created_at, updated_at, is_all_day, event_start_at, event_end_at, location_latitude, location_longitude, recurrence_frequency, recurrence_weekdays, recurrence_ordinal, recurrence_weekday, recurrence_until, show_on_screening_map')
     .eq('content_type', contentType)
     .eq('is_published', true);
 
