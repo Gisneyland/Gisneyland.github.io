@@ -399,7 +399,7 @@
       if (Array.isArray(stored.rules) || rules.length) rules.forEach(rule => createScreeningPlanRule(rule));
       else createScreeningPlanRule();
       setScreeningPlanDisabled(!canEdit);
-      screeningPlanOutlookKey = '';
+      ctx.screeningOutlookKey = '';
       renderNextScreeningSlot(ctx.savedScreeningPreferences);
       publishScreeningPlanToCalendar(user);
     }

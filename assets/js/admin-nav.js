@@ -102,9 +102,18 @@
     arrangeTabs();
     wide.addEventListener('change', arrangeTabs);
     const syncMore = () => {
-      const activeSecondary = [...nav.querySelectorAll('.admin-tab:not([data-nav-primary])')]
+      const secondaries = [...nav.querySelectorAll('.admin-tab:not([data-nav-primary])')];
+      const activeSecondary = secondaries
         .some(tab => tab.getAttribute('aria-selected') === 'true');
       more.classList.toggle('has-active', activeSecondary);
+      // No visible secondary tab (permission hiding) means an empty
+      // drawer; hide "更多" instead of opening a blank sheet.
+      const hasVisibleSecondary = secondaries.some(tab => !tab.hidden);
+      more.hidden = !hasVisibleSecondary;
+      if (!hasVisibleSecondary && nav.classList.contains('is-more-open')) {
+        nav.classList.remove('is-more-open');
+        more.setAttribute('aria-expanded', 'false');
+      }
     };
     more.addEventListener('click', () => {
       const open = nav.classList.toggle('is-more-open');

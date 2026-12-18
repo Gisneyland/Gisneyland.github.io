@@ -888,7 +888,10 @@ document.addEventListener('DOMContentLoaded', () => {
     signOutButton.hidden = false;
     openQuestionnaireButton.hidden = false;
     ctx.activeUser = session.user;
-    ctx.loadRecordsColumns();
+    // Non-critical panel setup must never block the permission gate
+    // below: a throw here once left every tab in its initial hidden
+    // state, so the nav showed only 篩檢分析/設定 and an empty drawer.
+    try { ctx.loadRecordsColumns(); } catch (error) { console.warn(error); }
     const pendingEmail = ctx.activeUser.new_email || '';
     accountNicknameInput.value = profile.nickname || ctx.activeUser.user_metadata?.nickname || '';
     accountEmailInput.value = pendingEmail || ctx.activeUser.email || '';
@@ -903,7 +906,9 @@ document.addEventListener('DOMContentLoaded', () => {
       ? `目前登入：${ctx.activeUser.email}${pendingEmail ? `（待確認：${pendingEmail}）` : ''}`
       : '已登入管理員';
     accountProfileStatus.hidden = true;
-    ctx.loadScreeningPlan(ctx.activeUser, profile.approval_status === 'approved' && Boolean(profile.privacy_consent_at));
+    try {
+      ctx.loadScreeningPlan(ctx.activeUser, profile.approval_status === 'approved' && Boolean(profile.privacy_consent_at));
+    } catch (error) { console.warn(error); }
 
     const hasConsent = Boolean(profile.privacy_consent_at);
     const isApproved = profile.approval_status === 'approved';
