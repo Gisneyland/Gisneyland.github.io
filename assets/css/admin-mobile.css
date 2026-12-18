@@ -1,3 +1,6 @@
+/* Short nav labels are mobile-only (see max-width block below). */
+.admin-tab-label-short { display: none; }
+
 /* Admin mobile readability layer (issue #65 round 2), loaded last.
    Fixes: stats 3-col squeeze, table scroll burden, undefined vb-*
    classes, multi-column grids, tiny text, nested padding.
@@ -137,6 +140,11 @@
     white-space: nowrap; font-size: var(--text-xs); line-height: 1.15;
     max-width: 100%; overflow: hidden; text-overflow: ellipsis;
   }
+  /* Bottom bar shows four-character short labels （簽到文件/新聞活動）;
+     full names stay in aria-label and on desktop/drawer. Five-character
+     labels ellipsized in live testing even at 540px. */
+  .admin-nav .admin-tabs .admin-tab-label-full { display: none; }
+  .admin-nav .admin-tabs .admin-tab-label-short { display: inline; }
   /* More drawer: independent sheet overlaying above the bottom bar.
      Secondary tabs live in .admin-nav-sheet (admin-nav.js); the primary
      row is never part of drawer layout, so it cannot be squeezed. */
@@ -160,7 +168,7 @@
 @media (max-width: 380px) {
   /* Five bottom tabs at 320px: smaller label/icon, tighter padding. */
   .admin-nav .admin-tab, .admin-nav .admin-nav-more { padding-inline: 0.1rem; }
-  /* Five-character primary labels （新聞與活動/簽到與文件） fit at 320px. */
+  /* Four-character short labels fit five bottom tabs at 320px. */
   .admin-nav .admin-tab-label { font-size: 0.68rem; letter-spacing: -0.03em; }
   .admin-nav .admin-tab .material-icons,
   .admin-nav .admin-nav-more .material-icons { font-size: 1.25rem; }
