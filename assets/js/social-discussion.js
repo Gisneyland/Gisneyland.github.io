@@ -83,6 +83,15 @@
         loadMastodon(item, list, status);
       } else if (item.kind === 'link') {
         block.append(externalLink(item.url, `前往討論：${item.host}`));
+      } else if (item.kind === 'facebook') {
+        // 依容器實際寬度產生 plugin width/height，避免窄版截斷圖片與互動列。
+        const embed = Model.facebookEmbed(item.url, container.clientWidth);
+        const iframe = frame(embed.src, 'Facebook 貼文', 'sd-frame sd-frame-facebook');
+        iframe.width = embed.width;
+        iframe.height = embed.height;
+        iframe.style.height = `${embed.height}px`;
+        block.append(iframe);
+        block.append(externalLink(item.url, '在 Facebook 查看完整討論'));
       } else {
         block.append(frame(item.src, `${LABELS[item.kind]} 貼文`, `sd-frame sd-frame-${item.kind}`));
         block.append(externalLink(item.url, item.kind === 'youtube' ? '在 YouTube 查看留言' : `在 ${LABELS[item.kind]} 查看完整討論`));

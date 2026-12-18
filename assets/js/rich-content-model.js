@@ -110,6 +110,21 @@
     return urls;
   }
 
+  // Facebook 貼文內嵌：plugin 需明確 width/height，否則 iframe 預設高度會截斷
+  // 圖片與讚/留言列。依容器寬度（350–500，plugin 支援範圍）估高：
+  // 圖片約等寬 + 標頭/內文/互動列約 300px，寧可留白也不要截斷。
+  function facebookEmbed(value, containerWidth) {
+    const url = parseUrl(value);
+    if (!url) return null;
+    const width = Math.max(350, Math.min(500, Math.round(Number(containerWidth) || 500)));
+    const height = width + 300;
+    return {
+      width,
+      height,
+      src: `https://www.facebook.com/plugins/post.php?href=${encodeURIComponent(url.href)}&width=${width}&height=${height}&show_text=true`
+    };
+  }
+
   // 辨識社群貼文連結；回傳 { kind, url, ... }，kind: mastodon | facebook | twitter | youtube | link
   function classifyDiscussion(value) {
     const url = parseUrl(value);
@@ -119,7 +134,7 @@
     const status = url.pathname.match(/^\/(?:@[\w.-]+|users\/[\w.-]+\/statuses)\/(\d{5,25})\/?$/);
     if (status && host !== 'twitter.com' && host !== 'x.com') return { ...base, kind: 'mastodon', id: status[1] };
     if (/(^|\.)facebook\.com$/.test(host) || host === 'fb.com' || host === 'fb.watch') {
-      return { ...base, kind: 'facebook', src: `https://www.facebook.com/plugins/post.php?href=${encodeURIComponent(url.href)}&width=500&show_text=true` };
+      return { ...base, kind: 'facebook', src: facebookEmbed(url.href, 500).src };
     }
     const tweet = url.pathname.match(/^\/[\w]+\/status\/(\d{5,25})/);
     if ((host === 'twitter.com' || host === 'x.com') && tweet) {
@@ -475,7 +490,7 @@
 
   return {
     FORMATS, FONTS, FONT_LABELS, SIZES, SIZE_LABELS, CALLOUTS, CHART_TYPES, MAX_CHART_LABELS, MAX_CHART_SERIES,
-    MAX_DISCUSSIONS, parseDiscussionUrls, classifyDiscussion, escapeHtml, unescapeHtml, safeStyle, embedFor, siteEmbedUrl, markdownToHtml, toHtml, toPlainText,
+    MAX_DISCUSSIONS, parseDiscussionUrls, classifyDiscussion, facebookEmbed, escapeHtml, unescapeHtml, safeStyle, embedFor, siteEmbedUrl, markdownToHtml, toHtml, toPlainText,
     buildMarkdownTable, buildHtmlTable, parseMarkdownTable, parseHtmlTable, locateTable, parseChart, chartSvg
   };
 });
