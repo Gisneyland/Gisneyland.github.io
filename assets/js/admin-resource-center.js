@@ -14,8 +14,10 @@
     return !error;
   }
 
-  // Chip list: tap toggles enabled, so retiring never deletes referenced rows.
-  function chips(rows, table, key, labelOf, reload, status, run, colorOf) {
+  // Chip list: tap toggles enabled, so retiring never deletes referenced
+  // rows. editOf(row), when given, adds a separate edit button so the
+  // toggle tap target stays unambiguous.
+  function chips(rows, table, key, labelOf, reload, status, run, colorOf, editOf) {
     const wrap = node('div');
     wrap.append(...rows.map(row => {
       const chip = node('button', '', { type: 'button', className: `rc-chip${row.enabled ? '' : ' off'}`, title: row.enabled ? '點一下停用' : '點一下啟用' });
@@ -24,7 +26,10 @@
       chip.addEventListener('click', async () => {
         if (await run(status, () => client().from(table).update({ enabled: !row.enabled }).eq(key, row[key]))) reload();
       });
-      return chip;
+      if (!editOf) return chip;
+      const item = node('span', '', { className: 'rc-item' });
+      item.append(chip, root.AdminMasterList.editButton(labelOf(row), () => editOf(row)));
+      return item;
     }));
     return wrap;
   }
@@ -32,9 +37,14 @@
   function addForm(fields, submit, status, reload, run) {
     const form = node('form', '', { className: 'rc-add' });
     const inputs = fields.map(field => {
-      const input = field.options
+      const input = field.options || field.groups
         ? node('select', '', {}) : node('input', '', { type: field.type || 'text', placeholder: field.label, maxLength: field.max || 40, required: field.required !== false });
-      if (field.options) field.options.forEach(([value, text]) => input.append(node('option', text, { value })));
+      (field.options || []).forEach(([value, text]) => input.append(node('option', text, { value })));
+      (field.groups || []).forEach(group => {
+        const optgroup = node('optgroup', '', { label: group.label });
+        group.options.forEach(([value, text]) => optgroup.append(node('option', text, { value })));
+        input.append(optgroup);
+      });
       if (field.value) input.value = field.value;
       input.setAttribute('aria-label', field.label);
       return input;
@@ -44,7 +54,8 @@
     form.append(...inputs, button);
     form.addEventListener('submit', async event => {
       event.preventDefault();
-      if (await run(status, () => submit(inputs.map(input => input.value.trim())))) { form.reset(); reload(); }
+      const values = Object.fromEntries(fields.map((field, i) => [field.key, inputs[i].value.trim()]));
+      if (await run(status, () => submit(values))) { form.reset(); reload(); }
     });
     return form;
   }
@@ -119,6 +130,9 @@
       top.append(bar, grid);
     }
 
+    const accountsSection = section('accounts', model.SECTIONS.accounts, 'account_balance');
+    const productsSection = section('products', model.SECTIONS.products, 'inventory_2');
+    const rulesSection = section('rules', model.SECTIONS.rules, 'rule');
     if (isAdmin && !list(accounts.data).length) {
       accountsSection.append(root.AdminUI.emptyState({
         message: '尚無帳戶。', hint: '在下方填帳戶名稱與類型，按「＋」新增第一個帳戶。'
@@ -129,21 +143,82 @@
         message: '尚無產品。', hint: '在下方填產品名稱、單位與類別，按「＋」新增。'
       }));
     }
-    const codeOptions = [['', '科目（選填）'], ...list(codes.data).filter(c => c.enabled).map(c => [c.code, `${c.code} ${c.label}`])];
-    const accountsSection = section('accounts', model.SECTIONS.accounts, 'account_balance');
-    const categoryOptions = productCategories.filter(c => c.enabled).map(c => [c.id, c.label]);
-    const productsSection = section('products', model.SECTIONS.products, 'inventory_2');
-    const rulesSection = section('rules', model.SECTIONS.rules, 'rule');
+
+    // Shared add/edit field definitions per master entity; validation
+    // and payload shaping live in ResourceCenterModel.validateMaster.
+    const codeGroups = rows => model.groupCodes(rows).map(group => ({
+      label: `${group.prefix} ${group.label}`,
+      options: group.codes.map(c => [c.code, `${c.code} ${c.label}${c.enabled ? '' : '（已停用）'}`])
+    }));
+    const enabledCodes = list(codes.data).filter(c => c.enabled);
+    const accountFields = [
+      { key: 'label', label: '帳戶名稱', max: 40 },
+      { key: 'kind', label: '類型', options: Object.entries(KINDS) },
+      { key: 'accounting_code', label: '會計科目（選填）', options: [['', '未指定科目']], groups: codeGroups(enabledCodes), required: false }
+    ];
+    const categoryFields = [
+      { key: 'label', label: '類別名稱', max: 40 },
+      { key: 'color', label: '顏色', type: 'color', value: '#2563eb' }
+    ];
+    const itemFields = [
+      { key: 'label', label: '產品名稱', max: 60 },
+      { key: 'unit', label: '單位', max: 10 },
+      { key: 'category_id', label: '類別', options: productCategories.filter(c => c.enabled).map(c => [c.id, c.label]) },
+      { key: 'price', label: '義賣價（元，空白＝不賣）', type: 'number', max: 6, required: false }
+    ];
+    const materialFields = [
+      { key: 'label', label: '材料名稱', max: 60 },
+      { key: 'kind', label: '種類', options: [['form', '表單'], ['handout', '講義'], ['poster', '海報'], ['other', '其他']] },
+      { key: 'url', label: 'https 連結（選填）', type: 'url', max: 2048, required: false }
+    ];
+    const insertMaster = (entity, table, extra = {}) => values => {
+      const result = model.validateMaster(entity, values);
+      return result.error ? { error: { message: result.error } }
+        : db.from(table).insert({ ...result.payload, ...extra });
+    };
+    const openEdit = (entity, table, key, row, title, fields, note) => {
+      root.AdminUI.editDrawer({
+        title, note,
+        fields: fields.map(field => ({ ...field, value: row[field.key] ?? field.value ?? '' })),
+        onSubmit: async values => {
+          const result = model.validateMaster(entity, values);
+          if (result.error) return result;
+          const ok = await run(status, () => db.from(table).update(result.payload).eq(key, row[key]));
+          if (ok) reload();
+          return ok ? {} : { error: '儲存未成功，可能是名稱重複或沒有權限，請確認後再試。' };
+        }
+      });
+    };
+    const stateText = row => row.enabled ? '啟用' : '停用';
 
     if (isAdmin) {
+      const editAccount = account => openEdit('account', 'finance_accounts', 'id', account,
+        `編輯帳戶：${account.label}`, accountFields);
+      const editCode = code => openEdit('code', 'accounting_codes', 'code', code,
+        `編輯科目：${code.code} ${code.label}`,
+        [{ key: 'label', label: '科目名稱', max: 40 }],
+        `代碼 ${code.code}（${model.versionLabel(code) || '未標版本'}）不可修改：代碼是對外對照的識別，改碼等於換科目；打錯碼請停用後重新新增。`
+        + (code.successor_code ? `117 年度版對應代碼為 ${code.successor_code}，目前未啟用，版本更新時再切換。` : ''));
       accountsSection.append(
-        chips(list(accounts.data), 'finance_accounts', 'id', a => `${a.label}${a.accounting_code ? ` · ${a.accounting_code}` : ''}`, reload, status, run),
+        root.AdminMasterList.create({
+          rows: list(accounts.data),
+          csv: {
+            name: '帳戶', headers: ['帳戶名稱', '類型', '會計科目', '狀態'],
+            rowOf: a => [a.label, KINDS[a.kind] || a.kind, a.accounting_code || '', stateText(a)]
+          },
+          renderBody: rows => chips(rows, 'finance_accounts', 'id',
+            a => `${a.label}${a.accounting_code ? ` · ${a.accounting_code}` : ''}`, reload, status, run, null, editAccount)
+        }),
         ...list(accounts.data).map(account => {
           const form = node('form', '', { className: 'rc-add' });
           const select = node('select', '', { ariaLabel: `${account.label}的會計科目` });
-          const options = [['', '未指定科目'], ...list(codes.data).filter(c => c.enabled || c.code === account.accounting_code)
-            .map(c => [c.code, `${c.code} ${c.label}${c.enabled ? '' : '（已停用）'}`])];
-          options.forEach(([value, label]) => select.append(node('option', label, { value })));
+          select.append(node('option', '未指定科目', { value: '' }));
+          codeGroups(list(codes.data).filter(c => c.enabled || c.code === account.accounting_code))
+            .forEach(group => {
+              const optgroup = node('optgroup', '', { label: group.label });
+              group.options.forEach(([value, label]) => optgroup.append(node('option', label, { value })));
+              select.append(optgroup);
+            });
           select.value = account.accounting_code || '';
           const save = node('button', '儲存科目', { type: 'submit', className: 'admin-button' });
           form.append(node('span', account.label), select, save);
@@ -153,11 +228,34 @@
           });
           return form;
         }),
-        addForm([{ label: '帳戶名稱' }, { label: '類型', options: Object.entries(KINDS) }, { label: '科目', options: codeOptions, required: false }],
-          ([label, kind, code]) => db.from('finance_accounts').insert({ label, kind, accounting_code: code || null }), status, reload, run),
-        chips(list(codes.data), 'accounting_codes', 'code', c => `${c.code} ${c.label}`, reload, status, run),
-        addForm([{ label: '科目代碼', max: 20 }, { label: '科目名稱' }],
-          ([code, label]) => model.validCode(code) ? db.from('accounting_codes').insert({ code: model.normalizeCode(code), label }) : { error: { message: '代碼格式不符' } },
+        addForm(accountFields, insertMaster('account', 'finance_accounts'), status, reload, run),
+        node('p', '會計科目依商業會計項目表 112 年度版；117 年度版對照科目已保留、未啟用，版本更新時再切換。',
+          { className: 'admin-muted rc-version-note' }),
+        root.AdminMasterList.create({
+          rows: list(codes.data),
+          csv: {
+            name: '會計科目', headers: ['科目代碼', '科目名稱', '版本', '117版對應代碼', '狀態'],
+            rowOf: c => [c.code, c.label, model.versionLabel(c), c.successor_code || '', stateText(c)]
+          },
+          renderBody: rows => {
+            const wrap = node('div');
+            wrap.append(...model.groupCodes(rows).map(group => {
+              const details = node('details', '', { className: 'rc-code-group', open: true });
+              details.append(node('summary', `${group.prefix} ${group.label}（${group.codes.length}）`));
+              details.append(chips(group.codes, 'accounting_codes', 'code',
+                c => `${c.code} ${c.label}`, reload, status, run, null, editCode));
+              return details;
+            }));
+            return wrap;
+          }
+        }),
+        addForm([{ key: 'code', label: '科目代碼', max: 20 }, { key: 'label', label: '科目名稱', max: 40 }],
+          values => {
+            if (!model.validCode(values.code)) return { error: { message: '代碼格式不符' } };
+            const result = model.validateMaster('code', values);
+            return result.error ? { error: { message: result.error } }
+              : db.from('accounting_codes').insert({ code: model.normalizeCode(values.code), ...result.payload });
+          },
           status, reload, run));
       rulesSection.append(...list(rules.data).map(rule => {
         const label = node('label', '', { className: 'rc-chip' });
@@ -175,17 +273,31 @@
       }));
     }
     if (canProduct) {
+      const categoryName = id => productCategories.find(c => c.id === id)?.label || '';
+      const editCategory = category => openEdit('category', 'resource_categories', 'id', category,
+        `編輯類別：${category.label}`, categoryFields);
+      const editItem = item => openEdit('item', 'catalog_items', 'id', item,
+        `編輯產品：${item.label}`, itemFields);
       productsSection.append(
-        chips(productCategories, 'resource_categories', 'id', c => c.label, reload, status, run, c => c.color),
-        addForm([{ label: '類別名稱' }, { label: '顏色', type: 'color', value: '#2563eb' }],
-          ([label, color]) => db.from('resource_categories').insert({ domain: 'product', label, color }), status, reload, run),
-        chips(list(items.data), 'catalog_items', 'id', i => `${i.label}（${i.unit}）${i.sellable ? ` $${i.price}` : ''}`, reload, status, run),
-        addForm([{ label: '產品名稱', max: 60 }, { label: '單位', max: 10 }, { label: '類別', options: categoryOptions }, { label: '義賣價（元，空白＝不賣）', type: 'number', max: 6, required: false }],
-          ([label, unit, category, price]) => {
-            const sell = price !== '' && Number.isInteger(Number(price)) && Number(price) >= 0 && Number(price) <= 999999;
-            return price !== '' && !sell ? { error: { message: '價格需為 0–999999 整數' } }
-              : db.from('catalog_items').insert({ label, unit, category_id: category, ...(sell ? { price: Number(price), sellable: true } : {}) });
-          }, status, reload, run));
+        root.AdminMasterList.create({
+          rows: productCategories,
+          csv: {
+            name: '產品類別', headers: ['類別名稱', '顏色', '狀態'],
+            rowOf: c => [c.label, c.color, stateText(c)]
+          },
+          renderBody: rows => chips(rows, 'resource_categories', 'id', c => c.label, reload, status, run, c => c.color, editCategory)
+        }),
+        addForm(categoryFields, insertMaster('category', 'resource_categories', { domain: 'product' }), status, reload, run),
+        root.AdminMasterList.create({
+          rows: list(items.data),
+          csv: {
+            name: '產品', headers: ['產品名稱', '單位', '類別', '義賣價', '狀態'],
+            rowOf: i => [i.label, i.unit, categoryName(i.category_id), i.sellable ? i.price : '', stateText(i)]
+          },
+          renderBody: rows => chips(rows, 'catalog_items', 'id',
+            i => `${i.label}（${i.unit}）${i.sellable ? ` $${i.price}` : ''}`, reload, status, run, null, editItem)
+        }),
+        addForm(itemFields, insertMaster('item', 'catalog_items'), status, reload, run));
       const activeItems = list(items.data).filter(item => item.enabled);
       const needsProduct = list(lots.data).filter(lot => !list(items.data).some(item => item.id === lot.catalog_item_id && item.enabled));
       if (needsProduct.length) productsSection.append(node('h3', '指定庫存批次產品'));
@@ -210,13 +322,32 @@
       const events = list(contents.data).filter(c => c.content_type === 'event');
       const news = list(contents.data).filter(c => c.content_type === 'news');
       const profileOf = id => list(profiles.data).find(p => p.content_id === id);
+      const eventCategoryFields = categoryFields.map(field =>
+        field.key === 'color' ? { ...field, value: '#dc2626' } : field);
+      const materialKinds = Object.fromEntries(materialFields[1].options);
       activitiesSection.append(
-        chips(eventCategories, 'resource_categories', 'id', c => c.label, reload, status, run, c => c.color),
-        addForm([{ label: '活動類別' }, { label: '顏色', type: 'color', value: '#dc2626' }],
-          ([label, color]) => db.from('resource_categories').insert({ domain: 'event', label, color }), status, reload, run),
-        chips(list(materials.data), 'activity_materials', 'id', m => m.label, reload, status, run),
-        addForm([{ label: '材料名稱', max: 60 }, { label: '種類', options: [['form', '表單'], ['handout', '講義'], ['poster', '海報'], ['other', '其他']] }, { label: 'https 連結（選填）', type: 'url', max: 2048, required: false }],
-          ([label, kind, url]) => db.from('activity_materials').insert({ label, kind, url: url || null }), status, reload, run));
+        root.AdminMasterList.create({
+          rows: eventCategories,
+          csv: {
+            name: '活動類別', headers: ['類別名稱', '顏色', '狀態'],
+            rowOf: c => [c.label, c.color, stateText(c)]
+          },
+          renderBody: rows => chips(rows, 'resource_categories', 'id', c => c.label, reload, status, run, c => c.color,
+            category => openEdit('category', 'resource_categories', 'id', category,
+              `編輯類別：${category.label}`, eventCategoryFields))
+        }),
+        addForm(eventCategoryFields, insertMaster('category', 'resource_categories', { domain: 'event' }), status, reload, run),
+        root.AdminMasterList.create({
+          rows: list(materials.data),
+          csv: {
+            name: '活動材料', headers: ['材料名稱', '種類', '連結', '狀態'],
+            rowOf: m => [m.label, materialKinds[m.kind] || m.kind, m.url || '', stateText(m)]
+          },
+          renderBody: rows => chips(rows, 'activity_materials', 'id', m => m.label, reload, status, run, null,
+            material => openEdit('material', 'activity_materials', 'id', material,
+              `編輯材料：${material.label}`, materialFields))
+        }),
+        addForm(materialFields, insertMaster('material', 'activity_materials'), status, reload, run));
 
       const eventSelect = node('select', '', { ariaLabel: '選擇活動' });
       events.forEach(e => eventSelect.append(node('option', e.title, { value: e.id })));

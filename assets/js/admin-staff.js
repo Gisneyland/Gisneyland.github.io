@@ -10,6 +10,23 @@ document.addEventListener('DOMContentLoaded', () => {
   const access = window.StaffAccess;
   if (!manager || !list || !client || !access) return;
 
+  // Read-only permission matrix (role x feature), rendered from the
+  // same StaffAccess.PERMISSIONS definitions the checks use, so the
+  // overview can never drift from the actual rules.
+  const matrixBody = document.getElementById('permission-matrix-body');
+  if (matrixBody) {
+    access.PERMISSIONS.forEach(permission => {
+      const row = document.createElement('tr');
+      [permission.label, '✓ 全部', '依勾選', '—'].forEach((text, index) => {
+        const cell = document.createElement(index === 0 ? 'th' : 'td');
+        if (index === 0) cell.scope = 'row';
+        cell.textContent = text;
+        row.append(cell);
+      });
+      matrixBody.append(row);
+    });
+  }
+
   let activeProfile = null;
   let loadVersion = 0;
   refreshButton.addEventListener('click', loadStaff);

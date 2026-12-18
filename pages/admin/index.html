@@ -1153,6 +1153,24 @@ permalink: /admin/
         <p id="staff-list-empty" class="admin-empty" hidden>目前沒有工作人員帳號。可用上方邀請表單邀請第一位工作人員。</p>
         </div>
       </details>
+      <details id="permission-matrix" class="admin-panel admin-disclosure">
+        <summary class="admin-disclosure-summary">
+          <div>
+            <h2>權限矩陣總覽</h2>
+            <p class="admin-muted">唯讀對照：各角色能使用哪些功能，實際授權在上方帳號管理調整。</p>
+          </div>
+          <span class="material-icons notranslate disclosure-chevron" translate="no" aria-hidden="true">expand_more</span>
+        </summary>
+        <div class="admin-disclosure-body">
+          <p class="admin-muted">前提：帳號須經核准並完成個資同意；管理員自動擁有全部權限，篩檢員依逐項勾選，未核准或未同意者一律無權限。</p>
+          <div class="rc-matrix-wrap" role="region" aria-label="權限矩陣，可左右捲動" tabindex="0">
+            <table class="rc-matrix">
+              <thead><tr><th scope="col">功能權限</th><th scope="col">管理員</th><th scope="col">篩檢員</th><th scope="col">未核准／未同意</th></tr></thead>
+              <tbody id="permission-matrix-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </details>
       </section>
   </section>
 </section>

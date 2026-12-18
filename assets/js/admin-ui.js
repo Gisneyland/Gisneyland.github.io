@@ -190,6 +190,124 @@
     });
   }
 
+  // Edit drawer (Filament slide-over pattern): master-data editing
+  // without leaving the list. Full-screen sheet on mobile, right-side
+  // drawer on desktop (admin-dialog.css). Fields share definitions
+  // with the add forms: { key, label, type, options, groups, value,
+  // max, required, hint }. onSubmit(values) resolves { error } to
+  // keep the drawer open with the message, anything else closes it.
+  // Closing with unsaved changes asks before discarding.
+  function editDrawer({ title, note, fields = [], submitLabel = '儲存', onSubmit } = {}) {
+    const dialog = el('dialog', '', 'admin-edit-drawer');
+    dialog.setAttribute('aria-label', title || submitLabel);
+    const form = el('form', '', 'admin-edit-drawer-form');
+    form.noValidate = true;
+    const head = el('div', '', 'admin-edit-drawer-head');
+    head.append(el('h3', title || '編輯'));
+    const close = Button({ label: '✕', className: 'admin-button secondary admin-edit-drawer-close', onClick: () => attemptClose() });
+    close.setAttribute('aria-label', '關閉');
+    head.append(close);
+    form.append(head);
+    if (note) form.append(el('p', note, 'admin-muted'));
+    const inputs = new Map();
+    fields.forEach(field => {
+      const label = el('label', field.label, 'admin-edit-field');
+      let input;
+      if (field.options || field.groups) {
+        input = el('select');
+        (field.options || []).forEach(([value, text]) => {
+          const option = el('option', text); option.value = value; input.append(option);
+        });
+        (field.groups || []).forEach(group => {
+          const optgroup = document.createElement('optgroup');
+          optgroup.label = group.label;
+          group.options.forEach(([value, text]) => {
+            const option = el('option', text); option.value = value; optgroup.append(option);
+          });
+          input.append(optgroup);
+        });
+      } else {
+        input = el('input');
+        input.type = field.type || 'text';
+        if (field.max) input.maxLength = field.max;
+        if (field.type === 'number') { input.min = '0'; input.inputMode = 'numeric'; }
+      }
+      input.value = field.value ?? '';
+      input.setAttribute('aria-label', field.label);
+      inputs.set(field.key, input);
+      label.append(input);
+      if (field.hint) label.append(el('small', field.hint, 'admin-muted'));
+      form.append(label);
+    });
+    const errorLine = el('p', '', 'admin-status-banner is-error');
+    errorLine.setAttribute('role', 'alert');
+    errorLine.hidden = true;
+    const discard = el('div', '', 'admin-edit-drawer-discard');
+    discard.hidden = true;
+    discard.append(el('span', '有未儲存的變更，確定要捨棄嗎？'));
+    const discardYes = Button({ label: '捨棄變更', onClick: () => finish(false) });
+    const discardNo = Button({ label: '繼續編輯', variant: 'primary', onClick: () => { discard.hidden = true; } });
+    discard.append(discardYes, discardNo);
+    const actions = el('div', '', 'admin-confirm-actions');
+    const cancel = Button({ label: '取消', onClick: () => attemptClose() });
+    const save = Button({ label: submitLabel, variant: 'primary', type: 'submit' });
+    actions.append(cancel, save);
+    form.append(errorLine, discard, actions);
+    dialog.append(form);
+    document.body.append(dialog);
+    const initial = () => JSON.stringify([...inputs.values()].map(input => input.value));
+    const initialValues = initial();
+    let done = false;
+    function finish(saved) {
+      if (done) return;
+      done = true;
+      dialog.close();
+      dialog.remove();
+      return saved;
+    }
+    function attemptClose() {
+      if (initial() !== initialValues) { discard.hidden = false; discardYes.focus(); return; }
+      finish(false);
+    }
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      const values = Object.fromEntries([...inputs.entries()].map(([key, input]) => [key, input.value]));
+      save.disabled = true;
+      errorLine.hidden = true;
+      try {
+        const result = await onSubmit(values);
+        if (result?.error) {
+          errorLine.textContent = result.error;
+          errorLine.hidden = false;
+          save.disabled = false;
+          return;
+        }
+        finish(true);
+      } catch {
+        errorLine.textContent = '儲存未成功，請稍後再試。';
+        errorLine.hidden = false;
+        save.disabled = false;
+      }
+    });
+    dialog.addEventListener('cancel', event => { event.preventDefault(); attemptClose(); });
+    dialog.addEventListener('click', event => { if (event.target === dialog) attemptClose(); });
+    dialog.showModal();
+    inputs.values().next().value?.focus();
+    return dialog;
+  }
+
+  // Download text (CSV exports) as a file without a backend round-trip.
+  function downloadText(filename, text, type = 'text/csv;charset=utf-8') {
+    const url = URL.createObjectURL(new Blob([text], { type }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
   // Cross-panel shortcut: switch through the existing tab button so
   // permission/hidden logic in admin.js stays authoritative, then
   // scroll the target section into view.
@@ -270,7 +388,7 @@
   global.AdminUI = {
     el, button, Button, card, definitionList, labelCells, help, closeHelp,
     errorText, panelHeader, emptyState, statusBanner, setStatus,
-    confirmDialog, openPanel, stepGuide,
+    confirmDialog, editDrawer, downloadText, openPanel, stepGuide,
     showStatus, setButtonBusy, materialIcon, loadScript
   };
 })(window);
