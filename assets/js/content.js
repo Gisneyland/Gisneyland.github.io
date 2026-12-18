@@ -67,6 +67,56 @@ function contentPlainText(record) {
   return typeof RichContentModel === 'undefined' ? record.body : RichContentModel.toPlainText(record.body, record.body_format);
 }
 
+function buildNewsCard(record, cardClass) {
+  const article = document.createElement('article');
+  article.className = cardClass;
+
+  const tag = document.createElement('span');
+  tag.className = cardClass === 'news-card' ? 'news-tag' : 'event-tag';
+  tag.textContent = record.category || '最新消息';
+  article.append(tag);
+
+  const dateText = typeof NewsFeedModel !== 'undefined'
+    ? NewsFeedModel.formatPublishedDate(record.published_at || record.created_at)
+    : '';
+  if (dateText) {
+    const time = document.createElement('time');
+    time.className = 'news-date';
+    time.dateTime = record.published_at || record.created_at;
+    time.textContent = dateText;
+    article.append(time);
+  }
+
+  const title = document.createElement('h3');
+  title.textContent = record.title;
+  const summary = document.createElement('p');
+  summary.textContent = record.summary;
+  article.append(title, summary);
+
+  const hasDiscussion = typeof SocialDiscussion !== 'undefined' && record.discussion_urls?.length;
+  if (((record.body && record.body.trim()) || hasDiscussion) && typeof RichContent !== 'undefined') {
+    const details = document.createElement('details');
+    details.className = 'rc-news-more';
+    const toggle = document.createElement('summary');
+    toggle.textContent = '展開詳情';
+    const bodyBox = document.createElement('div');
+    const discussionBox = document.createElement('div');
+    details.append(toggle, bodyBox, discussionBox);
+    details.addEventListener('toggle', () => {
+      if (!details.open || bodyBox.hasChildNodes() || discussionBox.hasChildNodes()) return;
+      if (record.body) RichContent.render(bodyBox, record.body, record.body_format);
+      if (hasDiscussion) SocialDiscussion.render(discussionBox, record.discussion_urls);
+    });
+    article.append(details);
+  }
+
+  if (record.url) {
+    const link = createContentLink(record.url, '閱讀完整內容');
+    if (link) article.append(link);
+  }
+  return article;
+}
+
 function renderNewsFeed(feed, records) {
   feed.replaceChildren();
   const cardClass = feed.dataset.cardClass || 'news-card';
@@ -77,43 +127,82 @@ function renderNewsFeed(feed, records) {
     feed.append(empty);
     return;
   }
+  if (typeof feed.hasAttribute === 'function' && feed.hasAttribute('data-news-masonry') && typeof NewsFeedModel !== 'undefined') {
+    renderMasonryNewsFeed(feed, records, cardClass);
+    return;
+  }
+  records.forEach(record => feed.append(buildNewsCard(record, cardClass)));
+}
 
-  records.forEach(record => {
-    const article = document.createElement('article');
-    article.className = cardClass;
+// News page: category filter chips + masonry columns + batch loading, so
+// hundreds of migrated posts do not render as one endless single column.
+function renderMasonryNewsFeed(feed, records, cardClass) {
+  const model = NewsFeedModel;
+  let activeCategory = model.ALL_CATEGORY;
+  let shown = model.PAGE_SIZE;
 
-    const tag = document.createElement('span');
-    tag.className = cardClass === 'news-card' ? 'news-tag' : 'event-tag';
-    tag.textContent = record.category || '最新消息';
-    const title = document.createElement('h3');
-    title.textContent = record.title;
-    const summary = document.createElement('p');
-    summary.textContent = record.summary;
-    article.append(tag, title, summary);
+  const filterBar = document.createElement('div');
+  filterBar.className = 'news-filter-bar';
+  filterBar.setAttribute('role', 'group');
+  filterBar.setAttribute('aria-label', '依分類篩選新聞');
 
-    const hasDiscussion = typeof SocialDiscussion !== 'undefined' && record.discussion_urls?.length;
-    if (((record.body && record.body.trim()) || hasDiscussion) && typeof RichContent !== 'undefined') {
-      const details = document.createElement('details');
-      details.className = 'rc-news-more';
-      const toggle = document.createElement('summary');
-      toggle.textContent = '展開詳情';
-      const bodyBox = document.createElement('div');
-      const discussionBox = document.createElement('div');
-      details.append(toggle, bodyBox, discussionBox);
-      details.addEventListener('toggle', () => {
-        if (!details.open || bodyBox.hasChildNodes() || discussionBox.hasChildNodes()) return;
-        if (record.body) RichContent.render(bodyBox, record.body, record.body_format);
-        if (hasDiscussion) SocialDiscussion.render(discussionBox, record.discussion_urls);
-      });
-      article.append(details);
+  const grid = document.createElement('div');
+  grid.className = 'news-masonry';
+
+  const footer = document.createElement('div');
+  footer.className = 'news-feed-footer';
+  const status = document.createElement('p');
+  status.className = 'news-feed-status';
+  status.setAttribute('role', 'status');
+  const moreButton = document.createElement('button');
+  moreButton.type = 'button';
+  moreButton.className = 'news-load-more';
+  moreButton.textContent = '載入更多';
+  footer.append(status, moreButton);
+
+  const chips = [];
+  const addChip = (category, label, count) => {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'news-filter-chip';
+    chip.textContent = `${label}（${count}）`;
+    chip.setAttribute('aria-pressed', String(category === activeCategory));
+    chip.addEventListener('click', () => {
+      activeCategory = category;
+      shown = model.PAGE_SIZE;
+      chips.forEach(item => item.chip.setAttribute('aria-pressed', String(item.category === activeCategory)));
+      renderBatch();
+    });
+    chips.push({ category, chip });
+    filterBar.append(chip);
+  };
+  addChip(model.ALL_CATEGORY, '全部', records.length);
+  model.categoriesWithCounts(records).forEach(({ category, count }) => addChip(category, category, count));
+
+  function renderBatch() {
+    const filtered = model.filterByCategory(records, activeCategory);
+    const visible = model.pageSlice(filtered, shown);
+    grid.replaceChildren();
+    if (!visible.length) {
+      const empty = document.createElement('p');
+      empty.className = 'content-feed-empty';
+      empty.textContent = '這個分類目前沒有新聞。';
+      grid.append(empty);
+    } else {
+      visible.forEach(record => grid.append(buildNewsCard(record, cardClass)));
     }
+    status.textContent = `已顯示 ${visible.length} / 共 ${filtered.length} 篇`;
+    moreButton.hidden = visible.length >= filtered.length;
+  }
 
-    if (record.url) {
-      const link = createContentLink(record.url, '閱讀完整內容');
-      if (link) article.append(link);
-    }
-    feed.append(article);
+  moreButton.addEventListener('click', () => {
+    const total = model.filterByCategory(records, activeCategory).length;
+    shown = model.nextShown(shown, total);
+    renderBatch();
   });
+
+  feed.append(filterBar, grid, footer);
+  renderBatch();
 }
 
 // The feed can take several seconds on a cold start; share one in-flight
