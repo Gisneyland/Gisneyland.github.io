@@ -122,7 +122,7 @@ test('phase3: no migration wording or bare prompt in user-facing admin JS', () =
   const confirms = files.flatMap(file =>
     [...read(`assets/js/${file}`).matchAll(/window\.confirm\(/g)].map(() => file));
   assert.deepEqual(confirms.sort(), [
-    'admin-content.js', 'admin.js', 'admin.js', 'admin.js'
+    'admin-content.js', 'admin-response-dialog.js', 'admin-response-dialog.js', 'admin.js'
   ]);
   assert.match(read('assets/js/admin-response-batch.js'), /inputLabel: '若確定刪除，請輸入「刪除」'/);
 });

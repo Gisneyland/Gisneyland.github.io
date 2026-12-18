@@ -18,7 +18,7 @@
     const status = root.AdminUI.statusBanner(''); status.hidden = true;
     const header = root.AdminUI.panelHeader({
       title: '志工管理',
-      description: '管理志工組別、排班與勳章；邀請新志工後，請把邀請說明傳給對方。'
+      description: '管理志工組別、排班與勳章；邀請新志工時系統會寄出邀請信，待加入清單可重新寄送或撤銷。'
     });
     const out = [header];
     if (!(board.data?.groups || []).length) {

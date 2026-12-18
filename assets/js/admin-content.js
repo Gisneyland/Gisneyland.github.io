@@ -1111,6 +1111,7 @@ document.addEventListener('DOMContentLoaded', () => {
       menu.append(menuButton, deleteButton);
       actions.append(menu);
       item.append(dateCell, information, state, actions);
+      window.AdminUI.labelCells(item, ['日期', '內容', '發布狀態']);
       contentList.append(item);
     });
   }

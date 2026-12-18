@@ -195,7 +195,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     actionCell.append(saveButton);
     row.append(actionCell);
-    return row;
+    return window.AdminUI.labelCells(row, ['帳號', '申請狀態', '角色', '權限', '篩檢員編號']);
   }
 
   function createSelect(options, value) {

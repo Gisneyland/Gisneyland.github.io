@@ -71,10 +71,12 @@ function placeReviewHarness(responses, update, get) {
     },
     renderResponses() { context.renderPlaceReview(context.responses); }
   });
-  const source = read('assets/js/admin.js');
-  const code = source.slice(source.indexOf('  function renderPlaceReview('),
-    source.indexOf('  function getPositiveResultCountForMap('));
-  vm.runInContext(`const savingPlaceReviewGroups = new Set();\n${code}\nthis.renderPlaceReview = renderPlaceReview;`, context);
+  const source = read('assets/js/admin-screening-map.js');
+  const code = source.slice(source.indexOf('    function renderPlaceReview('),
+    source.indexOf('    function getPositiveResultCountForMap('));
+  context.ctx = context;
+  context.savingPlaceReviewGroups = new Set();
+  vm.runInContext(`${code}\nthis.renderPlaceReview = renderPlaceReview;`, context);
   return {
     context, panel, dashboardStatus, pickerOptions,
     render: () => context.renderPlaceReview(context.responses),
@@ -83,9 +85,9 @@ function placeReviewHarness(responses, update, get) {
 }
 
 test('invalid screening date ranges clear the place review panel', () => {
-  const source = read('assets/js/admin.js');
-  const start = source.indexOf('  function renderScreeningAnalytics(');
-  const end = source.indexOf('  // 找不到或有多個可能地點的紀錄', start);
+  const source = read('assets/js/admin-screening-map.js');
+  const start = source.indexOf('    function renderScreeningAnalytics(');
+  const end = source.indexOf('    // 找不到或有多個可能地點的紀錄', start);
   const context = vm.createContext({
     document: {
       getElementById: () => ({ textContent: '' }),
@@ -98,6 +100,7 @@ test('invalid screening date ranges clear the place review panel', () => {
     renderScreeningMap: (...args) => { context.mapArguments = args; },
     renderPlaceReview: (...args) => { context.placeReviewArguments = args; }
   });
+  context.ctx = context;
   vm.runInContext(source.slice(start, end), context);
   context.renderScreeningAnalytics([]);
 
@@ -106,12 +109,13 @@ test('invalid screening date ranges clear the place review panel', () => {
 });
 
 test('coordinate hotspots have stable distinct keys and reflect current records', () => {
-  const source = read('assets/js/admin.js');
-  const code = source.slice(source.indexOf('  function parseCoordinates('), source.indexOf('  function initializeMapToggle()'));
+  const source = read('assets/js/admin-screening-map.js');
+  const code = source.slice(source.indexOf('    function parseCoordinates('), source.indexOf('    function initializeMapToggle()'));
   const context = vm.createContext({
     window: { AdminPlacePicker: { validCoordinates: () => true } },
     screeningPlaces: [], distanceBetweenKm: () => Infinity, normalizePlace: value => value
   });
+  context.ctx = context;
   vm.runInContext(code, context);
   const response = (place, coordinates) => ({ response_data: {
     screening_place: place, screening_place_coordinates: coordinates
@@ -141,7 +145,7 @@ test('admin GPS callbacks cannot overwrite a later choice or report stale errors
   const [pickerBox] = controls.children;
   const [input, options] = pickerBox.children;
   assert.equal(input.attributes['aria-labelledby'], 'response-edit-label-screening_place');
-  assert.match(read('assets/js/admin.js'), /label\.id = `response-edit-label-\$\{key\}`/);
+  assert.match(read('assets/js/admin-response-editor.js'), /label\.id = `response-edit-label-\$\{key\}`/);
   const locate = actions.children[1];
   locate.listeners.click();
   input.listeners.focus();
@@ -297,8 +301,8 @@ test('native form reset invalidates pending location results and removes its han
 });
 
 test('alias matches prefer the longest alias and flag ties as ambiguous', () => {
-  const source = read('assets/js/admin.js');
-  const code = source.slice(source.indexOf('  function parseCoordinates('), source.indexOf('  function initializeMapToggle()'));
+  const source = read('assets/js/admin-screening-map.js');
+  const code = source.slice(source.indexOf('    function parseCoordinates('), source.indexOf('    function initializeMapToggle()'));
   const context = vm.createContext({
     window: { AdminPlacePicker: { validCoordinates: () => true } },
     CdcUploadModel,
@@ -310,6 +314,7 @@ test('alias matches prefer the longest alias and flag ties as ambiguous', () => 
     ],
     distanceBetweenKm: () => Infinity, normalizePlace: value => String(value || '')
   });
+  context.ctx = context;
   vm.runInContext(code, context);
   const response = place => ({ response_data: { screening_place: place } });
   assert.equal(context.findScreeningPlace(response('風城公園')).name, 'B');

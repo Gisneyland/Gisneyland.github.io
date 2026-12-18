@@ -1,4 +1,4 @@
-/* Admin navigation layer (issue #65 phases 1+3), loaded after admin.css.
+/* Admin navigation layer (issue #65 phases 1+3), loaded after the split admin-*.css files.
    Mobile: 4 primary tabs + a "更多" drawer holding the remaining tabs,
    instead of squeezing all 11 tabs into the bottom bar (~32px each). */
 .admin-nav-more, .admin-nav-sheet { display: none; }

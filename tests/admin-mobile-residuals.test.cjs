@@ -13,7 +13,7 @@ test('residuals: definition lists replace pipe sentences in inventory/reconcilia
   const rec = read('assets/js/admin-reconciliation.js');
   assert.ok((rec.match(/definitionList/g) || []).length >= 3);
   assert.doesNotMatch(rec, /describeItem\(item\)/);
-  assert.match(read('assets/css/admin.css'), /^\.admin-defs \{/m);
+  assert.match(read('assets/css/admin-overrides.css'), /^\.admin-defs \{/m);
   assert.doesNotMatch(read('assets/css/admin-mobile.css'), /^\.admin-defs \{/m);
 });
 
@@ -56,12 +56,12 @@ test('review Med: drawer flex sheet, sticky primary row, shrinkable labels, no o
   assert.match(read('assets/js/admin.js'), /availableTabs = \[\.\.\.document\.querySelectorAll\('\.admin-tab'\)\]/);
 });
 
-test('review Low: tokens only, desktop rules in admin.css, checkbox label without negative margin', () => {
+test('review Low: tokens only, desktop rules in split admin css, checkbox label without negative margin', () => {
   const css = read('assets/css/admin-mobile.css');
   assert.doesNotMatch(css, /var\(--[a-z-]+, #/);
   assert.doesNotMatch(css, /#[0-9a-f]{3,8}\b/i);
   assert.doesNotMatch(css, /rgb\(0 0 0/);
-  const admin = read('assets/css/admin.css');
+  const admin = read('assets/css/admin-overrides.css');
   assert.match(admin, /^\.attendance-subnav \{/m);
   assert.match(admin, /^\.signature-label \{/m);
   assert.match(admin, /^\.admin-check-label \{[^}]*min-height: var\(--touch-target\)/ms);
@@ -73,7 +73,7 @@ test('review Low: tokens only, desktop rules in admin.css, checkbox label withou
 test('review Med: checkbox labels wrap their inputs in header and rows', () => {
   assert.match(read('pages/admin/index.html'),
     /<label class="admin-check-label"><input id="select-all-responses" type="checkbox"/);
-  assert.match(read('assets/js/admin.js'),
+  assert.match(read('assets/js/admin-records.js'),
     /<label class="admin-check-label"><input type="checkbox" data-select-response/);
 });
 

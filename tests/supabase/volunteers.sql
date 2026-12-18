@@ -67,6 +67,45 @@ select public.volunteer_record_hours('40000000-0000-0000-0000-000000000002','100
 select public.volunteer_assign('40000000-0000-0000-0000-000000000004','10000000-0000-0000-0000-000000000002','cancelled');
 select public.volunteer_set_member('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000002','removed',false);
 
+-- Phase 4: pending-invite list and revoke are group-staff only.
+select public.volunteer_create_invite('Invitee@Example.test', '20000000-0000-0000-0000-000000000001');
+do $$
+begin
+  if not exists (select 1 from public.volunteer_list_invites('20000000-0000-0000-0000-000000000001')
+      where email = 'invitee@example.test' and status = 'pending' and created_at is not null
+        and expires_at > now() + interval '13 days') then
+    raise exception 'Pending invite missing from staff list';
+  end if;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"10000000-0000-0000-0000-000000000002","role":"authenticated"}', true);
+select pg_temp.expect_state('42501', $$select * from public.volunteer_list_invites('20000000-0000-0000-0000-000000000001')$$);
+select pg_temp.expect_state('42501', $$select public.volunteer_revoke_invite('invitee@example.test','20000000-0000-0000-0000-000000000001')$$);
+select set_config('request.jwt.claims', '{"sub":"10000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+reset role;
+insert into public.volunteer_invites (email, group_id, invited_by, expires_at, created_at)
+values ('expired@example.test', '20000000-0000-0000-0000-000000000001',
+  '10000000-0000-0000-0000-000000000001', now() - interval '1 day', now() - interval '15 days');
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"10000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+do $$
+begin
+  if not exists (select 1 from public.volunteer_list_invites('20000000-0000-0000-0000-000000000001')
+      where email = 'expired@example.test' and status = 'expired') then
+    raise exception 'Expired invite missing from staff list';
+  end if;
+end $$;
+-- Resending an expired invite extends it back to pending; revoke removes it.
+select public.volunteer_create_invite('expired@example.test', '20000000-0000-0000-0000-000000000001');
+select public.volunteer_revoke_invite('expired@example.test', '20000000-0000-0000-0000-000000000001');
+select public.volunteer_revoke_invite('expired@example.test', '20000000-0000-0000-0000-000000000001');
+do $$
+begin
+  if exists (select 1 from public.volunteer_list_invites('20000000-0000-0000-0000-000000000001')
+      where email = 'expired@example.test') then
+    raise exception 'Revoked invite still listed';
+  end if;
+end $$;
+
 reset role;
 do $$
 begin

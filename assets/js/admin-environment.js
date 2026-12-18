@@ -79,11 +79,12 @@ document.addEventListener('DOMContentLoaded', () => {
     skyContent.append(facts);
 
     const table = document.createElement('table');
-    table.className = 'calendar-sky-table';
+    table.className = 'calendar-sky-table admin-card-table';
     const caption = table.createCaption();
     caption.textContent = `${location.name} · ${skyDate.value} 20:00（UTC+8）`;
     const header = table.createTHead().insertRow();
-    ['行星', '方位', '高度', '所在星座（IAU）'].forEach(label => {
+    const skyLabels = ['行星', '方位', '高度', '所在星座（IAU）'];
+    skyLabels.forEach(label => {
       const cell = document.createElement('th');
       cell.scope = 'col';
       cell.textContent = label;
@@ -101,6 +102,7 @@ document.addEventListener('DOMContentLoaded', () => {
       [name, `${direction} ${Math.round(horizontal.azimuth)}°`, `${horizontal.altitude.toFixed(1)}°${horizontal.altitude < 0 ? '（地平線下）' : ''}`, constellationNames[constellation.symbol] || constellation.name].forEach(value => {
         row.insertCell().textContent = value;
       });
+      window.AdminUI.labelCells(row, skyLabels);
     }
     skyContent.append(table);
     const heading = document.createElement('h4');

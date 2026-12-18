@@ -1,0 +1,163 @@
+/* admin-base.css (issue #65 structure phase 3): body theme hooks, shell, header, buttons.
+   Split verbatim from admin.css lines 1-194; load order in
+   _layouts/admin.html preserves the original cascade. */
+.admin-body [hidden] {
+  display: none !important;
+}
+
+.admin-body {
+  min-height: 100vh;
+  min-width: 0;
+  padding: clamp(1.25rem, 4vw, 3rem) 1rem;
+  background:
+    linear-gradient(135deg, var(--page-tint-teal), transparent 44%),
+    linear-gradient(315deg, var(--page-tint-wine), transparent 52%),
+    var(--page-bg);
+}
+
+.admin-body::before {
+  content: none;
+}
+
+html[data-theme="dark"] .admin-body :is(
+  .screening-plan-advice-item[data-tone="warning"],
+  .consultation-code-badge.is-pending,
+  .site-content-calendar .fc-event.solar-term-event
+) {
+  color: var(--status-warning-text);
+  background: var(--status-warning-bg);
+  border-color: var(--status-warning-border-dark);
+}
+
+html[data-theme="dark"] .admin-body :is(
+  .screening-plan-advice-item[data-tone="danger"],
+  .admin-status.error
+) {
+  color: var(--status-danger-text);
+  background: var(--status-danger-bg);
+}
+
+html[data-theme="dark"] .admin-body :is(
+  .consultation-code-badge.is-complete,
+  .calendar-stream-event.opening-hours-event,
+  .site-content-calendar.fc .fc-list-event.opening-hours-event
+) {
+  color: var(--status-success-text);
+  background: var(--status-success-bg);
+  border-color: var(--status-success-border);
+}
+
+html[data-theme="dark"] .admin-table tbody tr.is-consultation-pending { background: var(--row-pending-bg); }
+html[data-theme="dark"] .admin-table tbody tr.is-consultation-pending:hover { background: var(--row-pending-bg-hover); }
+html[data-theme="dark"] .admin-table tbody tr.is-consultation-complete { background: var(--row-complete-bg); }
+html[data-theme="dark"] .admin-table tbody tr.is-consultation-complete:hover { background: var(--row-complete-bg-hover); }
+
+html[data-theme="dark"] .admin-body :is(
+  .calendar-disaster-unavailable,
+  .environment-alert-summary.is-unavailable,
+  .site-content-calendar-outlook-term,
+  .admin-calendar-solar-term
+) { color: var(--solar-term-text-dark); }
+
+html[data-theme="dark"] .admin-body :is(.content-delete-button, .staff-consent-missing) { color: var(--status-danger-text); }
+html[data-theme="dark"] .admin-body .staff-consent-ok { color: var(--status-success-text); }
+html[data-theme="dark"] .admin-body :is(.map-range-controls, .records-date-controls) input[aria-invalid="true"] { border-color: var(--status-danger-text); }
+html[data-theme="dark"] .admin-body .calendar-past-overlay { background: var(--calendar-past-overlay-bg); }
+html[data-theme="dark"] .admin-body .site-content-calendar.fc .fc-timegrid-event.is-past {
+  background: var(--surface-muted);
+  color: var(--text-muted);
+  border-color: var(--border);
+}
+html[data-theme="dark"] .admin-body .content-switch-track::after { background: var(--surface); }
+
+.admin-main {
+  width: min(1180px, 100%);
+  overflow-x: clip;
+  margin: 0 auto;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+.admin-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 1.5rem;
+}
+
+.admin-shell > * {
+  min-width: 0;
+}
+
+.admin-header > div {
+  min-width: 0;
+}
+
+.admin-header-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.admin-header-actions .admin-button,
+.admin-header-actions .admin-button:hover,
+.admin-header-actions .admin-button:focus-visible {
+  text-decoration: none;
+}
+
+.admin-header,
+.admin-toolbar,
+.dialog-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.admin-toolbar {
+  align-items: center;
+}
+
+.admin-toolbar .admin-button {
+  flex-shrink: 0;
+}
+
+.admin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: flex-end;
+}
+
+.admin-button.icon-only {
+  width: 2.35rem;
+  min-width: 2.35rem;
+  min-height: 2.35rem;
+  padding: 0;
+  color: var(--accent-strong);
+  border-color: var(--border);
+}
+
+.consultation-code-form .admin-button.icon-only {
+  color: var(--color-white);
+  background: var(--code-action-bg);
+  border-color: var(--code-action-bg);
+}
+
+.consultation-code-form .admin-button.icon-only:hover {
+  background: var(--code-action-bg-hover);
+  border-color: var(--code-action-bg-hover);
+}
+
+.consultation-code-form .admin-button.icon-only:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.admin-button.icon-only .material-icons {
+  font-size: 1.15rem;
+}
+

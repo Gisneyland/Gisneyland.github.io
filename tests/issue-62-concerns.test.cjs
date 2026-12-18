@@ -32,7 +32,7 @@ test('deploy-functions workflow deploys all six functions with correct JWT setti
 });
 
 test('institutions without coordinates are labelled as not appearing in outreach planning', () => {
-  const admin = read('assets/js/admin.js');
+  const admin = read('assets/js/admin-settings-integration.js');
   assert.match(admin, /validCoordinates\(institution\.coordinates\) \? \[\] : \['未定位，不會出現在外展規劃'\]/);
 });
 

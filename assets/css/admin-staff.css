@@ -1,0 +1,227 @@
+/* admin-staff.css (issue #65 structure phase 3): staff consent, management, staff table.
+   Split verbatim from admin.css lines 3120-3343; load order in
+   _layouts/admin.html preserves the original cascade. */
+.staff-privacy-notice {
+  padding: var(--space-4); box-sizing: border-box;
+  color: var(--text);
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.staff-privacy-notice h4,
+.staff-privacy-notice p {
+  margin: 0 0 0.5rem;
+}
+
+.staff-privacy-notice a {
+  color: var(--button-bg);
+  font-weight: 700;
+}
+
+.staff-consent-checkbox {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+}
+
+.staff-consent-checkbox input {
+  flex: 0 0 1.1rem;
+  width: 1.1rem;
+  min-width: 1.1rem;
+  min-height: 1.1rem;
+  height: 1.1rem;
+  margin: 0.2rem 0 0;
+  padding: 0;
+  accent-color: var(--button-bg);
+}
+
+#admin-login .admin-form .staff-consent-checkbox input[type="checkbox"] {
+  flex: 0 0 1.1rem;
+  width: 1.1rem;
+  min-width: 1.1rem;
+  min-height: 1.1rem;
+  height: 1.1rem;
+  margin: 0.2rem 0 0;
+  padding: 0;
+}
+
+.staff-consent-checkbox {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.staff-access-gate {
+  border-inline-start: 4px solid var(--accent);
+}
+
+.staff-access-gate h2,
+.staff-access-gate p {
+  margin-top: 0;
+}
+
+.staff-management {
+  grid-column: 1 / -1;
+}
+
+.staff-management-body {
+  display: grid;
+  gap: 1rem;
+}
+
+.staff-management-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.staff-management-heading h2,
+.staff-management-heading p {
+  margin-top: 0;
+}
+
+.staff-invite-form {
+  display: grid;
+  grid-template-columns: minmax(12rem, 1.2fr) minmax(10rem, 1fr) auto;
+  align-items: end;
+  gap: 0.7rem;
+  padding: 0.9rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.staff-invite-form label {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.staff-invite-form input {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.7rem;
+  margin: 0;
+}
+
+.staff-invite-form > p {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 0.8rem;
+}
+
+@media (max-width: 640px) {
+  .staff-invite-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .staff-invite-form > p {
+    grid-column: auto;
+  }
+}
+
+.staff-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.staff-table {
+  width: 100%;
+  min-width: 900px;
+  border-collapse: collapse;
+  background: var(--surface);
+}
+
+.staff-table th,
+.staff-table td {
+  padding: 0.7rem;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--border);
+}
+
+.staff-table th {
+  color: var(--text-muted);
+  background: var(--surface-muted);
+  font-size: 0.8rem;
+}
+
+.staff-table select,
+.staff-table input[type="text"] {
+  width: 100%;
+  min-width: 7rem;
+  min-height: 2.6rem;
+  padding: 0.45rem;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.staff-identity {
+  min-width: 13rem;
+}
+
+.staff-identity > * {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.staff-identity small {
+  margin-top: 0.25rem;
+  color: var(--text-muted);
+}
+
+.staff-identity .staff-consent-ok {
+  color: var(--consent-ok-text);
+}
+
+.staff-identity .staff-consent-missing {
+  color: var(--consent-missing-text);
+}
+
+.staff-permission-details {
+  min-width: 12rem;
+}
+
+.staff-permission-details summary {
+  min-height: 2.6rem;
+  align-content: center;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.staff-permission-list {
+  display: grid;
+  gap: 0.45rem;
+  min-width: 15rem;
+  padding: 0.65rem;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.staff-permission-list label {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+}
+
+.staff-permission-list input {
+  flex: 0 0 auto;
+  margin-top: 0.2rem;
+}
+
+.staff-permission-list small {
+  color: var(--text-muted);
+}
+
+.staff-save-button {
+  min-width: 4rem;
+}
+
