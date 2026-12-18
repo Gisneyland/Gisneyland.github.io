@@ -1,7 +1,0 @@
-/* Intentionally empty (issue #65 structure phase 3).
-   The former 4,398-line admin.css was split verbatim, in original
-   cascade order, into admin-base/dashboard/panels/screening-plan/
-   response/content-calendar/staff/records-tools/dialog/overrides.css,
-   loaded by _layouts/admin.html after admin-tokens.css. This stub
-   remains only because the snapshot push tool cannot delete files;
-   it is not loaded anywhere and can be deleted in a follow-up. */
