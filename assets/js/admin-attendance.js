@@ -62,7 +62,8 @@
     const reasonInput = node('input', '', { maxLength: 500, placeholder: '申請刪除原因' });
     const approvals = node('ul', '', { id: 'attendance-approvals' });
     const expiring = node('ul');
-    const tabLabel = document.querySelector('#admin-tab-attendance .admin-tab-label');
+    const tabLabelFull = document.querySelector('#admin-tab-attendance .admin-tab-label-full');
+    const tabLabelShort = document.querySelector('#admin-tab-attendance .admin-tab-label-short');
     let eventRows = new Map();
     let defaultsRun = 0;
 
@@ -183,7 +184,8 @@
 
       if (can(profile, 'staff.manage')) {
         const others = requests.data.filter(row => row.requested_by !== profile.user_id);
-        if (tabLabel) tabLabel.textContent = others.length ? `簽到與文件（${others.length}）` : '簽到與文件';
+        if (tabLabelFull) tabLabelFull.textContent = others.length ? `簽到與文件（${others.length}）` : '簽到與文件';
+        if (tabLabelShort) tabLabelShort.textContent = others.length ? `簽到文件（${others.length}）` : '簽到文件';
         if (!requests.data.length) {
           approvals.replaceChildren(root.AdminUI.emptyState({
             message: '目前沒有待簽核的刪除申請。',

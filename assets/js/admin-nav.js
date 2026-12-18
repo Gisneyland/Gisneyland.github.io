@@ -10,7 +10,7 @@
   // Desktop and mobile remember their collapsed state separately.
   const storageKey = () => `${KEY}:${wide.matches ? 'wide' : 'narrow'}`;
   nav.querySelectorAll('.admin-tab').forEach(tab => {
-    const text = tab.querySelector('.admin-tab-label')?.textContent.trim();
+    const text = (tab.querySelector('.admin-tab-label-full') || tab.querySelector('.admin-tab-label'))?.textContent.trim();
     if (text) tab.setAttribute('aria-label', text);
   });
   function read() {
