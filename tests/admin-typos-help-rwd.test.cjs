@@ -38,8 +38,8 @@ test('help: one shared AdminUI.help component with aligned 44px i', () => {
   assert.match(ui, /function closeHelp\(\)/);
   // Call sites go through AdminUI, not the tip implementation directly.
   assert.ok(!read('assets/js/admin.js').includes('AdminInfoTip'));
-  assert.match(read('assets/js/admin.js'), /AdminUI\.help\(/);
-  assert.match(read('assets/js/admin.js'), /AdminUI\?\.closeHelp\(\)/);
+  assert.match(read('assets/js/admin-response-editor.js'), /AdminUI\.help\(/);
+  assert.match(read('assets/js/admin-response-dialog.js'), /AdminUI\?\.closeHelp\(\)/);
 
   const tip = read('assets/js/admin-info-tip.js');
   for (const attr of ['aria-label', 'aria-expanded', 'aria-controls', 'aria-describedby']) {
@@ -54,7 +54,7 @@ test('help: one shared AdminUI.help component with aligned 44px i', () => {
   assert.match(tip, /data-info-label|dataset\.infoLabel/);
   assert.match(tip, /Math\.min\(352, window\.innerWidth \* 0\.9\)/);
 
-  const css = read('assets/css/admin.css');
+  const css = read('assets/css/admin-dialog.css') + read('assets/css/admin-response.css');
   const wrapper = css.match(/^\.info-tip \{([^}]*)\}/m)[1];
   assert.match(wrapper, /display: inline-flex/);
   assert.match(wrapper, /align-items: center/);
@@ -82,7 +82,7 @@ test('help: one shared AdminUI.help component with aligned 44px i', () => {
 });
 
 test('help: i glyph and tooltip text meet AA contrast in both themes', () => {
-  const css = read('assets/css/admin.css');
+  const css = read('assets/css/admin-tokens.css');
   const vars = block => Object.fromEntries(
     [...block.matchAll(/(--[\w-]+):\s*(#[0-9a-f]{6})/gi)].map(m => [m[1], m[2]]));
   const light = vars(css.match(/\.admin-body \{([^}]*)\}/)[1]);
@@ -103,7 +103,8 @@ test('help: i glyph and tooltip text meet AA contrast in both themes', () => {
 });
 
 test('rwd: main containers do not overflow at 320/375/540px', () => {
-  const css = read('assets/css/admin.css');
+  const css = ['admin-base', 'admin-response', 'admin-staff', 'admin-dialog']
+    .map(name => read(`assets/css/${name}.css`)).join('\n');
   const mobile = read('assets/css/admin-mobile.css');
   const allCss = adminCssFiles.map(read).join('\n');
   // Body inline padding is 1rem each side at every width.

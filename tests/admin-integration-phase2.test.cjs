@@ -91,7 +91,9 @@ test('phase2: flow shortcuts (dual create, publish/draft, summary,盤點， invi
   const board = read('assets/js/volunteer-board.js');
   assert.match(board, /複製邀請說明/);
   assert.match(board, /待加入：已邀請/);
-  assert.match(board, /系統不會寄信/);
+  // Phase 4: the system emails the invite; copyable text is the fallback.
+  assert.match(board, /系統寄出邀請信/);
+  assert.doesNotMatch(board, /系統不會寄信/);
 });
 
 test('phase2: reconciliation sign-off uses ConfirmDialog, not prompt', () => {

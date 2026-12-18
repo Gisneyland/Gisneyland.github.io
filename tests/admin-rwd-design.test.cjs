@@ -27,9 +27,15 @@ test('phase2: design tokens exist and hardcoded colors converged', () => {
   for (const name of ['--space-4', '--text-md', '--radius-md', '--status-success-text', '--touch-target']) {
     assert.ok(tokens.includes(name), name);
   }
-  const css = read('assets/css/admin.css');
-  const hexes = new Set(css.match(/#[0-9a-f]{6}/gi) || []);
-  assert.ok(hexes.size <= 83, `hardcoded colors grew: ${hexes.size}`);
+  // Structure phase 3: every hard-coded color moved to admin-tokens.css.
+  const split = ['admin-base', 'admin-dashboard', 'admin-panels',
+    'admin-screening-plan', 'admin-response', 'admin-content-calendar',
+    'admin-staff', 'admin-records-tools', 'admin-dialog', 'admin-overrides',
+    'admin-nav', 'admin-tables', 'admin-pos', 'admin-resource', 'admin-mobile']
+    .map(name => read(`assets/css/${name}.css`)).join('\n');
+  const hexes = new Set(split.match(/#[0-9a-f]{3,8}\b|rgba?\(/gi) || []);
+  assert.equal(hexes.size, 0, `hardcoded colors outside tokens: ${[...hexes]}`);
+  const css = read('assets/css/admin-response.css');
   assert.equal((css.match(/^\.admin-table-wrap \{/gm) || []).length, 1);
 });
 
@@ -39,8 +45,9 @@ test('phase3: shared AdminUI helper, migrated modules, deferred scripts, split c
   assert.match(read('assets/js/admin-kit-inventory.js'), /AdminUI\.button/);
   const layout = read('_layouts/admin.html');
   assert.ok(layout.indexOf('admin-ui.js') < layout.indexOf('admin-kit-inventory.js'));
-  assert.ok(layout.indexOf('admin-tokens.css') < layout.indexOf('admin.css'));
-  assert.ok(layout.indexOf('admin-nav.css') > layout.indexOf('admin.css'));
+  assert.ok(layout.indexOf('admin-tokens.css') < layout.indexOf('admin-base.css'));
+  assert.ok(layout.indexOf('admin-nav.css') > layout.indexOf('admin-overrides.css'));
+  assert.doesNotMatch(layout, /assets\/css\/admin\.css/);
   const bodyScripts = layout.split('</main>')[1].match(/<script [^>]*src=/g) || [];
   const deferred = layout.split('</main>')[1].match(/<script defer src=/g) || [];
   assert.equal(deferred.length, bodyScripts.length);

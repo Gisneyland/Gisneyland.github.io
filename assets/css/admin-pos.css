@@ -1,13 +1,13 @@
 /* Extracted from JS inline STYLE (issue #65 mobile readability round 2). */
 .pos-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(8rem,1fr));gap:.6rem;margin:.6rem 0}
-    .pos-tile{position:relative;border:0;border-radius:1rem;padding:.8rem;min-height:6rem;color:#fff;text-align:left;cursor:pointer;touch-action:manipulation;text-shadow:0 1px 2px rgba(0,0,0,.45)}
+    .pos-tile{position:relative;border:0;border-radius:1rem;padding:.8rem;min-height:6rem;color:var(--color-white);text-align:left;cursor:pointer;touch-action:manipulation;text-shadow:0 1px 2px var(--pos-overlay)}
     .pos-tile b{display:block;font-size:1.3rem}.pos-tile.out{opacity:.35;cursor:not-allowed}.pos-tile:active:not(.out){transform:scale(.95)}
-    .pos-tile.low .pos-badge{background:var(--status-warning-text)}.pos-tile.out .pos-badge{background:#6b7280}
-    .pos-badge{position:absolute;top:.4rem;right:.4rem;background:rgba(0,0,0,.45);border-radius:1rem;padding:0 .5rem;font-size:.85rem}
-    .pos-qty{position:absolute;bottom:.4rem;right:.4rem;background:#fff;color:#111;border-radius:1rem;min-width:1.8rem;text-align:center;font-weight:700;text-shadow:none}
-    .pos-bar{position:sticky;bottom:0;display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;padding:.6rem;border-radius:1rem;background:rgba(17,24,39,.9);color:#fff;backdrop-filter:blur(6px)}
-    .pos-bar button,.pos-chip{min-height:2.75rem;min-width:2.75rem;border:0;border-radius:2rem;padding:0 1rem;cursor:pointer;touch-action:manipulation;display:inline-flex;align-items:center;gap:.3rem;background:rgba(127,127,127,.2);color:inherit}
-    .pos-bar .on,.pos-chip.on{background:var(--button-bg);color:#fff}.pos-bar .go{background:var(--status-success-text);color:#fff;font-weight:700}.pos-bar .go:disabled{opacity:.4}
+    .pos-tile.low .pos-badge{background:var(--status-warning-text)}.pos-tile.out .pos-badge{background:var(--pos-out-bg)}
+    .pos-badge{position:absolute;top:.4rem;right:.4rem;background:var(--pos-overlay);border-radius:1rem;padding:0 .5rem;font-size:.85rem}
+    .pos-qty{position:absolute;bottom:.4rem;right:.4rem;background:var(--color-white);color:var(--pos-qty-text);border-radius:1rem;min-width:1.8rem;text-align:center;font-weight:700;text-shadow:none}
+    .pos-bar{position:sticky;bottom:0;display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;padding:.6rem;border-radius:1rem;background:var(--pos-bar-bg);color:var(--color-white);backdrop-filter:blur(6px)}
+    .pos-bar button,.pos-chip{min-height:2.75rem;min-width:2.75rem;border:0;border-radius:2rem;padding:0 1rem;cursor:pointer;touch-action:manipulation;display:inline-flex;align-items:center;gap:.3rem;background:var(--pos-control-bg);color:inherit}
+    .pos-bar .on,.pos-chip.on{background:var(--button-bg);color:var(--color-white)}.pos-bar .go{background:var(--status-success-text);color:var(--color-white);font-weight:700}.pos-bar .go:disabled{opacity:.4}
     .pos-total{font-size:1.6rem;font-weight:700;margin-right:auto}
     .pos-row{display:flex;flex-wrap:wrap;gap:.4rem;margin:.5rem 0;align-items:center}.pos-row input,.pos-row select{min-height:2.75rem}
     .pos-done{padding:1rem;border-radius:1rem;background:var(--status-success-bg);margin:.6rem 0}.pos-done b{font-size:1.8rem}

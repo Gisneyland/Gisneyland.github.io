@@ -1,5 +1,8 @@
-/* Admin design tokens (issue #65 phase 2).
+/* Admin design tokens (issue #65 phases 2-3).
    Single source for spacing / type / radius / status color scales.
+   Phase 3 moved the admin palette (formerly the .admin-body blocks at
+   the top of admin.css) and the remaining semantic hard-coded colors
+   here; values are unchanged, so light/dark rendering is identical.
    Accent policy: teal (--button-bg) is the primary action color;
    wine (--accent) is brand decoration only, not for primary actions. */
 .admin-body {
@@ -17,6 +20,26 @@
   --radius-md: 0.5rem;
   --radius-pill: 999px;
   --touch-target: 2.75rem; /* 44px minimum touch target */
+  /* Palette (moved from admin.css in phase 3; overrides style.css). */
+  --page-bg: #eef3f1;
+  --surface: #ffffff;
+  --surface-muted: #f1f5f3;
+  --text: #20343a;
+  --text-muted: #53676c;
+  --border: #d4dfdc;
+  --accent: #b14b66;
+  --accent-strong: #8d3a51;
+  --accent-soft: #f8e8ed;
+  --focus: #b8751d;
+  --button-bg: #17515a;
+  --button-text: #ffffff;
+  --button-hover: #103f47;
+  --shadow: 0 10px 28px rgba(28, 58, 57, 0.08);
+  --card-padding: 1.25rem;
+  --card-radius: 0.65rem;
+  --card-gap: 1rem;
+  --page-tint-teal: rgba(23, 81, 90, 0.045);
+  --page-tint-wine: rgba(177, 75, 102, 0.04);
   --status-success-text: #155b3b;
   --status-success-bg: #e8f4ec;
   --status-success-border: #6fa47c;
@@ -25,9 +48,90 @@
   --status-danger-text: #9f2525;
   --status-danger-bg: #f9dddd;
   --text-faint: #5f6f6a;
+  /* Semantic colors converged from hard-coded values in phase 3.
+     Light-only tokens keep their value in dark mode unless a dark
+     override below (or an existing dark rule) replaces them, exactly
+     as the hard-coded values behaved. */
+  --color-white: #fff;
+  --backdrop: rgba(18, 35, 38, 0.48);
+  --overlay-scrim: rgb(16 26 40 / 0.62);
+  --shadow-bottom: rgba(0, 0, 0, 0.12);
+  --table-scroll-shadow: rgba(0, 0, 0, 0.25);
+  --code-action-bg: #263238;
+  --code-action-bg-hover: #46545a;
+  --field-invalid-border: #b63b46;
+  --delete-text: #a12b38;
+  --consent-ok-text: #23684e;
+  --consent-missing-text: #9b3c38;
+  --advice-warning-text: #73500a;
+  --advice-warning-bg: #fff0d5;
+  --advice-danger-text: #8e2830;
+  --badge-draft-text: #7a4b00;
+  --badge-draft-bg: #fff1cc;
+  --badge-draft-border: #e0b24a;
+  --badge-info-text: #0b4f7a;
+  --badge-info-bg: #d6ebfa;
+  --badge-info-bg-soft: #eaf4fb;
+  --badge-success-bg: #dcefe3;
+  --badge-pending-text: #7a5200;
+  --badge-pending-bg: #fff1c7;
+  --chip-pending-text: #7a2e12;
+  --chip-pending-bg: #fde3d6;
+  --row-pending-bg: #fff8e8;
+  --row-pending-bg-hover: #fff0c8;
+  --row-complete-bg: #f0f8f3;
+  --row-complete-bg-hover: #e0f1e7;
+  --task-pending-bg: #fff4ed;
+  --task-done-bg: #eef7f1;
+  --unavailable-text: #995322;
+  --solar-term-text: #8a5415;
+  --solar-term-event-text: #74430d;
+  --solar-term-event-bg: #fff2d8;
+  --solar-term-event-border: #e3c381;
+  --solar-term-dot: #9b752d;
+  --event-screening: #276749;
+  --event-opening-border: #588b54;
+  --event-opening-bg: #edf5eb;
+  --event-opening-bg-soft: rgba(45, 148, 126, 0.22);
+  --event-opening-text: #315b36;
+  --calendar-past-overlay-bg: rgba(224, 232, 231, 0.32);
+  --calendar-past-overlay-border: rgba(83, 103, 108, 0.25);
+  --calendar-past-event-bg: #e7eeec;
+  --calendar-past-event-text: #354b50;
+  --cdc-skipped-text: #8a2f1f;
+  --danger-border: #e0a0a0;
+  --code-card-pending-border: #d4a017;
+  --code-card-uploaded-border: #3f8f5f;
+  /* Map legend data scale (low to high). */
+  --map-legend-1: #70b7a7;
+  --map-legend-2: #a2b85a;
+  --map-legend-3: #e0bd52;
+  --map-legend-4: #e78b46;
+  --map-legend-5: #c8505d;
+  /* POS / resource panels. */
+  --pos-overlay: rgba(0, 0, 0, 0.45);
+  --pos-out-bg: #6b7280;
+  --pos-qty-text: #111;
+  --pos-bar-bg: rgba(17, 24, 39, 0.9);
+  --pos-control-bg: rgba(127, 127, 127, 0.2);
+  --rc-track: rgba(127, 127, 127, 0.25);
 }
 
 html[data-theme="dark"] .admin-body {
+  --page-bg: #17202b;
+  --surface: #202c3a;
+  --surface-muted: #2b3949;
+  --text: #f4f1ea;
+  --text-muted: #c5ced8;
+  --border: #526274;
+  --accent: #f08baa;
+  --accent-strong: #ffc0d0;
+  --accent-soft: #553445;
+  --focus: #ffd166;
+  --button-bg: #84d1c5;
+  --button-text: #17202b;
+  --button-hover: #a8e5dc;
+  --shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
   --status-success-text: #b7e9c8;
   --status-success-bg: #243e35;
   --status-warning-text: #ffe0a0;
@@ -35,4 +139,14 @@ html[data-theme="dark"] .admin-body {
   --status-danger-text: #ffb8bf;
   --status-danger-bg: #502d38;
   --text-faint: #a8b8b2;
+  --row-pending-bg: #3b3224;
+  --row-pending-bg-hover: #4a3d28;
+  --row-complete-bg: #24382f;
+  --row-complete-bg-hover: #2d463b;
+  --task-pending-bg: #3b3224;
+  --task-done-bg: #24382f;
+  --calendar-past-overlay-bg: rgba(12, 20, 30, 0.35);
+  --status-warning-border-dark: #a8864e;
+  --solar-term-text-dark: #ffd19a;
+  --danger-border-dark: #a8636f;
 }

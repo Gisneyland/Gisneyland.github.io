@@ -32,7 +32,7 @@ test('public feed backend: one listUsers call, concurrent loads, warm cache', ()
 });
 
 test('map-mode segmented labels are centered with symmetric padding', () => {
-  const css = read('assets/css/admin.css');
+  const css = read('assets/css/admin-dashboard.css');
   assert.match(css, /\.map-mode-control label \{[^}]*justify-content: center;[^}]*padding: 0 var\(--space-3\);/s);
   assert.match(css, /\.map-mode-control label span \{[^}]*text-align: center;/s);
   const mobile = read('assets/css/admin-mobile.css');

@@ -31,6 +31,17 @@
     }
     return dl;
   }
+  // Mobile card tables (structure phase 3): stamp each cell with its
+  // column label so admin-tables.css can render label/value cards at
+  // <=640px (same language as definitionList). Falsy labels (action
+  // cells) stay unlabeled and span the card width. Desktop ignores
+  // data-label, so table rendering is unchanged.
+  function labelCells(row, labels) {
+    Array.from(row.children).forEach((cell, index) => {
+      if (labels[index]) cell.dataset.label = labels[index];
+    });
+    return row;
+  }
   // Shared help ("i") component; AdminInfoTip loads after this file.
   function help(text, label) {
     if (global.AdminInfoTip) return global.AdminInfoTip.create(text, label);
@@ -203,9 +214,63 @@
     return true;
   }
 
+  // Inline status line used by the admin.js modules (structure phase 2):
+  // plain text plus the legacy .error class, unlike setStatus banners.
+  function showStatus(element, message, isError = false) {
+    element.textContent = message;
+    element.classList.toggle('error', isError);
+    element.hidden = false;
+  }
+
+  function setButtonBusy(button, busy, label) {
+    button.disabled = busy;
+    button.querySelector('.material-icons')?.classList.toggle('spin', busy);
+    const labelElement = button.querySelector('[data-button-label]');
+    const textNodes = Array.from(button.childNodes).filter(node => node.nodeType === Node.TEXT_NODE);
+    const text = textNodes[textNodes.length - 1];
+    if (labelElement) {
+      labelElement.textContent = label;
+    } else if (text) {
+      text.textContent = ` ${label}`;
+    }
+  }
+
+  function materialIcon(name) {
+    const icon = document.createElement('span');
+    icon.className = 'material-icons notranslate';
+    icon.setAttribute('aria-hidden', 'true');
+    icon.textContent = name;
+    return icon;
+  }
+
+  // Lazy script loader (structure phase 2): panels that are only used on
+  // demand (CDC export + JSZip) load on first use instead of at page
+  // load. Concurrent calls share one load; a failed load clears the
+  // cache so the next attempt retries.
+  const scriptLoads = new Map();
+  function loadScript(src, { integrity, crossOrigin } = {}) {
+    if (!scriptLoads.has(src)) {
+      scriptLoads.set(src, new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = src;
+        if (integrity) script.integrity = integrity;
+        if (crossOrigin) script.crossOrigin = crossOrigin;
+        script.addEventListener('load', () => resolve(src), { once: true });
+        script.addEventListener('error', () => {
+          scriptLoads.delete(src);
+          script.remove();
+          reject(new Error(`script load failed: ${src}`));
+        }, { once: true });
+        document.head.append(script);
+      }));
+    }
+    return scriptLoads.get(src);
+  }
+
   global.AdminUI = {
-    el, button, Button, card, definitionList, help, closeHelp,
+    el, button, Button, card, definitionList, labelCells, help, closeHelp,
     errorText, panelHeader, emptyState, statusBanner, setStatus,
-    confirmDialog, openPanel, stepGuide
+    confirmDialog, openPanel, stepGuide,
+    showStatus, setButtonBusy, materialIcon, loadScript
   };
 })(window);

@@ -40,9 +40,9 @@
   .admin-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
   /* Tables: less sliding, capped sticky first column, tighter cells,
-     long values wrap instead of forcing width. Full card layout is
-     only used by records-table (has data-label); generic tables keep
-     scroll + sticky because JS-generated tables lack data-labels. */
+     long values wrap instead of forcing width. Tables that opt in
+     to .admin-card-table (admin-tables.css) become label/value cards
+     here instead; records-table keeps its bespoke card layout. */
   .admin-table { min-width: 0; }
   .staff-table { min-width: 0; }
   .admin-table :is(th, td), .staff-table :is(th, td) {

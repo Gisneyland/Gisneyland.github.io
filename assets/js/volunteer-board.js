@@ -4,8 +4,15 @@
   const model = () => root.VolunteerModel;
   const STYLE = `
     .vb-card{border-radius:1rem;padding:.8rem;margin:.8rem 0;background:rgba(127,127,127,.1);border-left:.4rem solid var(--vb,#2563eb)}
-    .vb-row{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;margin:.4rem 0}.vb-row input,.vb-row select,.vb-row textarea{min-height:2.5rem}
-    .vb-chip{display:inline-flex;align-items:center;gap:.3rem;border:0;border-radius:2rem;padding:.3rem .8rem;min-height:2.5rem;cursor:pointer;touch-action:manipulation;background:rgba(127,127,127,.18);color:inherit}
+    .vb-row{display:flex;flex-wrap:wrap;gap:var(--space-2,.5rem);align-items:center;margin:.4rem 0}.vb-row input,.vb-row select,.vb-row textarea{min-height:var(--touch-target,2.75rem)}
+    .vb-chip{display:inline-flex;align-items:center;gap:.3rem;border:0;border-radius:var(--radius-pill,2rem);padding:.3rem .8rem;min-height:var(--touch-target,2.75rem);cursor:pointer;touch-action:manipulation;background:rgba(127,127,127,.18);color:inherit}
+    .vb-invites{margin:.6rem 0}.vb-invites h4{margin:.4rem 0;font-size:var(--text-sm,.9rem)}
+    .vb-invite-row{display:flex;flex-wrap:wrap;gap:var(--space-2,.5rem);align-items:center;padding:var(--space-2,.5rem) 0;border-top:1px solid var(--border,rgba(127,127,127,.3))}
+    .vb-invite-who{flex:1 1 10rem;min-width:0;overflow-wrap:anywhere}
+    .vb-invite-meta{display:block;font-size:var(--text-xs,.82rem);color:var(--text-muted,inherit)}
+    .vb-invite-state{border-radius:var(--radius-pill,999px);padding:.15rem .6rem;font-size:var(--text-xs,.82rem);background:var(--status-warning-bg,#ffedbd);color:var(--status-warning-text,#754e08)}
+    .vb-invite-state.expired{background:var(--status-danger-bg,#f9dddd);color:var(--status-danger-text,#9f2525)}
+    @media(max-width:640px){.vb-invite-row .vb-chip{flex:1 1 7rem;justify-content:center}.vb-row input[type=email]{flex:1 1 100%}}
     .vb-chip.lead{background:rgba(217,119,6,.35)}.vb-chip:active{transform:scale(.96)}.vb-chip:focus-visible{outline:3px solid #2563eb}
     .vb-invite-hint{margin:.2rem 0;font-size:.85rem;opacity:.8}.vb-invite-pending{margin:.4rem 0}.vb-bar{height:.5rem;border-radius:1rem;background:rgba(127,127,127,.25);overflow:hidden;flex:1 1 6rem}.vb-bar i{display:block;height:100%;background:#16a34a}.vb-bar.short i{background:#d97706}
     @media(prefers-reduced-motion:reduce){.vb-chip:active{transform:none}}`;
@@ -84,41 +91,150 @@
     return box;
   }
 
-  // Records an invite; the invitee registers with this email and then
-  // joins the group directly. No email is sent by the system, so the
-  // inviter gets copyable text (with the login link) to pass along,
-  // plus a pending hint until the invitee joins.
+  const formatTime = iso => {
+    const date = new Date(iso);
+    return Number.isNaN(date.getTime()) ? '' : date.toLocaleString('zh-TW', {
+      timeZone: 'Asia/Taipei', month: 'numeric', day: 'numeric',
+      hour: '2-digit', minute: '2-digit', hour12: false
+    });
+  };
+
+  // Records/extends the invite and emails the invitee via the
+  // invite-volunteer function. If the function is not deployed yet or
+  // unreachable, fall back to recording the invite only, so staff can
+  // still pass the copyable text along. Permission and validation
+  // answers from the function are final and are not retried.
+  async function sendInvite(group, ctx, email) {
+    if (typeof ctx.db.functions?.invoke === 'function') {
+      try {
+        const { data, error } = await ctx.db.functions.invoke('invite-volunteer', {
+          body: { email, group_id: group.id }
+        });
+        if (!error && data) {
+          return { recorded: true, emailStatus: data.email_status || 'failed', message: data.message || '' };
+        }
+        const body = await error?.context?.json?.().catch(() => null);
+        if (body?.message && ['group_staff_required', 'invalid_email', 'invalid_group', 'invalid_invitation', 'unauthorized'].includes(body.code)) {
+          return { recorded: false, emailStatus: 'failed', message: body.message };
+        }
+      } catch { /* fall through to the record-only path */ }
+    }
+    const { error } = await ctx.db.rpc('volunteer_create_invite', { p_email: email, p_group: group.id });
+    if (error) return { recorded: false, emailStatus: 'failed', message: model().errorText(error) };
+    return {
+      recorded: true, emailStatus: 'failed',
+      message: '邀請已記錄，但寄信服務尚未啟用或寄送失敗，請複製下方說明傳給對方。'
+    };
+  }
+
+  function copyBox(group, email, status) {
+    const link = new URL('/admin/', document.baseURI).href;
+    const text = `邀請你加入風城部屋「${group.label}」志工組別。請用 ${email} 到 ${link} 註冊／登入，登入後即可直接加入（邀請 14 天內有效）。`;
+    const box = field({ tag: 'textarea', readOnly: true, rows: 3, value: text, ariaLabel: '邀請說明（可複製）', style: 'width:100%' });
+    const copy = node('button', '', { type: 'button', className: 'vb-chip' });
+    copy.append(icon('content_copy'), node('span', '複製邀請說明'));
+    copy.addEventListener('click', async () => {
+      box.select();
+      try { await navigator.clipboard.writeText(text); status.textContent = '✓ 已複製邀請說明'; }
+      catch { status.textContent = '請長按或 Ctrl+C 複製邀請說明'; }
+    });
+    return [box, copy];
+  }
+
+  // Pending/expired invites for the group, with one-tap resend (extends
+  // the 14-day window and re-emails) and revoke. Loaded in place so the
+  // rest of the board and the status line stay put.
+  function inviteList(group, ctx, status) {
+    const wrap = node('div', '', { className: 'vb-invites' });
+    const body = node('div');
+    wrap.append(node('h4', '待加入邀請'), body);
+    async function load() {
+      if (typeof ctx.db.rpc !== 'function') {
+        body.replaceChildren(node('p', '待加入清單尚未啟用。', { className: 'vb-invite-hint' }));
+        return;
+      }
+      const { data, error } = await ctx.db.rpc('volunteer_list_invites', { p_group: group.id });
+      if (error) {
+        body.replaceChildren(node('p', '待加入清單暫時無法載入（資料庫更新後啟用），邀請仍可送出。', { className: 'vb-invite-hint' }));
+        return;
+      }
+      if (!(data || []).length) {
+        body.replaceChildren(node('p', '目前沒有待加入的邀請。', { className: 'vb-invite-hint' }));
+        return;
+      }
+      body.replaceChildren(...data.map(invite => {
+        const expired = invite.status === 'expired';
+        const row = node('div', '', { className: 'vb-invite-row' });
+        const who = node('span', '', { className: 'vb-invite-who' });
+        who.append(node('span', invite.email),
+          node('span', `邀請於 ${formatTime(invite.created_at)}・有效至 ${formatTime(invite.expires_at)}`, { className: 'vb-invite-meta' }));
+        const resend = node('button', '', { type: 'button', className: 'vb-chip', ariaLabel: `重新寄送邀請給 ${invite.email}` });
+        resend.append(icon('forward_to_inbox'), node('span', '重新寄送'));
+        resend.addEventListener('click', async () => {
+          resend.disabled = true;
+          status.textContent = `寄送中：${invite.email}…`;
+          const result = await sendInvite(group, ctx, invite.email);
+          status.textContent = result.recorded
+            ? `${result.emailStatus === 'sent' ? '✓' : '⚠'} ${result.message}`
+            : `✕ ${result.message}`;
+          if (result.recorded && result.emailStatus !== 'sent') {
+            body.prepend(...copyBox(group, invite.email, status));
+            resend.disabled = false;
+          } else if (result.recorded) load();
+          else resend.disabled = false;
+        });
+        const revoke = node('button', '', { type: 'button', className: 'vb-chip', ariaLabel: `撤銷 ${invite.email} 的邀請` });
+        revoke.append(icon('person_remove'), node('span', '撤銷'));
+        revoke.addEventListener('click', async () => {
+          if (typeof root.confirm === 'function' && !root.confirm(`撤銷 ${invite.email} 的邀請？對方將無法再以此邀請直接加入。`)) return;
+          revoke.disabled = true;
+          if (await call(status, () => ctx.db.rpc('volunteer_revoke_invite', { p_email: invite.email, p_group: group.id }))) {
+            status.textContent = `✓ 已撤銷 ${invite.email} 的邀請`;
+            load();
+          } else revoke.disabled = false;
+        });
+        row.append(who,
+          node('span', expired ? '已過期' : '待加入', { className: `vb-invite-state${expired ? ' expired' : ''}` }),
+          resend, revoke);
+        return row;
+      }));
+    }
+    load();
+    return { element: wrap, load };
+  }
+
+  // The invitee registers/logs in with the invited email and then joins
+  // directly; the system emails them, with copyable text as fallback.
   function inviteForm(group, ctx, status) {
     const wrap = node('div');
     const form = node('form', '', { className: 'vb-row' });
     const email = field({ type: 'email', required: true, maxLength: 254, placeholder: '受邀者電子郵件', ariaLabel: '受邀者電子郵件' });
-    const send = node('button', '', { type: 'submit', className: 'vb-chip', ariaLabel: '邀請加入組別', title: '邀請加入組別' });
+    const send = node('button', '', { type: 'submit', className: 'vb-chip', ariaLabel: '邀請加入組別並寄信', title: '邀請加入組別並寄信' });
     send.append(icon('mail'), node('span', '邀請'));
-    const hint = node('p', '邀請步驟：1 輸入對方信箱按「邀請」→ 2 複製邀請說明傳給對方（系統不會寄信）→ 3 對方用該信箱註冊／登入後自動加入。', { className: 'vb-invite-hint' });
+    const hint = node('p', '邀請步驟：1 輸入對方信箱按「邀請」→ 2 系統寄出邀請信（寄送失敗時複製邀請說明傳給對方）→ 3 對方用該信箱註冊／登入後直接加入。', { className: 'vb-invite-hint' });
     const pending = node('div', '', { className: 'vb-invite-pending', hidden: true });
+    const list = inviteList(group, ctx, status);
     form.append(email, send);
-    wrap.append(form, hint, pending);
+    wrap.append(form, hint, pending, list.element);
     form.addEventListener('submit', async event => {
       event.preventDefault();
-      const invited = email.value.trim();
-      if (await call(status, () => ctx.db.rpc('volunteer_create_invite', { p_email: invited, p_group: group.id }))) {
-        const link = new URL('/admin/', document.baseURI).href;
-        const text = `邀請你加入風城部屋「${group.label}」志工組別。請用 ${invited} 到 ${link} 註冊／登入，登入後即可直接加入（邀請 14 天內有效）。`;
-        const box = field({ tag: 'textarea', readOnly: true, rows: 3, value: text, ariaLabel: '邀請說明（可複製）', style: 'width:100%' });
-        const copy = node('button', '', { type: 'button', className: 'vb-chip' });
-        copy.append(icon('content_copy'), node('span', '複製邀請說明'));
-        copy.addEventListener('click', async () => {
-          box.select();
-          try { await navigator.clipboard.writeText(text); status.textContent = '✓ 已複製邀請說明'; }
-          catch { status.textContent = '請長按或 Ctrl+C 複製邀請說明'; }
-        });
+      const invited = email.value.trim().toLowerCase();
+      send.disabled = true;
+      status.textContent = `寄送中：${invited}…`;
+      const result = await sendInvite(group, ctx, invited);
+      send.disabled = false;
+      if (!result.recorded) { status.textContent = `✕ ${result.message}`; return; }
+      status.textContent = `${result.emailStatus === 'sent' ? '✓' : '⚠'} ${result.message}`;
+      if (result.emailStatus === 'sent') {
+        pending.replaceChildren(node('p', `⏳ 待加入：已邀請 ${invited}，對方開啟邀請信登入後會直接加入本組（14 天內有效）。`));
+      } else {
         pending.replaceChildren(
           node('p', `⏳ 待加入：已邀請 ${invited}，對方用此信箱註冊／登入後會直接加入本組（14 天內有效）。`),
-          box, copy);
-        pending.hidden = false;
-        status.textContent = '✓ 已記錄邀請，請複製下方說明傳給對方';
-        form.reset();
+          ...copyBox(group, invited, status));
       }
+      pending.hidden = false;
+      form.reset();
+      list.load();
     });
     return wrap;
   }

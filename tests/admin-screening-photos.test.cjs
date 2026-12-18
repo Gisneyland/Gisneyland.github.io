@@ -5,8 +5,13 @@ const vm = require('node:vm');
 const format = require('../assets/js/admin-response-format.js');
 const { SCREENING_PHOTO_LABELS } = format;
 
-const source = fs.readFileSync(require.resolve('../assets/js/admin.js'), 'utf8');
-const snippet = (start, end) => source.slice(source.indexOf(start), source.indexOf(end));
+// Structure phase 2: editor/dialog code lives in split modules; slices
+// run with ctx pointing at the sandbox so ctx.<state> reads the stubs.
+const snippet = (file, start, end) => {
+  const source = fs.readFileSync(require.resolve(`../assets/js/${file}`), 'utf8');
+  return source.slice(source.indexOf(start), source.indexOf(end));
+};
+const withCtx = context => { context.ctx = context; return context; };
 
 function element(tag = '') {
   return {
@@ -61,7 +66,10 @@ test('admin requires screening only when completing a draft and preserves untouc
       } }
     }
   });
-  vm.runInContext(snippet('  function responseEditFields(', '  function buildPhotoUploader('), context);
+  vm.runInContext([
+    snippet('admin-response-dialog.js', '    function responseEditFields(', '    Object.assign(ctx,'),
+    snippet('admin-response-editor.js', '    function createResponseFieldControl(', '    function buildPhotoUploader(')
+  ].join('\n'), withCtx(context));
   const response = { id: 1, status: 'draft', response_data: initial };
   const submitEvent = { preventDefault() {} };
   context.appendResponseEditor(response);
@@ -99,7 +107,7 @@ test('editor photo selection is cleared on a negative result, even during compre
     window: { ScreeningPhoto: { compress: () => new Promise(resolve => { finish = resolve; }) } },
     showStatus(status) { status.hidden = false; }
   });
-  vm.runInContext(snippet('  function appendEditorPhotoPickers(', '  async function lookupOwnScreenerNumber('), context);
+  vm.runInContext(snippet('admin-response-editor.js', '    function appendEditorPhotoPickers(', '    async function lookupOwnScreenerNumber('), withCtx(context));
   const root = element();
   const getPhotoPicks = context.appendEditorPhotoPickers(root, {
     getPanel: kind => panels[kind],
@@ -153,7 +161,7 @@ test('admin photo writes clean up staged uploads on failure and replace old path
       return failWrite ? { error: { message: 'denied' } } : { data: { id } };
     } } }
   });
-  vm.runInContext(snippet('  async function updateResponseWithScreeningPhotos(', '  function appendConsultationWorkflow('), context);
+  vm.runInContext(snippet('admin-response-editor.js', '    async function updateResponseWithScreeningPhotos(', '    Object.assign(ctx,'), withCtx(context));
   const update = { response_data: { screening_photos: { hiv: oldPath, syphilis: otherPath } } };
   const picks = new Map([['hiv', {}]]);
   const expectedUpload = ['upload', newPath, 'image/jpeg', false];

@@ -6,7 +6,6 @@ const vm = require('node:vm');
 const { parseTaipeiDateTime } = require('../assets/js/screening-plan-model.js');
 
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
-const source = read('assets/js/admin.js');
 const control = (value = '') => ({ value, selectedOptions: [], setAttribute() {}, removeAttribute() {} });
 const column = (name, label) => ({
   ...control(), dataset: { recordsColumnFilter: name }, labels: [{ textContent: label }]
@@ -31,18 +30,25 @@ function harness(responses) {
     statusFilter: control('all'), uploadFilter: control('all'), consultationFilter: control('all'), taskFilter: control('all'),
     CdcUploadModel: { getUploadState: row => row.uploadState },
     getConsultationCode: row => row.response_data.code,
-    formatNationalityLabel: code => ({ TW: '臺灣', JP: '日本' })[code] || code,
-    matchesTaskFilter: row => state.taskFilter.value === 'all' || row.taskStatus === state.taskFilter.value,
-    matchesScreeningMode: () => true,
-    selectedMapPlaceLabel: () => state.selectedMapPlace,
-    placeKey: value => value, findScreeningPlace: row => row.response_data.screening_place
+    formatResponseValue: (key, code) => ({ TW: '臺灣', JP: '日本' })[code] || code,
+    ExternalTasksModel: { getTasks: row => row.taskStatus === 'done' ? [{ done: true, link: { id: 'x' } }] : [] },
+    externalLinks: [], screeningPlaces: [], recordsQuickFilters: [],
+    normalizePlace: value => String(value || '').trim().toLowerCase(),
+    distanceBetweenKm: () => Infinity,
+    window: { AdminPlacePicker: { validCoordinates: () => true },
+      AdminPlaceSearch: { shortLabel: value => value } }
   });
-  const slice = (start, end) => source.slice(source.indexOf(`  function ${start}(`), source.indexOf(`  function ${end}(`));
-  vm.runInContext([
-    slice('isDraftResponse', 'formatNationalityLabel'),
-    slice('activeFilterDescriptors', 'applyFilterClear'),
-    slice('filterResponsesForMap', 'initializeScreeningDateRange')
-  ].join('\n'), state);
+  // Structure phase 2: register the split modules on the sandbox-as-ctx,
+  // then restore the cross-module place stubs these filter tests rely on
+  // (records calls them through ctx, so the stubs take effect).
+  vm.runInContext(read('assets/js/admin-records.js'), state);
+  vm.runInContext(read('assets/js/admin-screening-map.js'), state);
+  state.window.AdminRecords.register(state);
+  state.window.AdminScreeningMap.register(state);
+  state.matchesScreeningMode = () => true;
+  state.selectedMapPlaceLabel = () => state.selectedMapPlace;
+  state.placeKey = value => value;
+  state.findScreeningPlace = row => row.response_data.screening_place;
   return { state, columns };
 }
 
@@ -120,7 +126,7 @@ test('quick task counts match their filters without changing the selected Taipei
     return { dataset: { recordsQuickFilter: key }, count, querySelector: () => count,
       setAttribute(name, value) { this[name] = value; } };
   });
-  state.recordsQuickFilters = buttons;
+  state.recordsQuickFilters.splice(0, Infinity, ...buttons);
   state.renderRecordsQuickFilters(state.getRecordsDateRange());
   assert.deepEqual(buttons.map(button => button.count.textContent), ['1', '1', '1']);
   for (const [index, id] of ['code', 'upload', 'draft'].entries()) {

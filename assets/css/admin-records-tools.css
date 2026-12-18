@@ -1,0 +1,449 @@
+/* admin-records-tools.css (issue #65 structure phase 3): upload badges, CDC export, institutions, records filters/next step, records mobile table.
+   Split verbatim from admin.css lines 3344-3789; load order in
+   _layouts/admin.html preserves the original cascade. */
+.response-status-badge.is-needs-code {
+  color: var(--status-warning-text);
+  background: var(--status-warning-bg);
+}
+
+.response-status-badge.is-needs-upload {
+  color: var(--badge-info-text);
+  background: var(--badge-info-bg);
+}
+
+.response-status-badge.is-uploaded {
+  color: var(--status-success-text);
+  background: var(--badge-success-bg);
+}
+
+.admin-select-cell {
+  width: 2.5rem;
+  text-align: center;
+}
+
+.upload-code-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-top: 0.3rem;
+}
+
+.upload-code-entry {
+  padding: 0.1rem 0.4rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.upload-code-entry.is-pending {
+  color: var(--badge-info-text);
+  background: var(--badge-info-bg-soft);
+}
+
+.upload-code-entry.is-uploaded {
+  color: var(--status-success-text);
+  background: var(--status-success-bg);
+}
+
+.consultation-code-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0;
+}
+
+.consultation-code-text {
+  min-width: 6rem;
+  font-weight: 700;
+}
+
+.consultation-code-uploaded {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.cdc-export-form,
+.cdc-export-grid {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.cdc-export-grid {
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+}
+
+.cdc-export-grid label {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.cdc-export-grid label[hidden] {
+  display: none;
+}
+
+.cdc-export-skipped {
+  margin: 0;
+  padding-left: 1.2rem;
+  color: var(--cdc-skipped-text);
+  font-size: 0.9rem;
+}
+
+.cdc-export-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.screening-institution-list {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.screening-institution-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.screening-institution-list li > span {
+  flex: 1 1 16rem;
+}
+
+.screening-institution-form {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.screening-institution-form label {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.screening-institution-place {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.screening-institution-form [hidden] {
+  display: none;
+}
+
+.external-link-item {
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-muted);
+}
+
+.external-link-text {
+  display: grid;
+  flex: 1 1 18rem;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.external-link-kind {
+  justify-self: start;
+  padding: 0.05rem 0.5rem;
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-size: 0.8rem;
+}
+
+.external-link-url {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 0.85rem;
+  color: var(--accent-strong);
+}
+
+.external-link-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 0.4rem;
+}
+
+.records-date-filter {
+  grid-column: 1 / -1;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.records-date-filter legend {
+  margin-bottom: 0.35rem;
+  padding: 0;
+  font-weight: 700;
+}
+
+.records-date-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  align-items: end;
+  gap: 0.65rem;
+}
+
+.records-date-controls button {
+  justify-self: start;
+}
+
+.records-date-error {
+  margin: 0.35rem 0 0;
+  color: var(--text);
+  font-size: 0.85rem;
+}
+
+.records-quick-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.records-quick-filters button[aria-pressed="true"] {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: -2px;
+}
+
+.records-quick-filters button[aria-pressed="true"] .filter-count-badge {
+  text-decoration: underline;
+}
+
+.records-quick-filters .material-icons,
+.admin-button > .material-icons {
+  flex: none;
+  font-size: 1.15rem;
+}
+
+.records-next-step {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0.4rem 0;
+  padding: 0.55rem 0.75rem;
+  color: var(--text);
+  background: var(--surface-muted);
+  border-inline-start: 4px solid var(--accent);
+  border-radius: var(--radius-sm);
+  line-height: 1.5;
+}
+
+.records-next-step > #records-next-step-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.records-next-step .info-tip {
+  flex: none;
+}
+
+.records-next-step .material-icons {
+  flex: none;
+  color: var(--accent-strong);
+  font-size: 1.2rem;
+}
+
+.admin-button:not(.icon-only) {
+  line-height: 1.3;
+  text-align: center;
+  text-wrap: balance;
+}
+
+@media (max-width: 600px) {
+  .admin-button[type="submit"]:not(.icon-only),
+  .admin-pagination .admin-button { flex: 1 1 auto; }
+}
+
+.records-quick-filter-help {
+  margin: 0.4rem 0;
+}
+
+.records-details {
+  display: block;
+  margin-top: 0.35rem;
+  padding: 0.35rem 0.5rem;
+}
+
+@media (max-width: 700px) {
+  .records-table {
+    min-width: 0;
+    table-layout: fixed;
+  }
+
+
+  .records-table :is(th, td) {
+    padding: 0.4rem;
+    overflow-wrap: anywhere;
+  }
+
+  .records-table th.admin-select-cell {
+    width: 2.25rem;
+  }
+
+  .records-table :is(.records-date-link, .response-status-badge, .task-chip) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .records-table .task-chip-list {
+    min-width: 0;
+  }
+
+  .records-table,
+  .records-table thead,
+  .records-table tbody { display: block; width: 100%; }
+
+  .records-table thead tr {
+    display: grid;
+    width: 100%;
+    box-sizing: border-box;
+    grid-template-columns: 2.25rem minmax(0, 1fr);
+    gap: 0.5rem;
+    align-items: end;
+  }
+
+  .records-table thead tr {
+    padding: 0.75rem;
+    background: var(--surface-muted);
+    border-bottom: 1px solid var(--border);
+    align-items: center;
+  }
+
+  .records-table thead th {
+    display: block;
+    width: auto;
+    padding: 0;
+    background: transparent;
+    border: 0;
+  }
+
+  .records-table thead .records-column-filter {
+    grid-column: 1 / -1;
+    display: grid;
+    gap: 0.25rem;
+  }
+
+  .records-table thead .records-column-filter label {
+    color: var(--text-muted);
+    font-size: 0.85rem;
+  }
+
+  .records-table tbody tr {
+    display: grid;
+    grid-template-columns: 2.25rem minmax(0, 1fr);
+    gap: 0.25rem 0.5rem;
+    padding: 0.5rem 0;
+  }
+
+  .records-table tbody td {
+    display: block;
+    min-width: 0;
+    width: auto;
+    border: 0;
+  }
+
+  .records-table tbody td:nth-child(n+3) { grid-column: 2; }
+
+  .records-table tbody td:nth-child(6)::before {
+    content: attr(data-label) "：";
+    color: var(--text-muted);
+  }
+
+  .records-table tbody .table-action { margin-top: 0.35rem; }
+
+  .records-table .task-chip {
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  .records-table .records-column-filter :is(input, select) {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+  }
+}
+
+@media (max-width: 480px) {
+  .records-date-controls,
+  .map-range-controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.place-filter-chip {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.map-filter-note {
+  margin: 0 0 0.5rem;
+}
+
+.task-chip-list,
+.task-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin: 0.3rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.task-chip {
+  padding: 0.1rem 0.45rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.task-chip.is-pending {
+  color: var(--chip-pending-text);
+  background: var(--chip-pending-bg);
+}
+
+.task-chip.is-done {
+  color: var(--status-success-text);
+  background: var(--status-success-bg);
+}
+
+.task-list {
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.task-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.5rem 0.65rem;
+  border-radius: var(--radius-md);
+}
+
+.task-list li.is-pending {
+  background: var(--task-pending-bg);
+}
+
+.task-list li.is-done {
+  background: var(--task-done-bg);
+}
+
+.task-list label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 700;
+}
+

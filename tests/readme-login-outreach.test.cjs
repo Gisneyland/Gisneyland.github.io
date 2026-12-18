@@ -79,7 +79,7 @@ test('upcoming outreach selection keeps future sessions sorted and capped', () =
 test('login status sits by the buttons and signup submit is sticky on phones', () => {
   const page = read('pages/admin/index.html');
   const admin = read('assets/js/admin.js');
-  const mobile = read('assets/css/admin.css');
+  const mobile = read('assets/css/admin-panels.css');
   assert.ok(page.indexOf('id="login-status"') < page.indexOf('class="admin-auth-links"'));
   assert.ok(page.indexOf('id="login-status"') < page.indexOf('id="signup-form"'));
   assert.match(admin, /activeForm\.append\(loginStatus\)/);

@@ -28,7 +28,7 @@ test('outreach feed shared, timed out, cached', () => {
 });
 
 test('subnav fade, map-mode and privacy padding use tokens', () => {
-  const css = read('assets/css/admin.css');
+  const css = read('assets/css/admin-overrides.css') + read('assets/css/admin-staff.css');
   assert.match(css, /\.attendance-subnav \{[^}]*mask-image/s);
   assert.match(css, /\.staff-privacy-notice \{\s*padding: var\(--space-4\)/);
 });

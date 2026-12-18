@@ -82,7 +82,7 @@ test('payment settings load and save an optional verified provider while retaini
 });
 
 function paymentHarness() {
-  const source = fs.readFileSync(require.resolve('../assets/js/admin.js'), 'utf8');
+  const source = fs.readFileSync(require.resolve('../assets/js/admin-response-payments.js'), 'utf8');
   const responses = [];
   const invokes = [];
   const calls = [];
@@ -147,8 +147,10 @@ function paymentHarness() {
         && (profile.account_role === 'administrator' || profile.permissions?.includes(permission))
     } }
   });
-  vm.runInContext(source.slice(source.indexOf('  function canReconcilePayments('),
-    source.indexOf('  function requestCloseDialog(')), context);
+  // Structure phase 2: the module registers its functions on ctx; the
+  // sandbox doubles as ctx so profile/user assignments stay in sync.
+  vm.runInContext(source, context);
+  context.window.AdminResponsePayments.register(context);
   const orders = [
     { id: 'first-order', kind: 'hiv', amount: 200, currency: 'TWD', method_label: 'LINE Pay', transaction_id: '123',
       created_at: 'ordered-at', refunded_amount: 0 },

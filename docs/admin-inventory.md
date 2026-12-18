@@ -92,16 +92,41 @@ hash（`#cash-ledger`、`#admin-panel-pos`、`#admin-tab-center`、
   未渲染的死碼。
 - 未改資料格式與權限；引導／待辦只讀 tab 可見性與既有查詢。
 
+## 結構第 2 期完成狀態（admin.js 拆分＋懶載入，Refs #65）
+
+- admin.js 5,242 行拆為 core 1,004 行（登入/session/權限閘門、分頁
+  切換、事件接線）＋面板模組：設定帳號 87、設定篩檢排程 948、設定
+  外部串接 489、篩檢紀錄 462、熱區地圖 567、紀錄對話框 449、付款
+  查證/對帳 322、紀錄編輯 427、諮詢處理 586、CDC 匯出 160。各模組
+  以 `register(ctx)` 註冊，共用狀態與跨模組函式經 ctx 存取，不可變
+  DOM 參照與格式 helper 註冊時解構；註冊不讀資料、不接事件。
+- 共用 helper 收斂進 AdminUI：`showStatus`、`setButtonBusy`、
+  `materialIcon`（原 createMaterialIcon）、`loadScript`（懶載入器，
+  同 src 去重、失敗可重試）。
+- layout 分組 defer 載入模組（設定→紀錄/地圖→對話框群）後才載
+  admin.js。懶載入範圍：CDC 匯出模組、`cdc-upload-xlsx.js` 與
+  JSZip 不再於頁面載入，首次點擊匯出按鈕才載入並直接開啟對話框；
+  載入失敗顯示狀態、可重試。其餘面板模組維持 defer 分組載入：
+  既有面板靠 DOMContentLoaded＋staff-profile-ready 初始化，事後
+  載入會漏事件，且紀錄/設定資料在 session 載入時即被使用，貿然
+  懶載入風險高，待初始化事件改為可重播後再評估。
+- 行為等價：拆分僅搬移程式碼（原行逐行保留，僅縮排與 ctx 前綴），
+  未改資料格式、權限表達式與 RWD。回歸測試
+  `tests/admin-structure-js.test.cjs` 覆蓋載入順序、面板註冊、
+  懶載入觸發與 AdminUI helper。
+
 ## 仍待決策（未在本期處理，需產品／權限確認）
 
 1. ~~財務合併子分頁~~ 結構第 1 期完成（見上）。
 2. ~~志工合併~~ 結構第 1 期完成（見上）。
 3. ~~設定面板拆分~~ 結構第 1 期以主題子分頁完成；付款方式仍在設定
    「付款方式」主題，未移入財務總務語境。
-4. admin.js 拆分（約 5200 行）：篩檢紀錄、設定各群、權限閘門分模組；
-   node() helper 其餘份數逐步改用 AdminUI。
-5. CSS 拆分：admin.css（約 4400 行）依面板拆分並收斂 token；
-   表格手機卡片化（欄位 data-label）、深連結 hash 統一。
+4. ~~admin.js 拆分~~ 結構第 2 期完成（見下）；node() helper 其餘份數
+   逐步改用 AdminUI。
+5. ~~CSS 拆分與表格手機卡片化~~ 結構第 3 期完成：admin.css
+   （4398 行）依原 cascade 順序拆為 10 檔、硬編碼色全收斂至
+   admin-tokens.css、JS 表格加 data-label 並於 ≤640px 卡片化
+   （records／內容列表維持既有專屬卡片）；深連結 hash 統一未做。
 6. 志工邀請待加入清單（需後端查詢邀請狀態，目前僅邀請當下提示）。
 
 ## 後續結構項（第 2 期記錄，保留對照）
