@@ -33,7 +33,97 @@
   const normalizeCode = value => String(value || '').trim().toUpperCase();
   const validCode = value => /^[A-Z0-9.-]{1,20}$/.test(normalizeCode(value));
 
-  const api = { HEALTH, SECTIONS, FREQUENCIES, GUIDE, level, cards, score, normalizeCode, validCode };
+  // 商業會計項目表首碼大類; codes carry their hierarchy in the prefix,
+  // so grouping needs no parent column.
+  const CODE_GROUPS = Object.freeze([
+    ['1', '資產'], ['2', '負債'], ['3', '權益'], ['4', '營業收入'],
+    ['5', '營業成本'], ['6', '營業費用'], ['7', '營業外收益及費損']
+  ]);
+
+  // Group codes by first digit, sorted by code inside each group.
+  // Codes outside 1-7 (legacy/custom) land in a trailing 其他 group.
+  function groupCodes(codes) {
+    const groups = CODE_GROUPS.map(([prefix, label]) => ({ prefix, label, codes: [] }));
+    const other = { prefix: '', label: '其他', codes: [] };
+    [...(codes || [])]
+      .sort((a, b) => String(a.code).localeCompare(String(b.code)))
+      .forEach(code => {
+        const group = groups.find(g => String(code.code).startsWith(g.prefix)) || other;
+        group.codes.push(code);
+      });
+    return [...groups, other].filter(group => group.codes.length);
+  }
+
+  const versionLabel = code => {
+    if (!code) return '';
+    if (code.standard_version === '112') return '112 年度版';
+    if (code.standard_version === '117') return '117 年度版（未啟用）';
+    if (code.standard_version === '增列') return '中心增列';
+    if (code.standard_version === '舊種子') return '舊科目';
+    return '';
+  };
+
+  // CSV cell escaping (RFC 4180) plus a formula-injection guard for
+  // spreadsheet apps: leading =,+,-,@ get a leading apostrophe.
+  function csvCell(value) {
+    let text = value === null || value === undefined ? '' : String(value);
+    if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+    return /[",\n\r]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+  }
+
+  // Build a CSV document with BOM so Excel shows Chinese correctly.
+  function buildCsv(headers, rows) {
+    const lines = [headers, ...(rows || [])].map(row => row.map(csvCell).join(','));
+    return `﻿${lines.join('\r\n')}\r\n`;
+  }
+
+  // Shared validation for master-data add/edit forms. Returns
+  // { payload } ready to insert/update, or { error } with a plain
+  // message. Field limits mirror the database checks.
+  function validateMaster(entity, values) {
+    const text = (value, max) => {
+      const trimmed = String(value ?? '').trim();
+      return trimmed && trimmed.length <= max ? trimmed : null;
+    };
+    const label = text(values.label, entity === 'item' || entity === 'material' ? 60 : 40);
+    if (!label) return { error: '名稱必填，且不可超過字數上限。' };
+    if (entity === 'account') {
+      if (!['cash', 'bank', 'line_pay', 'other'].includes(values.kind)) return { error: '請選擇帳戶類型。' };
+      return { payload: { label, kind: values.kind, accounting_code: values.accounting_code || null } };
+    }
+    if (entity === 'code') return { payload: { label } };
+    if (entity === 'category') {
+      if (!/^#[0-9a-fA-F]{6}$/.test(values.color || '')) return { error: '請選擇顏色。' };
+      return { payload: { label, color: values.color.toLowerCase() } };
+    }
+    if (entity === 'item') {
+      const unit = text(values.unit, 10);
+      if (!unit) return { error: '單位必填（最多 10 字）。' };
+      if (!values.category_id) return { error: '請選擇類別。' };
+      const priceText = String(values.price ?? '').trim();
+      if (priceText === '') {
+        return { payload: { label, unit, category_id: values.category_id, price: null, sellable: false } };
+      }
+      const price = Number(priceText);
+      if (!Number.isInteger(price) || price < 0 || price > 999999) {
+        return { error: '義賣價需為 0–999999 整數，空白表示不賣。' };
+      }
+      return { payload: { label, unit, category_id: values.category_id, price, sellable: true } };
+    }
+    if (entity === 'material') {
+      if (!['form', 'handout', 'poster', 'other'].includes(values.kind)) return { error: '請選擇材料種類。' };
+      const url = String(values.url ?? '').trim();
+      if (url && !/^https:\/\//.test(url)) return { error: '連結需以 https:// 開頭。' };
+      if (url.length > 2048) return { error: '連結過長。' };
+      return { payload: { label, kind: values.kind, url: url || null } };
+    }
+    return { error: '未知的主檔類型。' };
+  }
+
+  const api = {
+    HEALTH, SECTIONS, FREQUENCIES, GUIDE, CODE_GROUPS, level, cards, score,
+    normalizeCode, validCode, groupCodes, versionLabel, csvCell, buildCsv, validateMaster
+  };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.ResourceCenterModel = api;
 })(typeof window === 'undefined' ? globalThis : window);

@@ -426,3 +426,18 @@ html[data-theme="dark"] .admin-body .consultation-code-status.is-uploaded { colo
 
 .admin-body .task-list li.is-locked { opacity: 0.6; }
 
+
+/* Edit drawer (AdminUI.editDrawer): right slide-over on desktop,
+   full-screen sheet on mobile. */
+.admin-edit-drawer{border:0;padding:0;background:var(--surface);color:var(--text);width:min(26rem,100vw);max-width:100vw;height:100dvh;max-height:100dvh;margin:0 0 0 auto;box-shadow:var(--shadow)}
+.admin-edit-drawer::backdrop{background:var(--backdrop)}
+.admin-edit-drawer-form{display:grid;gap:var(--space-3);padding:var(--space-4);overflow-y:auto;max-height:100dvh;box-sizing:border-box}
+.admin-edit-drawer-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2)}
+.admin-edit-drawer-head h3{margin:0;min-width:0;overflow-wrap:anywhere}
+.admin-edit-drawer-close{width:var(--touch-target);height:var(--touch-target);min-width:var(--touch-target);flex:none;padding:0}
+.admin-edit-field{display:grid;gap:var(--space-1);font-weight:700}
+.admin-edit-field input,.admin-edit-field select{min-height:var(--touch-target);width:100%;min-width:0;box-sizing:border-box;font:inherit}
+.admin-edit-field input[type=color]{padding:var(--space-1)}
+.admin-edit-drawer-discard{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);padding:var(--space-3);border:1px solid var(--status-warning-text);border-radius:var(--radius-md);background:var(--status-warning-bg);color:var(--status-warning-text)}
+.admin-edit-drawer-discard[hidden]{display:none}
+@media(max-width:640px){.admin-edit-drawer{width:100vw;margin:0}}

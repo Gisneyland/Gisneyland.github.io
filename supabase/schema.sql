@@ -1730,3 +1730,18 @@ grant execute on function public.list_accounting_payment_orders(date, date, text
   to authenticated;
 
 commit;
+
+-- Accounting-code standard versioning (migration 202612180009): codes
+-- record which 商業會計項目表 version they belong to and their successor
+-- in a newer version. The table itself is created by migration
+-- 202612150001, so guard for schema-first application on an empty DB.
+do $$
+begin
+  if to_regclass('public.accounting_codes') is not null then
+    alter table public.accounting_codes
+      add column if not exists standard_version text,
+      add column if not exists successor_code text
+        references public.accounting_codes(code) on update cascade;
+  end if;
+end;
+$$;

@@ -72,6 +72,7 @@ function fixture(admin = true, extraLots = [], options = {}) {
     StaffAccess: { canAccess: (_, permission) => permission === 'inventory.manage' }
   };
   vm.runInNewContext(fs.readFileSync('assets/js/admin-ui.js', 'utf8'), { window, document });
+  vm.runInNewContext(fs.readFileSync('assets/js/admin-master-list.js', 'utf8'), { window, document });
   vm.runInNewContext(source, { window, document, localStorage: { getItem: () => null, setItem() {} } });
   document.events.DOMContentLoaded();
   document.events['staff-profile-ready']({ detail: {
@@ -211,7 +212,8 @@ test('existing accounts can be assigned and cleared without offering retired cod
   const { panel, calls } = fixture();
   await tick();
   const select = descendants(panel, 'select').find(node => node.ariaLabel === '現金的會計科目');
-  assert.deepEqual(select.children.map(option => option.value), ['', '100']);
+  // Options are grouped by code prefix (optgroup); retired code 200 absent.
+  assert.deepEqual(descendants(select, 'option').map(option => option.value), ['', '100']);
   const form = descendants(panel, 'form').find(node => node.children.includes(select));
   select.value = '100';
   await form.events.submit({ preventDefault() {} });
