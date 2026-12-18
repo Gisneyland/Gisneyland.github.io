@@ -764,7 +764,7 @@ test('site initialization and permission-gated admin interactions', {
       assert.equal(await evaluate(`(() => {
         const tabs = document.querySelector('.admin-tabs');
         return tabs.clientWidth > 0 && tabs.scrollWidth <= tabs.clientWidth &&
-          getComputedStyle(document.querySelector('#admin-tab-payments .admin-tab-label')).display !== 'none' &&
+          getComputedStyle(document.querySelector('#admin-tab-finance .admin-tab-label')).display !== 'none' &&
           getComputedStyle(document.querySelector('#admin-panel-settings')).gridTemplateColumns.split(' ').length === 1;
       })()`), true);
     } finally {
@@ -782,7 +782,7 @@ test('site initialization and permission-gated admin interactions', {
     assert.deepEqual(errors, []);
     await open('/admin/', 'pending', '#cash-ledger');
     await waitFor('!document.getElementById("staff-access-gate").hidden');
-    for (const id of ['admin-tab-questionnaire', 'admin-tab-content', 'admin-tab-payments', 'admin-tab-settings', 'staff-management']) {
+    for (const id of ['admin-tab-questionnaire', 'admin-tab-content', 'admin-tab-finance', 'admin-subtab-payments', 'admin-tab-settings', 'staff-management']) {
       assert.equal(await hidden(id), true);
     }
     assert.deepEqual(errors, []);

@@ -142,7 +142,7 @@ test('admin UI calls only defined RPCs and loads its model first', () => {
   }
   const layout = read('_layouts/admin.html');
   assert.ok(layout.indexOf('reconciliation-model.js') < layout.indexOf('admin-reconciliation.js'));
-  assert.match(read('assets/js/admin.js'), /'admin-tab-reconciliation', isApproved && hasConsent && \(profile\.account_role === 'administrator'/);
+  assert.match(read('assets/js/admin.js'), /'admin-subtab-reconciliation', isApproved && hasConsent && \(profile\.account_role === 'administrator'/);
   assert.match(read('pages/admin/index.html'), /id="reconciliation"/);
 });
 

@@ -54,7 +54,7 @@ test('admin shell exposes the register to staff and loads the model first', () =
   const layout = read('_layouts/admin.html');
   assert.ok(layout.indexOf('pos-model.js') < layout.indexOf('admin-pos.js'));
   assert.match(read('pages/admin/index.html'), /id="admin-panel-pos"/);
-  assert.match(read('assets/js/admin.js'), /\['admin-tab-pos', canReceiveCash\]/);
+  assert.match(read('assets/js/admin.js'), /\['admin-subtab-pos', canReceiveCash\]/);
 });
 
 function posHarness(options = {}) {

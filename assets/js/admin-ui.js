@@ -184,8 +184,14 @@
   // scroll the target section into view.
   function openPanel(tabId, targetId) {
     const tab = document.getElementById(tabId);
-    if (!tab || tab.hidden || tab.disabled) return false;
-    tab.click();
+    if (!tab) {
+      // Legacy panel tab ids (admin-tab-pos etc.) now live as subtabs
+      // under 財務總務/志工; AdminStructure maps them to the new home.
+      if (!global.AdminStructure?.openLegacyTab(tabId)) return false;
+    } else {
+      if (tab.hidden || tab.disabled) return false;
+      tab.click();
+    }
     if (targetId) {
       const target = document.getElementById(targetId);
       if (target) {

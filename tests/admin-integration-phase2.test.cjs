@@ -10,13 +10,14 @@ const html = read('pages/admin/index.html');
 test('phase2: nav grouped and renamed, ids and permission hooks unchanged', () => {
   const tabs = [...html.matchAll(/<button id="(admin-tab-[\w-]+)" class="admin-tab" data-nav-group="([^"]+)"[^>]*aria-label="([^"]+)"[^>]*>\s*<span[^>]*>[^<]*<\/span>\s*<span class="admin-tab-label">([^<]*)<\/span>/g)]
     .map(m => ({ id: m[1], group: m[2], aria: m[3], label: m[4] }));
-  assert.equal(tabs.length, 11);
+  // Structure phase 1 merged finance/volunteer into single entries
+  // with subtabs (see admin-structure-panels.test.cjs).
+  assert.equal(tabs.length, 7);
   assert.deepEqual(tabs.map(t => [t.group, t.label]), [
     ['篩檢業務', '篩檢分析'], ['篩檢業務', '試劑庫存'], ['篩檢業務', '簽到與文件'],
     ['內容活動', '新聞與活動'],
-    ['財務總務', '現金與付款紀錄'], ['財務總務', '義賣收銀'],
-    ['財務總務', '差異與月結'], ['財務總務', '總務主檔'],
-    ['人員志工', '志工管理'], ['人員志工', '我的志工'],
+    ['財務總務', '財務總務'],
+    ['人員志工', '志工'],
     ['系統設定', '設定']
   ]);
   tabs.forEach(tab => assert.equal(tab.aria, tab.label));
@@ -25,7 +26,7 @@ test('phase2: nav grouped and renamed, ids and permission hooks unchanged', () =
     'pos', 'volunteers', 'my-volunteer', 'reconciliation', 'center', 'settings']) {
     assert.match(html, new RegExp(`id="admin-panel-${id}"`));
   }
-  assert.doesNotMatch(html, /收款與對帳|admin-tab-label">對帳<|admin-tab-label">收銀<|admin-tab-label">總務<|admin-tab-label">志工</);
+  assert.doesNotMatch(html, /收款與對帳|admin-tab-label">對帳<|admin-tab-label">收銀<|admin-tab-label">總務</);
 });
 
 test('phase2: every panel has a title matching its nav label plus a description', () => {

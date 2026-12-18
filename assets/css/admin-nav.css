@@ -143,3 +143,34 @@
 }
 .admin-step-guide li::marker { color: var(--button-bg); font-weight: 700; }
 .admin-confirm-input { width: 100%; margin-top: var(--space-1); min-height: var(--touch-target); }
+
+/* Merged entries with subtabs (Refs #65 structure phase 1):
+   財務總務/志工/設定子分頁. Token colors only; the bar wraps instead
+   of overflowing on narrow screens and every target is >= 44px.
+   Selected state pairs --button-bg with --button-text (AA in both
+   themes, same pairing as primary buttons). */
+.admin-subtabs {
+  display: flex; flex-wrap: wrap; gap: var(--space-2);
+  min-width: 0;
+}
+.admin-subtab {
+  flex: 1 1 7rem; min-width: 0; min-height: var(--touch-target);
+  padding: var(--space-2) var(--space-3);
+  font: inherit; font-weight: 600; text-align: center;
+  color: var(--text); background: var(--surface);
+  border: 1px solid var(--border); border-radius: var(--radius-pill);
+  cursor: pointer; overflow-wrap: anywhere;
+}
+.admin-subtab[aria-selected="true"] {
+  background: var(--button-bg); color: var(--button-text);
+  border-color: var(--button-bg);
+}
+.admin-subtab:focus-visible {
+  outline: 3px solid var(--focus); outline-offset: 2px;
+}
+.admin-subpanel { display: grid; min-width: 0; gap: var(--space-3); }
+/* Settings is one 主題 at a time now, not a two-column drawer. */
+.admin-body .settings-panel { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 899.98px) {
+  .admin-subtab { flex-basis: 6.5rem; padding-inline: var(--space-2); }
+}

@@ -282,13 +282,14 @@ test('owner board loads readable events and invalidates pending loads on identit
 
 test('common admin tab selection initializes the volunteer portal', () => {
   const source = read('assets/js/admin.js');
-  const select = source.slice(source.indexOf('  function selectAdminTab('), source.indexOf('  function cashShortcutTab('));
+  const select = source.slice(source.indexOf('  function selectAdminTab('), source.indexOf('  function deepLinkTab('));
   let starts = 0;
   const panel = new Element('div');
-  const tab = { id: 'admin-tab-my-volunteer', hidden: false, disabled: false, setAttribute() {}, getAttribute: () => 'my-volunteer' };
+  const tab = { id: 'admin-tab-volunteer', hidden: false, disabled: false, setAttribute() {}, getAttribute: () => 'admin-panel-volunteer' };
   const context = {
     adminTabs: [tab], document: { getElementById: () => panel },
-    window: { VolunteerPortal: { start: () => { starts++; panel.append(new Element('div')); } } },
+    window: { VolunteerPortal: { start: () => { starts++; panel.append(new Element('div')); } },
+      AdminStructure: { selectedSub: () => 'my-volunteer', syncSettingsSubtabs() {} } },
     refreshScreeningPlanOutlook() {}
   };
   vm.runInNewContext(`${select}\nselectAdminTab(adminTabs[0]); selectAdminTab(adminTabs[0]);`, context);
