@@ -24,8 +24,8 @@ test('css split: layout loads tokens, split files in original order, then layers
   assert.deepEqual(hrefs, [
     'style', 'admin-tokens', ...SPLIT, ...LAYERS, 'rich-content'
   ]);
-  // admin.css is an unloaded stub (snapshot push cannot delete files).
-  assert.doesNotMatch(read('assets/css/admin.css'), /\{/, 'admin.css stub has no rules');
+  // admin.css stub was removed via the GitHub UI after the split.
+  assert.equal(fs.existsSync(path.join(root, 'assets/css/admin.css')), false);
 });
 
 test('css split: declared original ranges are contiguous and files stay small', () => {

@@ -28,7 +28,8 @@ test('deploy-functions workflow deploys all six functions with correct JWT setti
     ['public-calendar-feed', 'screening-payments', 'staff-calendar-feed', 'submit-questionnaire']);
   const withJwt = workflow.match(/for fn in ([^;]+); do\n\s+supabase functions deploy "\$fn" --project-ref "\$SUPABASE_PROJECT_ID"\n/);
   assert.ok(withJwt, 'JWT deploy loop exists');
-  assert.deepEqual(withJwt[1].split(' ').sort(), ['environment-feeds', 'invite-staff']);
+  assert.deepEqual(withJwt[1].split(' ').sort(),
+    ['environment-feeds', 'invite-staff', 'invite-volunteer']);
 });
 
 test('institutions without coordinates are labelled as not appearing in outreach planning', () => {
