@@ -7,16 +7,21 @@ const test = require('node:test');
 const root = path.resolve(__dirname, '..');
 const source = fs.readFileSync(path.join(root, 'assets/js/content.js'), 'utf8');
 
-function setup(result, occurrencePages = []) {
+function setup(result, occurrencePages = [], options = {}) {
   function element(tag) {
     return {
-      tag, children: [], dataset: {}, textContent: '',
+      tag, children: [], dataset: {}, textContent: '', attributes: {}, listeners: {},
       append(...children) { this.children.push(...children); },
-      replaceChildren() { this.children = []; }
+      replaceChildren() { this.children = []; },
+      setAttribute(name, value) { this.attributes[name] = value; },
+      getAttribute(name) { return this.attributes[name]; },
+      hasAttribute(name) { return name in this.attributes; },
+      addEventListener(name, handler) { this.listeners[name] = handler; }
     };
   }
   const feed = element('div');
   feed.dataset.cardClass = 'event-card';
+  if (options.masonry) feed.setAttribute('data-news-masonry', '');
   const pageCalls = [];
   const context = vm.createContext({
     window: { questionnaireSupabase: { from: table => ({
@@ -32,7 +37,8 @@ function setup(result, occurrencePages = []) {
       querySelectorAll: () => [feed],
       createElement: element
     },
-    console: { warn() {} }
+    console: { warn() {} },
+    NewsFeedModel: require('../assets/js/news-feed-model.js')
   });
   vm.runInContext(source, context);
   return { context, feed, pageCalls };
@@ -104,4 +110,31 @@ test('media-only rich event details remain visible', () => {
     title: 'Media event', event_start: '2026-01-01', body: '<img src="/image.png">', body_format: 'html'
   });
   assert.equal(elements.get('activity-event-summary').hidden, false);
+});
+
+test('masonry feed batches 24 at a time and filters by category', async () => {
+  const data = Array.from({ length: 30 }, (_, i) => ({
+    category: i < 10 ? '外展篩檢' : '媒體報導',
+    title: `新聞 ${i}`, summary: '摘要', published_at: '2026-12-01T17:40:00+08:00'
+  }));
+  const { context, feed } = setup({ data, error: null }, [], { masonry: true });
+  await vm.runInContext('loadManagedNews()', context);
+  const [filterBar, grid, footer] = feed.children;
+  assert.equal(grid.children.length, 24);
+  assert.equal(footer.children[0].textContent, '已顯示 24 / 共 30 篇');
+  assert.equal(footer.children[1].hidden, false);
+  // Card shows tag, date, title, summary.
+  assert.equal(grid.children[0].children[1].textContent, '2026年12月1日');
+  footer.children[1].listeners.click();
+  assert.equal(grid.children.length, 30);
+  assert.equal(footer.children[0].textContent, '已顯示 30 / 共 30 篇');
+  assert.equal(footer.children[1].hidden, true);
+  // Chips: 全部 / 外展篩檢（10）/ 媒體報導（20）; filtering resets the batch.
+  assert.deepEqual(filterBar.children.map(chip => chip.textContent),
+    ['全部（30）', '外展篩檢（10）', '媒體報導（20）']);
+  filterBar.children[1].listeners.click();
+  assert.equal(grid.children.length, 10);
+  assert.equal(filterBar.children[1].getAttribute('aria-pressed'), 'true');
+  assert.equal(filterBar.children[0].getAttribute('aria-pressed'), 'false');
+  assert.equal(footer.children[0].textContent, '已顯示 10 / 共 10 篇');
 });

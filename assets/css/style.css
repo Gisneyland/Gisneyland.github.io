@@ -505,6 +505,83 @@ a {
   letter-spacing: 0.04em;
 }
 
+/* News page masonry feed: category chips, CSS columns, batch loading.
+   Scoped to .news-feed so the activity page event list is untouched. */
+.news-feed { margin: 1rem 0; }
+.news-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+.news-filter-chip {
+  min-height: 44px;
+  padding: 0.45rem 0.85rem;
+  color: var(--text);
+  background: var(--glass-panel);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.news-filter-chip[aria-pressed="true"] {
+  color: var(--surface);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.news-masonry {
+  columns: 3;
+  column-gap: 1rem;
+}
+.news-masonry > .event-card,
+.news-masonry > .news-card {
+  break-inside: avoid;
+  margin: 0 0 1rem;
+  overflow-wrap: anywhere;
+}
+.news-masonry img { max-width: 100%; height: auto; }
+.news-date {
+  display: inline-block;
+  margin: 0 0 0.6rem 0.5rem;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+.news-feed-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem 1rem;
+  margin-top: 0.5rem;
+}
+.news-feed-status { margin: 0; color: var(--text-muted); font-size: 0.9rem; }
+.news-load-more {
+  min-height: 44px;
+  padding: 0.6rem 1.4rem;
+  color: var(--surface);
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+@media (max-width: 1024px) {
+  .news-masonry { columns: 2; }
+}
+@media (max-width: 640px) {
+  .news-masonry { columns: 1; }
+  .news-filter-bar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 0.25rem;
+    -webkit-overflow-scrolling: touch;
+  }
+  .news-filter-chip { flex: 0 0 auto; }
+}
+
 /* Upcoming outreach list (issue #64): token-based cards, single column
    on phones so date/time/place never squeeze. */
 .outreach-list {
