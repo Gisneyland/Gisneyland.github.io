@@ -13,6 +13,21 @@ permalink: /screening/
   </div>
 </section>
 
+<section class="card" aria-labelledby="screening-map-title">
+  <div class="card-content">
+    <h2 id="screening-map-title">可以做篩檢的地點</h2>
+    <p>風城部屋營業時間內可篩檢；外展與活動場次只顯示即將到來的下一場，時間以公告為準。</p>
+    {% assign center_place = site.data.screening_places | first %}
+    <div id="screening-map" class="screening-map" role="region" aria-label="篩檢地點地圖"
+      data-center-name="{{ center_place.label | escape }}"
+      data-center-latitude="{{ center_place.coordinates[1] }}"
+      data-center-longitude="{{ center_place.coordinates[0] }}"></div>
+    <p id="screening-map-status" class="screening-map-status" role="status" aria-live="polite">篩檢地點載入中。</p>
+    <div id="screening-place-list" class="screening-place-list"></div>
+    <noscript><p class="notice-box">地圖需要 JavaScript 才能顯示；外展場次可到<a href="{{ '/activity/' | relative_url }}">活動頁</a>查看。</p></noscript>
+  </div>
+</section>
+
 <section class="card">
   <div class="card-content">
     <h2>自我檢視問卷</h2>

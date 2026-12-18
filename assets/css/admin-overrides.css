@@ -185,3 +185,15 @@
   min-width: var(--touch-target); min-height: var(--touch-target);
   padding: var(--space-2); cursor: pointer;
 }
+
+/* Screening-map toggle warning in the activity editor (issue #64). */
+.screening-map-coordinate-hint {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 0.55rem 0.75rem;
+  background: var(--status-warning-bg);
+  color: var(--status-warning-text);
+  border-radius: var(--radius-md, 0.5rem);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
