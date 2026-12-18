@@ -56,6 +56,6 @@ jobs:
       # 後台登入後呼叫的函式：保留預設 JWT 驗證。
       - name: Deploy functions with JWT verification
         run: |
-          for fn in environment-feeds invite-staff; do
+          for fn in environment-feeds invite-staff invite-volunteer; do
             supabase functions deploy "$fn" --project-ref "$SUPABASE_PROJECT_ID"
           done
