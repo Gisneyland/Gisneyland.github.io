@@ -1,0 +1,28 @@
+# 媒體 repo 世代 registry（設計：media-pipeline-design.md §13/§14，issue #94）
+# DB 只存邏輯路徑 media://<kind>/<generation>/<相對路徑>，由 assets/js/media-resolver.js
+# 依本檔 base_url 解析成絕對 URL。換世代 = 新增一列、舊代改 readonly（一次 PR 切換），
+# DB 與內文零改動。舊世代永不刪除、永不改名，Pages 持續發布，舊連結永久有效。
+# warn_mb：達此容量預警並啟動新世代流程；rollover_mb：達此容量停止寫入該世代。
+media:
+  - generation: 0
+    kind: image
+    repo: Gisneyland/Gisneyland.github.io
+    base_url: https://gisneyland.github.io/assets/images
+    status: readonly
+    warn_mb: 700
+    rollover_mb: 850
+  - generation: 1
+    kind: image
+    repo: Gisneyland/gisneyland-media
+    base_url: https://gisneyland.github.io/gisneyland-media
+    status: active
+    warn_mb: 700
+    rollover_mb: 850
+documents:
+  - generation: 1
+    kind: document
+    repo: Gisneyland/gisneyland-documents
+    base_url: https://gisneyland.github.io/gisneyland-documents
+    status: active
+    warn_mb: 700
+    rollover_mb: 850

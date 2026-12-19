@@ -39,6 +39,9 @@
     {% include navbar.html %}
     {% include site-editor.html %}
 
+  <!-- 媒體邏輯路徑 resolver：須在 site-editor/內容渲染前載入 -->
+  {% include media-resolver.html %}
+
   <!-- Capture static editable nodes before any runtime translation/feed/widget changes. -->
   <script src="{{ '/assets/js/site-editor-model.js' | relative_url }}?v={{ asset_v }}"></script>
   <script src="{{ '/assets/js/site-editor-rich.js' | relative_url }}?v={{ asset_v }}"></script>
