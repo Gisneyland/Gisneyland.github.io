@@ -282,6 +282,26 @@
       event.preventDefault();
       const invited = email.value.trim().toLowerCase();
       send.disabled = true;
+      // Duplicate warning (issue #86): already a member stops here;
+      // already invited asks before re-sending. If the check is not
+      // deployed yet, fall through to the existing invite path.
+      const check = await ctx.db.rpc('volunteer_invite_duplicate_check',
+        { p_group: group.id, p_email: invited }).catch(() => null);
+      if (check?.data === 'member') {
+        send.disabled = false;
+        status.textContent = `⚠ ${invited} 已是本組成員，不需要再邀請。`;
+        return;
+      }
+      if (check?.data === 'invited') {
+        const resend = root.AdminUI?.confirmDialog
+          ? await root.AdminUI.confirmDialog({
+            title: '已邀請、待加入',
+            message: `${invited} 已受邀但尚未加入。要重新寄送並延長 14 天有效期嗎？`,
+            confirmLabel: '重新寄送'
+          })
+          : root.confirm(`${invited} 已受邀但尚未加入，要重新寄送嗎？`);
+        if (!resend) { send.disabled = false; return; }
+      }
       status.textContent = `寄送中：${invited}…`;
       const result = await sendInvite(group, ctx, invited);
       send.disabled = false;
