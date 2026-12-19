@@ -16,9 +16,26 @@
     const body = node('div');
     root.VolunteerBoard.render(body, { db, board: board.data || { groups: [] }, events: events.data || [], staff: staff.data || [], reload });
     const status = root.AdminUI.statusBanner(''); status.hidden = true;
+    let importAction = null;
+    const staffGroups = (board.data?.groups || []).filter(group => group.access === 'staff' && group.enabled);
+    if (staffGroups.length && root.AdminImport) {
+      const importButton = node('button', '', { type: 'button', className: 'admin-button secondary' });
+      importButton.append(
+        Object.assign(document.createElement('span'), { className: 'material-icons notranslate', textContent: 'upload_file', translate: false }),
+        node('span', '匯入志工 CSV（邀請）'));
+      importButton.addEventListener('click', () => root.AdminImport.open({
+        kind: 'volunteer', db,
+        groups: staffGroups.map(group => ({ id: group.id, label: group.label })),
+        memberPhones: staffGroups.flatMap(group =>
+          (group.members || []).map(member => member.phone).filter(Boolean)),
+        onDone: reload
+      }));
+      importAction = importButton;
+    }
     const header = root.AdminUI.panelHeader({
       title: '志工管理',
-      description: '管理志工組別、排班與勳章；邀請新志工時系統會寄出邀請信，待加入清單可重新寄送或撤銷。'
+      description: '管理志工組別、排班與勳章；邀請新志工時系統會寄出邀請信，待加入清單可重新寄送或撤銷。',
+      actions: importAction ? [importAction] : []
     });
     const out = [header];
     if (!(board.data?.groups || []).length) {

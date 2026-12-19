@@ -339,6 +339,17 @@
             i => `${i.label}（${i.unit}）${i.sellable ? ` $${i.price}` : ''}`, reload, status, run, null, editItem, isAdmin)
         }),
         addForm(itemFields, insertMaster('item', 'catalog_items'), status, reload, run));
+      if (root.AdminImport) {
+        const importButton = node('button', '', { type: 'button', className: 'admin-button secondary' });
+        importButton.append(icon('upload_file'), node('span', '匯入產品 CSV'));
+        importButton.addEventListener('click', () => root.AdminImport.open({
+          kind: 'product', db,
+          categories: productCategories.map(c => ({ label: c.label, enabled: c.enabled })),
+          existing: list(items.data).map(i => ({ label: i.label, category: categoryName(i.category_id) })),
+          onDone: reload
+        }));
+        productsSection.append(importButton);
+      }
       const activeItems = list(items.data).filter(item => item.enabled);
       const needsProduct = list(lots.data).filter(lot => !list(items.data).some(item => item.id === lot.catalog_item_id && item.enabled));
       if (needsProduct.length) productsSection.append(node('h3', '指定庫存批次產品'));

@@ -24,13 +24,14 @@ test('css split: layout loads tokens, split files in original order, then layers
   // Feature layers (commerce/forms) load after admin-resource/admin-mobile;
   // assert them separately so parallel feature branches merge cleanly.
   assert.deepEqual(
-    hrefs.filter(name => !['admin-commerce', 'admin-forms', 'admin-audit', 'admin-productivity'].includes(name)),
+    hrefs.filter(name => !['admin-commerce', 'admin-forms', 'admin-audit', 'admin-productivity', 'admin-import'].includes(name)),
     ['style', 'admin-tokens', ...SPLIT, ...LAYERS, 'rich-content']
   );
   assert.ok(hrefs.indexOf('admin-commerce') > hrefs.indexOf('admin-resource'));
   assert.ok(hrefs.indexOf('admin-forms') > hrefs.indexOf('admin-mobile'));
   assert.ok(hrefs.indexOf('admin-audit') > hrefs.indexOf('admin-forms'));
   assert.ok(hrefs.indexOf('admin-productivity') > hrefs.indexOf('admin-audit'));
+  assert.ok(hrefs.indexOf('admin-import') > hrefs.indexOf('admin-productivity'));
   // admin.css stub was removed via the GitHub UI after the split.
   assert.equal(fs.existsSync(path.join(root, 'assets/css/admin.css')), false);
 });

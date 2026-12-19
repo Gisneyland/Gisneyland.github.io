@@ -26,3 +26,6 @@ rollback;
 -- Audit trail checks (issue #84) run here because the GitHub App cannot
 -- push workflow files; move to its own validate.yml step when possible.
 \ir audit-log.sql
+
+-- Import wizard checks (issue #86), same include trick as audit-log.
+\ir import-wizard.sql
