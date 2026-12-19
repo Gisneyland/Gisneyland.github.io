@@ -125,7 +125,14 @@
           try {
             for (const item of items) {
               try {
+                // 列表列只有投影欄位：改寫 response_data 前先撈完整答案，
+                // 否則整包覆寫會洗掉未投影的欄位（issue #109）。
                 let currentItem = item;
+                if (!item._detailLoaded) {
+                  const { data: fullItem, error: fullError } = await SiteData.responses.get(item.id);
+                  if (fullError || !fullItem) throw fullError || new Error('Response no longer exists');
+                  currentItem = fullItem;
+                }
                 let saved = null;
                 for (let attempt = 0; attempt < 3; attempt += 1) {
                   const nextData = {
@@ -158,6 +165,7 @@
                     && currentUpdatedAt >= savedUpdatedAt;
                   if (!hasNewerSnapshot) {
                     item.response_data = nextData;
+                    item._detailLoaded = true;
                     item.updated_at = updated.updated_at;
                   }
                   if (currentItem && !hasNewerSnapshot) {

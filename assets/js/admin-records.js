@@ -14,44 +14,119 @@
       screeningRangeStart, searchInput, selectAllResponses, selectedNationalities,
       selectedNationalityContainer, selectedResponseIds, showStatus, statusFilter, taskFilter,
       uploadFilter } = ctx;
+    let searchDebounceTimer = null;
     function updateRecordsFilters() {
+      window.clearTimeout(searchDebounceTimer);
       ctx.currentPage = 1;
       renderResponses();
     }
+    // 搜尋輸入 debounce（issue #109）：打字停頓 250ms 才重算篩選／分析／地圖，
+    // 避免每個字元都全量重渲染。
+    function updateRecordsFiltersDebounced() {
+      window.clearTimeout(searchDebounceTimer);
+      searchDebounceTimer = window.setTimeout(updateRecordsFilters, 250);
+    }
+
+    // 待處理逐頁載入（每批 200 筆投影欄位），不再無上限全撈；
+    // 總數以 head count 取得，未載完時明確提示並提供「載入更多」，
+    // 搜尋／分析只涵蓋已載入筆數這件事不默默發生。
+    const PENDING_PAGE_SIZE = 200;
+    const RECENT_LIMIT = 200;
+    let pendingLoaded = 0;
+    let pendingTotal = null;
+    let recentTotal = null;
+    let loadingMorePending = false;
+
+    function recordsLoadStatus() {
+      if (consultationFilter.value === 'pending') {
+        return pendingTotal !== null && pendingTotal > ctx.responses.length
+          ? `已載入最舊的 ${ctx.responses.length} / ${pendingTotal} 筆待處理資料；搜尋與分析只涵蓋已載入筆數，按下方「載入更多待處理」可繼續載入。`
+          : `已載入 ${ctx.responses.length} 筆待處理資料。`;
+      }
+      const label = consultationFilter.value === 'completed' ? '已完成' : '';
+      return recentTotal !== null && recentTotal > ctx.responses.length
+        ? `只顯示最近 ${ctx.responses.length} 筆${label}資料（共 ${recentTotal} 筆，較舊的未載入）；待處理項目請切換「匿名諮詢：待處理」逐頁查看。`
+        : `已載入 ${ctx.responses.length} 筆資料。`;
+    }
+
+    // 已載入列中仍待處理的筆數即下一頁 offset：填完代碼或刪除後
+    // 該列已不在 DB 待處理清單，用總載入數會跳過一筆。
+    const loadedPendingCount = () =>
+      ctx.responses.filter(response => !response.anonymous_consult_code).length;
+
+    function syncLoadMoreButton() {
+      pendingLoaded = loadedPendingCount();
+      const button = document.getElementById('records-load-more');
+      if (!button) return;
+      const hasMore = consultationFilter.value === 'pending'
+        && pendingTotal !== null && pendingLoaded < pendingTotal;
+      button.hidden = !hasMore;
+      button.disabled = loadingMorePending;
+      if (hasMore) {
+        button.textContent = loadingMorePending
+          ? '載入中…'
+          : `載入更多待處理（已載入 ${pendingLoaded} / ${pendingTotal} 筆）`;
+      }
+    }
+
     async function loadResponses() {
       showStatus(dashboardStatus, '資料載入中。');
       const isPendingView = consultationFilter.value === 'pending';
-      let loadedResponses = [];
+      pendingLoaded = 0;
+      pendingTotal = null;
+      recentTotal = null;
 
       if (isPendingView) {
-        const batchSize = 200;
-        for (let offset = 0; ; offset += batchSize) {
-          const { data, error } = await SiteData.responses.listPendingPage(offset, batchSize);
-
-          if (error) {
-            showStatus(dashboardStatus, '無法載入資料，請確認資料庫已更新且帳號具管理權限。', true);
-            return;
-          }
-
-          loadedResponses.push(...(data || []));
-          if ((data || []).length < batchSize) break;
-        }
-      } else {
-        const { data, error } = await SiteData.responses.listRecent(consultationFilter.value);
-
+        const [{ data, error }, countResult] = await Promise.all([
+          SiteData.responses.listPendingPage(0, PENDING_PAGE_SIZE),
+          SiteData.responses.countPending()
+        ]);
         if (error) {
           showStatus(dashboardStatus, '無法載入資料，請確認資料庫已更新且帳號具管理權限。', true);
           return;
         }
-        loadedResponses = data || [];
+        ctx.responses = data || [];
+        pendingLoaded = ctx.responses.length;
+        pendingTotal = countResult.error ? null : countResult.count;
+      } else {
+        const [{ data, error }, countResult] = await Promise.all([
+          SiteData.responses.listRecent(consultationFilter.value, RECENT_LIMIT),
+          SiteData.responses.countRecent(consultationFilter.value)
+        ]);
+        if (error) {
+          showStatus(dashboardStatus, '無法載入資料，請確認資料庫已更新且帳號具管理權限。', true);
+          return;
+        }
+        ctx.responses = data || [];
+        recentTotal = countResult.error ? null : countResult.count;
       }
 
-      ctx.responses = loadedResponses;
       renderNationalityOptions();
       ctx.initializeScreeningDateRange(ctx.responses);
       ctx.currentPage = 1;
       renderResponses();
-      showStatus(dashboardStatus, `已載入 ${ctx.responses.length} 筆資料。`);
+      showStatus(dashboardStatus, recordsLoadStatus());
+    }
+
+    async function loadMorePending() {
+      if (loadingMorePending || consultationFilter.value !== 'pending') return;
+      loadingMorePending = true;
+      syncLoadMoreButton();
+      const { data, error } = await SiteData.responses
+        .listPendingPage(loadedPendingCount(), PENDING_PAGE_SIZE);
+      loadingMorePending = false;
+      if (error) {
+        syncLoadMoreButton();
+        showStatus(dashboardStatus, '無法載入更多待處理資料，請稍後重試。', true);
+        return;
+      }
+      const known = new Set(ctx.responses.map(response => response.id));
+      ctx.responses = [...ctx.responses, ...(data || []).filter(row => !known.has(row.id))];
+      pendingLoaded = loadedPendingCount();
+      if ((data || []).length < PENDING_PAGE_SIZE) pendingTotal = pendingLoaded;
+      renderNationalityOptions();
+      renderResponses();
+      showStatus(dashboardStatus, recordsLoadStatus());
     }
 
     const RECORDS_COLUMNS = { code: 3, status: 4, screener: 5, place: 6, nationality: 7 };
@@ -94,6 +169,7 @@
       pageStatus.textContent = `第 ${ctx.currentPage} / ${totalPages} 頁`;
       previousPageButton.disabled = ctx.currentPage <= 1;
       nextPageButton.disabled = ctx.currentPage >= totalPages;
+      syncLoadMoreButton();
 
       responseBody.replaceChildren();
       emptyState.hidden = recordsRange.invalid || filtered.length !== 0;
@@ -400,15 +476,29 @@
       renderResponses();
     }
 
-    function exportResponses() {
+    async function exportResponses() {
       const filtered = getFilteredResponses();
+      // 列表只有投影欄位；匯出前依 id 分批撈完整答案，撈不到就中止，
+      // 不匯出缺欄位的檔案。
+      showStatus(dashboardStatus, '匯出準備中，正在載入完整資料。');
+      const fullById = new Map();
+      for (let offset = 0; offset < filtered.length; offset += 100) {
+        const chunk = filtered.slice(offset, offset + 100);
+        const { data, error } = await SiteData.responses.getMany(chunk.map(row => row.id));
+        if (error || (data || []).length !== chunk.length) {
+          showStatus(dashboardStatus, '無法載入完整資料，匯出已中止，請稍後重試。', true);
+          return;
+        }
+        (data || []).forEach(row => fullById.set(row.id, row));
+      }
+      const exportRows = filtered.map(row => fullById.get(row.id));
       const knownFields = new Set(RESPONSE_DETAIL_GROUPS.flatMap(group => group.fields));
       const exportFields = [
         ...RESPONSE_DETAIL_GROUPS.flatMap(group => group.fields.map(key => ({
           key,
           label: `${group.title} - ${RESPONSE_FIELD_LABELS[key] || humanizeFieldName(key)}`
         }))),
-        ...Array.from(new Set(filtered.flatMap(response => Object.keys(response.response_data || {}))))
+        ...Array.from(new Set(exportRows.flatMap(response => Object.keys(response.response_data || {}))))
           .filter(key => !knownFields.has(key))
           .sort((left, right) => left.localeCompare(right, 'zh-TW'))
           .map(key => ({ key, label: `其他資料 - ${humanizeFieldName(key)}` }))
@@ -417,7 +507,7 @@
         '資料編號', '送出時間', '填答語言', '問卷版本',
         ...exportFields.map(field => field.label)
       ]];
-      filtered.forEach(response => {
+      exportRows.forEach(response => {
         const data = response.response_data || {};
         rows.push([
           response.id,
@@ -443,10 +533,11 @@
         link.remove();
         URL.revokeObjectURL(objectUrl);
       }, 1000);
-      showStatus(dashboardStatus, `已匯出 ${filtered.length} 筆資料。`);
+      showStatus(dashboardStatus, `已匯出 ${exportRows.length} 筆資料。`);
     }
 
     function initRecordsColumns() {
+      document.getElementById('records-load-more')?.addEventListener('click', loadMorePending);
       document.querySelectorAll('[data-records-column]').forEach(box => box.addEventListener('change', () => {
         const hidden = [...document.querySelectorAll('[data-records-column]')].filter(item => !item.checked).map(item => item.dataset.recordsColumn);
         applyRecordsColumns(hidden);
@@ -454,7 +545,7 @@
       }));
     }
     Object.assign(ctx, {
-      applyRecordsColumns, applyRecordsQuickFilter, changePage, downloadBlob, exportResponses, filterNationalityOptions, formatNationalityLabel, getFilteredResponses, getRecordsDateRange, getResponseNationalities, getResponseTasks, isDraftResponse, loadRecordsColumns, loadResponses, matchesTaskFilter, recordsQuickFilterActive, renderNationalityOptions, renderRecordsQuickFilters, renderResponses, renderSelectedNationalities, renderTaskChips, renderTaskFilterOptions, renderUploadStatusCell, resetRecordsDateRange, updateRecordsFilters, updateSelectAllState, initRecordsColumns
+      applyRecordsColumns, applyRecordsQuickFilter, changePage, downloadBlob, exportResponses, filterNationalityOptions, formatNationalityLabel, getFilteredResponses, getRecordsDateRange, getResponseNationalities, getResponseTasks, isDraftResponse, loadRecordsColumns, loadResponses, matchesTaskFilter, recordsQuickFilterActive, renderNationalityOptions, renderRecordsQuickFilters, renderResponses, renderSelectedNationalities, renderTaskChips, renderTaskFilterOptions, renderUploadStatusCell, resetRecordsDateRange, updateRecordsFilters, updateRecordsFiltersDebounced, loadMorePending, updateSelectAllState, initRecordsColumns
     });
   }
 

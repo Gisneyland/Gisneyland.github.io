@@ -617,8 +617,8 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   previousPageButton.addEventListener('click', () => ctx.changePage(-1));
   nextPageButton.addEventListener('click', () => ctx.changePage(1));
-  searchInput.addEventListener('input', ctx.updateRecordsFilters);
-  recordsColumnFilters.forEach(input => input.addEventListener('input', ctx.updateRecordsFilters));
+  searchInput.addEventListener('input', ctx.updateRecordsFiltersDebounced);
+  recordsColumnFilters.forEach(input => input.addEventListener('input', ctx.updateRecordsFiltersDebounced));
   [recordsDateStart, recordsDateEnd].forEach(input => input.addEventListener('change', ctx.updateRecordsFilters));
   document.getElementById('reset-records-date').addEventListener('click', () => {
     ctx.resetRecordsDateRange();

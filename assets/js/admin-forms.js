@@ -12,6 +12,11 @@
     const supabase = () => global.questionnaireSupabase;
     const FORM_COLUMNS = 'id, slug, title, description, fields, status, linked_content_id, success_message, created_at, updated_at';
     const SUBMISSION_COLUMNS = 'id, form_id, answers, status, submitted_at, updated_at';
+    // 收件列表不撈完整 answers（issue #109），只投影第一欄作標題；
+    // 詳情與 CSV 匯出才撈完整答案。欄位 key 已由 FormModel 驗證為
+    // [a-z][a-z0-9_]*，可安全組成 PostgREST JSON 路徑。
+    const SUBMISSION_LIST_COLUMNS = 'id, form_id, status, submitted_at, updated_at';
+    const INBOX_PAGE_SIZE = 25;
 
     let canManage = false;
     let forms = [];
@@ -21,6 +26,10 @@
     let inboxFormId = null;
     let inboxStatus = 'all';
     let submissions = [];
+    let inboxPage = 1;
+    let inboxTotal = 0;
+    let inboxBatchKey = null;
+    const inboxLabels = new Map();
     let selectedSubmission = null;
     let currentUserId = null;
     let inboxBatch = null;
@@ -41,11 +50,10 @@
     async function loadAll() {
       if (!canManage) return;
       showStatus(statusEl, '表單載入中。');
-      const [formsResult, eventsResult, countsResult] = await Promise.all([
+      const [formsResult, eventsResult] = await Promise.all([
         supabase().from('forms').select(FORM_COLUMNS).order('created_at', { ascending: true }),
         supabase().from('site_content').select('id, title, event_start')
-          .eq('content_type', 'event').order('event_start', { ascending: false }).limit(200),
-        supabase().from('form_submissions').select('form_id').eq('status', 'new').limit(1000)
+          .eq('content_type', 'event').order('event_start', { ascending: false }).limit(200)
       ]);
       if (formsResult.error) {
         fail(formsResult.error, '無法載入表單，請稍後重試；若持續發生，請聯絡管理員確認系統已更新。');
@@ -53,10 +61,14 @@
       }
       forms = formsResult.data || [];
       events = eventsResult.error ? [] : (eventsResult.data || []);
+      // 未讀數改 head count（issue #109）：不撈列、超過 1,000 筆也不會算錯。
       newCounts = new Map();
-      (countsResult.data || []).forEach(row => {
-        newCounts.set(row.form_id, (newCounts.get(row.form_id) || 0) + 1);
-      });
+      await Promise.all(forms.map(async form => {
+        const { count, error } = await supabase().from('form_submissions')
+          .select('id', { count: 'exact', head: true })
+          .eq('form_id', form.id).eq('status', 'new');
+        if (!error && count) newCounts.set(form.id, count);
+      }));
       statusEl.hidden = true;
       render();
     }
@@ -323,21 +335,63 @@
     async function openInbox(formId) {
       inboxFormId = formId;
       inboxStatus = 'all';
+      inboxPage = 1;
       selectedSubmission = null;
       await loadSubmissions();
     }
 
     async function loadSubmissions() {
       showStatus(statusEl, '收件載入中。');
-      let query = supabase().from('form_submissions').select(SUBMISSION_COLUMNS)
+      const form = forms.find(item => item.id === inboxFormId);
+      const firstField = form ? model.normalizeFields(form.fields)[0] : null;
+      const columns = firstField
+        ? `${SUBMISSION_LIST_COLUMNS}, first_answer:answers->${firstField.key}`
+        : SUBMISSION_LIST_COLUMNS;
+      let query = supabase().from('form_submissions')
+        .select(columns, { count: 'exact' })
         .eq('form_id', inboxFormId)
-        .order('submitted_at', { ascending: false }).limit(500);
+        .order('submitted_at', { ascending: false })
+        .order('id', { ascending: false })
+        .range((inboxPage - 1) * INBOX_PAGE_SIZE, inboxPage * INBOX_PAGE_SIZE - 1);
       if (inboxStatus !== 'all') query = query.eq('status', inboxStatus);
-      const { data, error } = await query;
+      const { data, error, count } = await query;
       if (error) return fail(error, '無法載入收件，請稍後重試。');
+      inboxTotal = count ?? (data || []).length;
+      // 批次刪除／改狀態後本頁可能變空：退回最後一頁重撈一次。
+      if (!(data || []).length && inboxPage > 1 && inboxTotal > 0) {
+        inboxPage = Math.ceil(inboxTotal / INBOX_PAGE_SIZE);
+        return loadSubmissions();
+      }
       submissions = data || [];
       statusEl.hidden = true;
       render();
+    }
+
+    // CSV 匯出維持匯出目前狀態篩選的全部收件：分批撈完整 answers，
+    // 任一批失敗就中止，不產生缺筆檔案。
+    async function exportSubmissionsCsv(form, fields) {
+      showStatus(statusEl, '匯出準備中，正在載入完整收件。');
+      const rows = [];
+      for (let offset = 0; ; offset += 500) {
+        let query = supabase().from('form_submissions').select(SUBMISSION_COLUMNS)
+          .eq('form_id', inboxFormId)
+          .order('submitted_at', { ascending: false })
+          .order('id', { ascending: false })
+          .range(offset, offset + 499);
+        if (inboxStatus !== 'all') query = query.eq('status', inboxStatus);
+        const { data, error } = await query;
+        if (error) return fail(error, '無法載入完整收件，匯出已中止，請稍後重試。');
+        rows.push(...(data || []));
+        if ((data || []).length < 500) break;
+      }
+      const csv = '\uFEFF' + model.submissionsToCsv(fields, rows);
+      const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${form.slug}-submissions.csv`;
+      link.click();
+      URL.revokeObjectURL(url);
+      showStatus(statusEl, `已匯出 ${rows.length} 筆收件。`);
     }
 
     function answerText(value) {
@@ -356,6 +410,7 @@
       filter.setAttribute('aria-label', '依狀態篩選收件');
       filter.addEventListener('change', () => {
         inboxStatus = filter.value;
+        inboxPage = 1;
         selectedSubmission = null;
         loadSubmissions();
       });
@@ -367,15 +422,7 @@
         labelled('狀態篩選', filter),
         Button({
           label: '匯出 CSV',
-          onClick: () => {
-            const csv = '\uFEFF' + model.submissionsToCsv(fields, submissions);
-            const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-            const link = document.createElement('a');
-            link.href = url;
-            link.download = `${form.slug}-submissions.csv`;
-            link.click();
-            URL.revokeObjectURL(url);
-          }
+          onClick: () => exportSubmissionsCsv(form, fields)
         })
       );
       bodyEl.append(el('h3', `收件匣：${form.title}`), toolbar);
@@ -392,6 +439,7 @@
             applyState: state => {
               inboxStatus = ['all', ...model.SUBMISSION_STATUSES].includes(state.status)
                 ? state.status : 'all';
+              inboxPage = 1;
               selectedSubmission = null;
               loadSubmissions();
             }
@@ -404,10 +452,7 @@
         if (!inboxBatch) {
           inboxBatch = global.AdminBatch.create({
             label: '收件批次操作',
-            labelOf: id => {
-              const row = submissions.find(item => item.id === id);
-              return row ? new Date(row.submitted_at).toLocaleDateString('zh-TW') : '';
-            },
+            labelOf: id => inboxLabels.get(String(id)) || '',
             actions: [
               {
                 key: 'status', label: '批次改狀態', icon: 'swap_horiz',
@@ -429,7 +474,11 @@
             }
           });
         }
-        inboxBatch.prune(submissions.map(item => item.id));
+        const batchKey = `${inboxFormId}:${inboxStatus}`;
+        if (inboxBatchKey !== batchKey) {
+          inboxBatchKey = batchKey;
+          inboxBatch.prune(submissions.map(item => item.id));
+        }
         bodyEl.append(inboxBatch.element);
       }
       if (!submissions.length) {
@@ -443,7 +492,9 @@
       }
       const list = el('div', '', 'admin-forms-list');
       submissions.forEach(submission => {
-        const firstAnswer = fields.length ? answerText(submission.answers?.[fields[0].key]) : '';
+        inboxLabels.set(String(submission.id),
+          new Date(submission.submitted_at).toLocaleDateString('zh-TW'));
+        const firstAnswer = answerText(submission.first_answer);
         const card = el('article', '', 'admin-forms-card');
         const head = el('div', '', 'admin-forms-card-head');
         if (inboxBatch) {
@@ -458,18 +509,46 @@
           'admin-muted'));
         const detailButton = Button({
           label: selectedSubmission?.id === submission.id ? '收合詳情' : '查看詳情',
-          onClick: () => {
-            selectedSubmission = selectedSubmission?.id === submission.id ? null : submission;
+          onClick: async () => {
+            if (selectedSubmission?.id === submission.id) {
+              selectedSubmission = null;
+              render();
+              return;
+            }
+            // 詳情單筆撈完整 answers（issue #109），撈不到不展開空詳情。
+            showStatus(statusEl, '收件詳情載入中。');
+            const { data, error } = await supabase().from('form_submissions')
+              .select(SUBMISSION_COLUMNS).eq('id', submission.id).maybeSingle();
+            if (error || !data) return fail(error, '無法載入收件詳情，請稍後重試。');
+            statusEl.hidden = true;
+            selectedSubmission = data;
             render();
           }
         });
         card.append(detailButton);
         if (selectedSubmission?.id === submission.id) {
-          card.append(submissionDetail(form, fields, submission));
+          card.append(submissionDetail(form, fields, selectedSubmission));
         }
         list.append(card);
       });
       bodyEl.append(list);
+      const totalPages = Math.max(1, Math.ceil(inboxTotal / INBOX_PAGE_SIZE));
+      const pagination = el('div', '', 'admin-pagination');
+      pagination.setAttribute('aria-label', '收件分頁');
+      const prev = Button({
+        label: '上一頁',
+        onClick: () => { inboxPage -= 1; selectedSubmission = null; loadSubmissions(); }
+      });
+      prev.disabled = inboxPage <= 1;
+      const next = Button({
+        label: '下一頁',
+        onClick: () => { inboxPage += 1; selectedSubmission = null; loadSubmissions(); }
+      });
+      next.disabled = inboxPage >= totalPages;
+      pagination.append(prev,
+        el('span', `第 ${inboxPage} / ${totalPages} 頁（共 ${inboxTotal} 筆）`),
+        next);
+      bodyEl.append(pagination);
     }
 
     function submissionDetail(form, fields, submission) {

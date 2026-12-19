@@ -68,6 +68,10 @@ document.addEventListener('DOMContentLoaded', () => {
   let locationSelectionVersion = 0;
   let almanacTraditionalizer = window.OpenCC?.Converter?.({ from: 'cn', to: 'tw' });
   let records = [];
+  // 內容管理列表篩選／分頁（issue #109）：只影響列表 DOM，
+  // 行事曆仍用全部 records。
+  const CONTENT_PAGE_SIZE = 25;
+  let contentPage = 1;
   let activeUserId = null;
   let contentBatch = null;
   let screeningPlanCalendar = null;
@@ -168,8 +172,28 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   filterSelect.addEventListener('change', () => {
     manager.querySelectorAll('[data-content-filter]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.contentFilter === filterSelect.value)));
+    contentPage = 1;
     renderRecords();
     renderCalendar();
+  });
+  // 搜尋（debounce）／年份／分類／狀態篩選與分頁（issue #109）。
+  let contentSearchTimer = null;
+  document.getElementById('site-content-search')?.addEventListener('input', () => {
+    window.clearTimeout(contentSearchTimer);
+    contentSearchTimer = window.setTimeout(() => { contentPage = 1; renderRecords(); }, 250);
+  });
+  ['site-content-year', 'site-content-category-filter', 'site-content-status-filter']
+    .forEach(id => document.getElementById(id)?.addEventListener('change', () => {
+      contentPage = 1;
+      renderRecords();
+    }));
+  document.getElementById('site-content-prev-page')?.addEventListener('click', () => {
+    contentPage -= 1;
+    renderRecords();
+  });
+  document.getElementById('site-content-next-page')?.addEventListener('click', () => {
+    contentPage += 1;
+    renderRecords();
   });
   contentType.addEventListener('change', updateEventFields);
   allDayInput.addEventListener('change', updateEventFields);
@@ -222,8 +246,9 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       for (let offset = 0; ; offset += 500) {
         // Explicit columns only: created_by is not readable via column grants.
+        // 列表／行事曆不撈 body 等編輯專用欄位（issue #109），編輯時單筆撈。
         const { data, error } = await supabase.from('site_content')
-          .select('id, content_type, title, category, summary, body, body_format, url, discussion_urls, location, event_start, event_end, is_published, published_at, created_at, updated_at, is_all_day, event_start_at, event_end_at, location_latitude, location_longitude, recurrence_frequency, recurrence_weekdays, recurrence_ordinal, recurrence_weekday, recurrence_until, show_on_screening_map')
+          .select('id, content_type, title, category, summary, location, event_start, event_end, is_published, published_at, created_at, updated_at, is_all_day, event_start_at, event_end_at, location_latitude, location_longitude, recurrence_frequency, recurrence_weekdays, recurrence_ordinal, recurrence_weekday, recurrence_until, show_on_screening_map')
           .order('created_at', { ascending: false }).order('id', { ascending: false }).range(offset, offset + 499);
         if (error) throw error;
         loaded.push(...(data || []));
@@ -248,6 +273,12 @@ document.addEventListener('DOMContentLoaded', () => {
       showStatus(contentStatus, '無法載入活動場次變更；現有內容未更新，請稍後再試。', true);
       return;
     }
+    // 場次覆寫只保留行事曆需要的輕欄位；body 等重欄位在編輯該場次時
+    // 單筆撈回（見 editRecord），避免整包覆寫跟著列表下載。
+    const heavyOverrideKeys = ['body', 'body_format', 'url', 'discussion_urls'];
+    overrides.forEach(item => {
+      heavyOverrideKeys.forEach(key => { delete item.fields?.[key]; });
+    });
     loaded.forEach(record => {
       record.occurrence_overrides = overrides.filter(item => item.series_id === record.id);
     });
@@ -1110,15 +1141,76 @@ document.addEventListener('DOMContentLoaded', () => {
     return contentBatch;
   }
 
+  function contentRecordYear(record) {
+    const value = record.event_start || record.published_at || record.created_at || '';
+    return String(value).slice(0, 4);
+  }
+
+  function syncContentFilterOptions() {
+    const yearSelect = document.getElementById('site-content-year');
+    const categorySelect = document.getElementById('site-content-category-filter');
+    if (yearSelect) {
+      const current = yearSelect.value;
+      const years = [...new Set(records.map(contentRecordYear).filter(year => /^\d{4}$/.test(year)))]
+        .sort().reverse();
+      yearSelect.replaceChildren(new Option('全部年份', ''),
+        ...years.map(year => new Option(`${year} 年`, year)));
+      yearSelect.value = years.includes(current) ? current : '';
+    }
+    if (categorySelect) {
+      const current = categorySelect.value;
+      const categories = [...new Set(records.map(record => record.category).filter(Boolean))]
+        .sort((a, b) => a.localeCompare(b, 'zh-TW'));
+      categorySelect.replaceChildren(new Option('全部分類', ''),
+        ...categories.map(category => new Option(category, category)));
+      categorySelect.value = categories.includes(current) ? current : '';
+    }
+  }
+
   function renderRecords() {
     const filter = filterSelect.value;
-    const visibleRecords = records.filter(record => filter === 'all' || record.content_type === filter);
+    syncContentFilterOptions();
+    const keyword = (document.getElementById('site-content-search')?.value || '')
+      .trim().toLowerCase();
+    const year = document.getElementById('site-content-year')?.value || '';
+    const category = document.getElementById('site-content-category-filter')?.value || '';
+    const status = document.getElementById('site-content-status-filter')?.value || '';
+    const visibleRecords = records.filter(record =>
+      (filter === 'all' || record.content_type === filter)
+      && (!keyword || [record.title, record.summary, record.category, record.location]
+        .filter(Boolean).join(' ').toLowerCase().includes(keyword))
+      && (!year || contentRecordYear(record) === year)
+      && (!category || record.category === category)
+      && (!status || (status === 'published') === Boolean(record.is_published)));
+    // 批次選取保留跨頁（prune 到篩選後全部，不只本頁）。
     ensureContentBatch()?.prune(visibleRecords.map(record => record.id));
+    const totalPages = Math.max(1, Math.ceil(visibleRecords.length / CONTENT_PAGE_SIZE));
+    contentPage = Math.min(Math.max(1, contentPage), totalPages);
+    const pageRecords = visibleRecords.slice(
+      (contentPage - 1) * CONTENT_PAGE_SIZE, contentPage * CONTENT_PAGE_SIZE);
+    const pageStatus = document.getElementById('site-content-page-status');
+    if (pageStatus) pageStatus.textContent = `第 ${contentPage} / ${totalPages} 頁`;
+    const prevButton = document.getElementById('site-content-prev-page');
+    const nextButton = document.getElementById('site-content-next-page');
+    if (prevButton) prevButton.disabled = contentPage <= 1;
+    if (nextButton) nextButton.disabled = contentPage >= totalPages;
     contentList.replaceChildren();
     emptyState.hidden = visibleRecords.length > 0;
     document.getElementById('site-content-count').textContent = `${visibleRecords.length} 筆內容`;
     if (!visibleRecords.length) {
-      emptyState.replaceChildren(window.AdminUI.emptyState({
+      const hasListFilters = Boolean(keyword || year || category || status);
+      emptyState.replaceChildren(window.AdminUI.emptyState(hasListFilters ? {
+        message: '沒有符合搜尋或篩選條件的內容。',
+        hint: '可放寬關鍵字，或清除年份／分類／狀態篩選再試。',
+        actionLabel: '清除篩選',
+        onAction: () => {
+          ['site-content-search', 'site-content-year',
+            'site-content-category-filter', 'site-content-status-filter']
+            .forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+          contentPage = 1;
+          renderRecords();
+        }
+      } : {
         message: filter === 'all' ? '目前尚無新聞或活動。' : `目前沒有${filter === 'event' ? '活動' : '新聞'}。`,
         hint: '新增後可先存草稿，確認內容再上架。',
         actionLabel: filter === 'event' ? '新增活動' : '新增新聞',
@@ -1128,7 +1220,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }));
     }
 
-    visibleRecords.forEach(record => {
+    pageRecords.forEach(record => {
       const item = document.createElement('tr');
       item.className = 'site-content-item';
 
@@ -1245,7 +1337,41 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  function editRecord(record) {
+  // 編輯前單筆撈完整欄位（body／url／discussion_urls 等列表未載入者）；
+  // 場次編輯另撈該場次覆寫的完整 fields。撈不到就不開編輯器，
+  // 避免以空 body 儲存洗掉內文（issue #109）。
+  async function editRecord(record) {
+    const seriesId = record.occurrence_date ? record.series_id : record.id;
+    const seriesRecord = records.find(item => item.id === seriesId) || record;
+    let full = seriesRecord;
+    if (!seriesRecord._detailLoaded) {
+      showStatus(contentStatus, '內容載入中。');
+      const { data, error } = await supabase.from('site_content')
+        .select('id, content_type, title, category, summary, body, body_format, url, discussion_urls, location, event_start, event_end, is_published, published_at, created_at, updated_at, is_all_day, event_start_at, event_end_at, location_latitude, location_longitude, recurrence_frequency, recurrence_weekdays, recurrence_ordinal, recurrence_weekday, recurrence_until, show_on_screening_map')
+        .eq('id', seriesId).maybeSingle();
+      if (error || !data) {
+        showStatus(contentStatus, '無法載入內容，請稍後重試。', true);
+        return;
+      }
+      data.occurrence_overrides = seriesRecord.occurrence_overrides;
+      data._detailLoaded = true;
+      const index = records.findIndex(item => item.id === seriesId);
+      if (index >= 0) records[index] = data;
+      full = data;
+      contentStatus.hidden = true;
+    }
+    if (record.occurrence_date) {
+      const { data: override, error } = await supabase.from('site_content_occurrences')
+        .select('series_id, occurrence_date, is_cancelled, fields')
+        .eq('series_id', seriesId).eq('occurrence_date', record.occurrence_date).maybeSingle();
+      if (error) {
+        showStatus(contentStatus, '無法載入場次內容，請稍後重試。', true);
+        return;
+      }
+      record = model.instanceRecord(full, record.occurrence_date, override || undefined);
+    } else {
+      record = full;
+    }
     contentForm.reset();
     const series = record.occurrence_date ? records.find(item => item.id === record.series_id) : null;
     editingOccurrence = series ? { series, date: record.occurrence_date, instance: record } : null;

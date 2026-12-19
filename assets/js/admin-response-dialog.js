@@ -71,7 +71,32 @@
       section.append(heading, list, status);
       return section;
     }
+    // 列表列只有投影欄位（issue #109）：開啟詳情前先單筆撈完整答案並
+    // 合併回同一物件（列表與編輯共用身分），撈不到就不開，避免編輯器
+    // 以投影子集覆寫 response_data 洗掉其他答案。
+    let detailFetchRun = 0;
+    async function ensureFullResponse(response) {
+      if (response._detailLoaded) return true;
+      const { data, error } = await SiteData.responses.get(response.id);
+      if (error || !data) return false;
+      Object.assign(response, data);
+      response._detailLoaded = true;
+      return true;
+    }
     function showResponse(response, { editorOpen = false, keepTab = false } = {}) {
+      if (!response._detailLoaded) {
+        const run = ++detailFetchRun;
+        showStatus(ctx.dashboardStatus, '詳情載入中。');
+        ensureFullResponse(response).then(ok => {
+          if (run !== detailFetchRun) return;
+          if (!ok) {
+            showStatus(ctx.dashboardStatus, '無法載入詳情，請稍後重試。', true);
+            return;
+          }
+          showResponse(response, { editorOpen, keepTab });
+        });
+        return;
+      }
       responseDetails.replaceChildren();
       dialog.classList.remove('is-split');
       ctx.currentDialogResponse = response;

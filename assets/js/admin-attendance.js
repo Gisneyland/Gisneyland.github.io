@@ -617,8 +617,8 @@
   const pngPrefix = 'data:image/png;base64,';
 
   // Fixed print layout built with textContent only; signatures render solely from PNG data URLs.
-  function printDocument(doc, voided) {
-    const win = window.open('', '_blank');
+  function printDocument(doc, voided, existingWin) {
+    const win = existingWin || window.open('', '_blank');
     if (!win) return false;
     const page = win.document;
     const layout = doc.template_snapshot.layout || {};
@@ -656,12 +656,33 @@
     const section = node('section');
     const output = node('p', '', { role: 'status' });
     const list = node('ul');
+    // 列表只投影標題欄位（issue #109）：不撈簽名圖 data URL、範本快照
+    // 與欄位值；列印／匯出／更正時才單筆撈完整文件。
+    const SIGNED_LIST_COLUMNS = 'id, signed_at, signed_by, signing_method, '
+      + 'authority:template_snapshot->>authority, name:template_snapshot->>name, '
+      + 'version:template_snapshot->version';
+    const SIGNED_DETAIL_COLUMNS = 'id, template_id, template_snapshot, event_id, '
+      + 'field_values, signature, signing_method, signed_by, signed_at';
+    async function fetchSignedDetail(id) {
+      const { data, error } = await client().from('health_signed_documents')
+        .select(SIGNED_DETAIL_COLUMNS).eq('id', id).maybeSingle();
+      if (error || !data) {
+        output.textContent = '無法讀取文件詳情，請稍後重試。';
+        return null;
+      }
+      return data;
+    }
     async function load() {
-      const [docs, voids] = await Promise.all([
-        client().from('health_signed_documents').select('*').order('signed_at', { ascending: false }).limit(50),
-        client().from('health_document_voids').select('*')
-      ]);
-      if (docs.error || voids.error) { output.textContent = '無法讀取已簽署文件。'; return; }
+      const docs = await client().from('health_signed_documents')
+        .select(SIGNED_LIST_COLUMNS).order('signed_at', { ascending: false }).limit(50);
+      if (docs.error) { output.textContent = '無法讀取已簽署文件。'; return; }
+      // 作廢狀態只查本頁 50 筆，不全撈 voids。
+      const voids = docs.data.length
+        ? await client().from('health_document_voids')
+          .select('document_id, reason, replacement_id')
+          .in('document_id', docs.data.map(row => row.id))
+        : { data: [], error: null };
+      if (voids.error) { output.textContent = '無法讀取已簽署文件。'; return; }
       const voidOf = new Map(voids.data.map(row => [row.document_id, row]));
       if (!docs.data.length) {
         list.replaceChildren(root.AdminUI.emptyState({
@@ -672,13 +693,23 @@
       }
       list.replaceChildren(...docs.data.map(doc => {
         const voided = voidOf.get(doc.id);
-        const snapshot = doc.template_snapshot;
-        const item = node('li', `${snapshot.authority}｜${snapshot.name} v${snapshot.version}｜${new Date(doc.signed_at).toLocaleDateString('zh-TW')}${voided ? '｜已作廢' : ''} `);
+        const item = node('li', `${doc.authority}｜${doc.name} v${doc.version}｜${new Date(doc.signed_at).toLocaleDateString('zh-TW')}${voided ? '｜已作廢' : ''} `);
         const print = node('button', '輸出／列印', { type: 'button' });
-        print.addEventListener('click', () => { if (!printDocument(doc, voided)) output.textContent = '瀏覽器擋下了列印視窗。'; });
+        print.addEventListener('click', async () => {
+          // 先同步開窗（避免非同步撈取後被彈窗封鎖擋下），撈不到就關窗。
+          const win = window.open('', '_blank');
+          if (!win) { output.textContent = '瀏覽器擋下了列印視窗。'; return; }
+          const full = await fetchSignedDetail(doc.id);
+          if (!full) { win.close(); return; }
+          if (!printDocument(full, voided, win)) output.textContent = '瀏覽器擋下了列印視窗。';
+        });
         const exportButton = node('button', '匯出 PDF', { type: 'button' });
-        exportButton.addEventListener('click', () => exportPdf(doc, voided, profile.user_id, output)
-          .catch(() => { output.textContent = '無法產生 PDF。'; }));
+        exportButton.addEventListener('click', async () => {
+          const full = await fetchSignedDetail(doc.id);
+          if (!full) return;
+          exportPdf(full, voided, profile.user_id, output)
+            .catch(() => { output.textContent = '無法產生 PDF。'; });
+        });
         item.append(print, exportButton);
         if (can(profile, 'staff.manage') && !voided) {
           const cancel = node('button', '作廢', { type: 'button' });
@@ -692,6 +723,9 @@
           });
           const fix = node('button', '更正', { type: 'button' });
           fix.addEventListener('click', async () => {
+            const full = await fetchSignedDetail(doc.id);
+            if (!full) return;
+            const snapshot = full.template_snapshot;
             const reasonAnswer = await root.AdminUI.confirmDialog({
               title: '更正文件', message: '更正會建立新文件並作廢原文件。',
               confirmLabel: '下一步', requireReason: true, reasonLabel: '更正原因'
@@ -702,7 +736,7 @@
             for (const field of snapshot.fields) {
               const answer = await root.AdminUI.confirmDialog({
                 title: '更正欄位', confirmLabel: '下一步',
-                inputLabel: field.label, inputValue: doc.field_values[field.key] || ''
+                inputLabel: field.label, inputValue: full.field_values[field.key] || ''
               });
               if (!answer) return;
               values[field.key] = answer.input;

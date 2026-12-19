@@ -50,7 +50,7 @@ test('response edits can read current data and conditionally update its version'
   SiteData.responses.get('r1');
   SiteData.responses.updateIfCurrent('r1', '2026-12-01T00:00:00Z', { response_data: {} }, 'id, updated_at');
   SiteData.responses.updateIfCurrent('r2', null, { response_data: {} }, 'id, updated_at');
-  assert.deepEqual(calls[0].steps, [['select', SiteData.responses.columns.list], ['eq', 'id', 'r1'], ['maybeSingle']]);
+  assert.deepEqual(calls[0].steps, [['select', SiteData.responses.columns.detail], ['eq', 'id', 'r1'], ['maybeSingle']]);
   assert.deepEqual(calls[1].steps, [
     ['update', { response_data: {} }], ['eq', 'id', 'r1'], ['eq', 'updated_at', '2026-12-01T00:00:00Z'],
     ['select', 'id, updated_at'], ['maybeSingle']
