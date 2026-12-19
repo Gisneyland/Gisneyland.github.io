@@ -21,6 +21,11 @@
   let markerLayer = null;
   let fitted = false;
   let markerSignature = '';
+  // Leaflet and its tiles load only when the map nears the viewport
+  // (#109 工作包4); the place list renders regardless.
+  let mapNearViewport = typeof IntersectionObserver === 'undefined';
+  let leafletLoading = false;
+  let latestEntries = null;
 
   function entryContent(entry) {
     const box = document.createElement('div');
@@ -86,6 +91,8 @@
       return;
     }
     if (!map) {
+      mapElement.classList.remove('is-unavailable');
+      mapElement.textContent = '';
       map = window.L.map(mapElement, { scrollWheelZoom: false })
         .setView([center.latitude, center.longitude], 13);
       window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -150,9 +157,33 @@
       now: Date.now(),
       calendar: window.SiteCalendarModel
     });
-    renderMap(entries);
+    latestEntries = entries;
     renderList(entries);
     renderStatus(entries);
+    if (mapNearViewport) ensureMap();
+  }
+
+  function ensureMap() {
+    if (!latestEntries) return;
+    if (window.L) {
+      renderMap(latestEntries);
+      return;
+    }
+    if (leafletLoading || !window.LazyLibs) {
+      if (!window.LazyLibs) renderMap(latestEntries);
+      return;
+    }
+    leafletLoading = true;
+    window.LazyLibs.ensure('leaflet').then(() => {
+      leafletLoading = false;
+      if (latestEntries) renderMap(latestEntries);
+    }).catch(error => {
+      // The list below stays usable; the next minute tick (or reload)
+      // retries, since LazyLibs evicts failed loads.
+      leafletLoading = false;
+      console.warn('篩檢地圖元件載入失敗。', error);
+      if (latestEntries) renderMap(latestEntries);
+    });
   }
 
   async function fetchHolidays() {
@@ -175,10 +206,17 @@
   }
 
   async function load() {
+    // Only staff-flagged activities, inside the map's lookahead window,
+    // filtered in the DB instead of shipping every published event.
+    const today = model.dateKey(Date.now());
     const results = await Promise.allSettled([
       fetchOpeningSettings(),
       fetchOutreachSlots(),
-      fetchPublishedContent('event'),
+      fetchPublishedContent('event', {
+        screeningMapOnly: true,
+        window: { start: today, end: addIsoDays(today, 371) },
+        occurrenceUntil: window.SiteCalendarModel?.announcementLimit(new Date())
+      }),
       fetchHolidays()
     ]);
     failures = [];
@@ -200,7 +238,23 @@
 
   document.addEventListener('DOMContentLoaded', () => {
     load();
-    // Countdowns are minute-granular; refresh labels without refetching.
-    setInterval(render, 60000);
+    if (!mapNearViewport) {
+      const observer = new IntersectionObserver(entries => {
+        if (!entries.some(entry => entry.isIntersecting)) return;
+        mapNearViewport = true;
+        observer.disconnect();
+        ensureMap();
+      }, { rootMargin: '400px 0px' });
+      observer.observe(mapElement);
+    }
+    // Countdowns are minute-granular; refresh labels without refetching,
+    // but never rebuild the DOM for a hidden tab. Returning to the tab
+    // renders immediately so labels are never a minute stale.
+    setInterval(() => {
+      if (!document.hidden) render();
+    }, 60000);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) render();
+    });
   });
 })();

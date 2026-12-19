@@ -141,7 +141,7 @@ test('ICS exports timed UTC, inclusive all-day dates, coordinates and opening ex
       { date: '2026-10-20', is_closed: true }
     ]
   };
-  const client = { from(table) { return { select() { return { eq() { return this; }, order() { return this; }, then(resolve) { return Promise.resolve({ data: tables[table], error: null }).then(resolve); } }; } }; } };
+  const client = { from(table) { const q = { select() { return q; }, eq() { return q; }, lt() { return q; }, gte() { return q; }, lte() { return q; }, in() { return q; }, or() { return q; }, limit() { return q; }, order() { return q; }, range() { return Promise.resolve({ data: tables[table], error: null }); }, then(resolve) { return Promise.resolve({ data: tables[table], error: null }).then(resolve); } }; return q; } };
   class FixedDate extends Date {
     constructor(...args) { super(...(args.length ? args : ['2026-10-17T21:03:00Z'])); }
   }
@@ -176,7 +176,7 @@ test('published activities reach the calendar with a titled label', async () => 
   let options;
   const FullCalendar = { Calendar: class { constructor(element, config) { options = config; } render() {} } };
   const record = { id: 'a1', content_type: 'event', title: '彩虹文化祭', event_start: '2026-09-19', event_end: '2026-09-19' };
-  const client = { from() { return { select() { return { eq() { return this; }, order() { return this; }, then(resolve) { return Promise.resolve({ data: [record], error: null }).then(resolve); } }; } }; } };
+  const client = { from() { const q = { select() { return q; }, eq() { return q; }, lt() { return q; }, gte() { return q; }, lte() { return q; }, in() { return q; }, or() { return q; }, limit() { return q; }, order() { return q; }, range() { return Promise.resolve({ data: [record], error: null }); }, then(resolve) { return Promise.resolve({ data: [record], error: null }).then(resolve); } }; return q; } };
   const document = {
     addEventListener() {},
     getElementById() { return { textContent: '', addEventListener() {} }; },

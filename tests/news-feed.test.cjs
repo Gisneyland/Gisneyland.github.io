@@ -32,6 +32,11 @@ function setup(result, occurrencePages = [], options = {}) {
       select(columns) { q.columns = columns; return self; },
       eq(column, value) { q.filters.push([column, value]); return self; },
       or() { return self; },
+      lt() { return self; },
+      gte() { return self; },
+      lte() { return self; },
+      in() { return self; },
+      limit() { return self; },
       order() { return self; },
       range(start, end) {
         q.rangeCall = [start, end];
