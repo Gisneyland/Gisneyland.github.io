@@ -19,7 +19,7 @@
     },
     settings: {
       tab: 'admin-tab-settings',
-      subs: ['account', 'screening', 'integration', 'payment', 'staff']
+      subs: ['account', 'screening', 'integration', 'payment', 'staff', 'audit']
     }
   };
   // Legacy tab/panel suffix -> merged location.
@@ -48,7 +48,9 @@
     'settings-payment-title': 'payment',
     'payment-method-settings': 'payment',
     'settings-staff-title': 'staff',
-    'staff-management': 'staff'
+    'staff-management': 'staff',
+    'settings-audit-title': 'audit',
+    'audit-log': 'audit'
   };
 
   function resolveLegacyTab(id) {

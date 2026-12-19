@@ -44,7 +44,7 @@ function makeDom() {
     sub('volunteer', name, `admin-panel-${name}`);
     make(`admin-panel-${name}`, { tag: 'section', hidden: true });
   }
-  for (const name of ['account', 'screening', 'integration', 'payment', 'staff']) {
+  for (const name of ['account', 'screening', 'integration', 'payment', 'staff', 'audit']) {
     sub('settings', name, `settings-group-${name}`);
     const group = make(`settings-group-${name}`, { tag: 'section', hidden: name !== 'account' });
     const card = { hidden: !['account', 'screening'].includes(name) };
@@ -113,6 +113,8 @@ test('structure: legacy hash/id mapping resolves to merged subtab', () => {
     '#settings/payment': ['settings', 'payment'],
     '#payment-method-settings': ['settings', 'payment'],
     '#staff-management': ['settings', 'staff'],
+    '#settings/audit': ['settings', 'audit'],
+    '#audit-log': ['settings', 'audit'],
     '#screening-plan-card': ['settings', 'screening'],
     '#external-links-card': ['settings', 'integration']
   };
@@ -192,7 +194,7 @@ test('structure: settings topics follow visible content', () => {
   // Account + screening always present; permission-gated topics hidden.
   assert.equal(byId.get('admin-subtab-settings-account').hidden, false);
   assert.equal(byId.get('admin-subtab-settings-screening').hidden, false);
-  for (const name of ['integration', 'payment', 'staff']) {
+  for (const name of ['integration', 'payment', 'staff', 'audit']) {
     assert.equal(byId.get(`admin-subtab-settings-${name}`).hidden, true, name);
   }
   assert.equal(AdminStructure.selectedSub('settings'), 'account');
@@ -204,8 +206,8 @@ test('structure: settings topics follow visible content', () => {
   assert.equal(AdminStructure.selectedSub('settings'), 'payment');
   assert.equal(byId.get('settings-group-payment').hidden, false);
   assert.equal(byId.get('settings-group-account').hidden, true);
-  // HTML: five 主題 subtabs wired to the five existing groups.
-  for (const name of ['account', 'screening', 'integration', 'payment', 'staff']) {
+  // HTML: six 主題 subtabs wired to the six existing groups.
+  for (const name of ['account', 'screening', 'integration', 'payment', 'staff', 'audit']) {
     assert.match(html, new RegExp(
       `id="admin-subtab-settings-${name}"[^>]*aria-controls="settings-group-${name}"`));
     assert.match(html, new RegExp(`id="settings-group-${name}" class="settings-group" role="tabpanel"`));

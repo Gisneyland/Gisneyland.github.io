@@ -33,6 +33,7 @@
   <link rel="stylesheet" href="{{ '/assets/css/admin-commerce.css' | relative_url }}?v={{ asset_v }}">
   <link rel="stylesheet" href="{{ '/assets/css/admin-mobile.css' | relative_url }}?v={{ asset_v }}">
   <link rel="stylesheet" href="{{ '/assets/css/admin-forms.css' | relative_url }}?v={{ asset_v }}">
+  <link rel="stylesheet" href="{{ '/assets/css/admin-audit.css' | relative_url }}?v={{ asset_v }}">
   <link rel="stylesheet" href="{{ '/assets/css/rich-content.css' | relative_url }}?v={{ asset_v }}">
 </head>
 <body class="admin-body">
@@ -101,6 +102,7 @@
     <script defer src="{{ '/assets/js/admin-screening-documents.js' | relative_url }}?v={{ asset_v }}"></script>
     <script defer src="{{ '/assets/js/admin-structure.js' | relative_url }}?v={{ asset_v }}"></script>
     <script defer src="{{ '/assets/js/admin-onboarding.js' | relative_url }}?v={{ asset_v }}"></script>
+    <script defer src="{{ '/assets/js/admin-audit.js' | relative_url }}?v={{ asset_v }}"></script>
     <!-- 後台結構第 2 期（Refs #65）：admin.js 拆分模組分組載入（皆 defer，
          依序在 admin.js 之前註冊）；CDC 匯出模組、cdc-upload-xlsx 與 JSZip
          不在此載入，首次點擊匯出按鈕才由 admin.js 懶載入。 -->

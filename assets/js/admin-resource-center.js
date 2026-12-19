@@ -17,7 +17,7 @@
   // Chip list: tap toggles enabled, so retiring never deletes referenced
   // rows. editOf(row), when given, adds a separate edit button so the
   // toggle tap target stays unambiguous.
-  function chips(rows, table, key, labelOf, reload, status, run, colorOf, editOf) {
+  function chips(rows, table, key, labelOf, reload, status, run, colorOf, editOf, historyOf) {
     const wrap = node('div');
     wrap.append(...rows.map(row => {
       const chip = node('button', '', { type: 'button', className: `rc-chip${row.enabled ? '' : ' off'}`, title: row.enabled ? '點一下停用' : '點一下啟用' });
@@ -26,9 +26,15 @@
       chip.addEventListener('click', async () => {
         if (await run(status, () => client().from(table).update({ enabled: !row.enabled }).eq(key, row[key]))) reload();
       });
-      if (!editOf) return chip;
+      if (!editOf && !historyOf) return chip;
       const item = node('span', '', { className: 'rc-item' });
-      item.append(chip, root.AdminMasterList.editButton(labelOf(row), () => editOf(row)));
+      item.append(chip);
+      if (editOf) item.append(root.AdminMasterList.editButton(labelOf(row), () => editOf(row)));
+      // 稽核 timeline is administrator-only (RLS); callers pass historyOf
+      // only for administrators so others never see a dead button.
+      if (historyOf && root.AdminAudit) {
+        item.append(root.AdminAudit.historyButton(table, row[key], labelOf(row)));
+      }
       return item;
     }));
     return wrap;
@@ -207,7 +213,7 @@
             rowOf: a => [a.label, KINDS[a.kind] || a.kind, a.accounting_code || '', stateText(a)]
           },
           renderBody: rows => chips(rows, 'finance_accounts', 'id',
-            a => `${a.label}${a.accounting_code ? ` · ${a.accounting_code}` : ''}`, reload, status, run, null, editAccount)
+            a => `${a.label}${a.accounting_code ? ` · ${a.accounting_code}` : ''}`, reload, status, run, null, editAccount, true)
         }),
         ...list(accounts.data).map(account => {
           const form = node('form', '', { className: 'rc-add' });
@@ -243,7 +249,7 @@
               const details = node('details', '', { className: 'rc-code-group', open: true });
               details.append(node('summary', `${group.prefix} ${group.label}（${group.codes.length}）`));
               details.append(chips(group.codes, 'accounting_codes', 'code',
-                c => `${c.code} ${c.label}`, reload, status, run, null, editCode));
+                c => `${c.code} ${c.label}`, reload, status, run, null, editCode, true));
               return details;
             }));
             return wrap;
@@ -285,7 +291,7 @@
             name: '產品類別', headers: ['類別名稱', '顏色', '狀態'],
             rowOf: c => [c.label, c.color, stateText(c)]
           },
-          renderBody: rows => chips(rows, 'resource_categories', 'id', c => c.label, reload, status, run, c => c.color, editCategory)
+          renderBody: rows => chips(rows, 'resource_categories', 'id', c => c.label, reload, status, run, c => c.color, editCategory, isAdmin)
         }),
         addForm(categoryFields, insertMaster('category', 'resource_categories', { domain: 'product' }), status, reload, run),
         root.AdminMasterList.create({
@@ -295,7 +301,7 @@
             rowOf: i => [i.label, i.unit, categoryName(i.category_id), i.sellable ? i.price : '', stateText(i)]
           },
           renderBody: rows => chips(rows, 'catalog_items', 'id',
-            i => `${i.label}（${i.unit}）${i.sellable ? ` $${i.price}` : ''}`, reload, status, run, null, editItem)
+            i => `${i.label}（${i.unit}）${i.sellable ? ` $${i.price}` : ''}`, reload, status, run, null, editItem, isAdmin)
         }),
         addForm(itemFields, insertMaster('item', 'catalog_items'), status, reload, run));
       const activeItems = list(items.data).filter(item => item.enabled);
@@ -334,7 +340,7 @@
           },
           renderBody: rows => chips(rows, 'resource_categories', 'id', c => c.label, reload, status, run, c => c.color,
             category => openEdit('category', 'resource_categories', 'id', category,
-              `編輯類別：${category.label}`, eventCategoryFields))
+              `編輯類別：${category.label}`, eventCategoryFields), isAdmin)
         }),
         addForm(eventCategoryFields, insertMaster('category', 'resource_categories', { domain: 'event' }), status, reload, run),
         root.AdminMasterList.create({
@@ -345,7 +351,7 @@
           },
           renderBody: rows => chips(rows, 'activity_materials', 'id', m => m.label, reload, status, run, null,
             material => openEdit('material', 'activity_materials', 'id', material,
-              `編輯材料：${material.label}`, materialFields))
+              `編輯材料：${material.label}`, materialFields), isAdmin)
         }),
         addForm(materialFields, insertMaster('material', 'activity_materials'), status, reload, run));
 
