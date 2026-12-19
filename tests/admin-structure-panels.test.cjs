@@ -75,6 +75,7 @@ test('structure: nav has one finance and one volunteer entry in five groups', ()
     ['admin-tab-inventory', '篩檢業務', '試劑庫存'],
     ['admin-tab-attendance', '篩檢業務', '簽到與文件'],
     ['admin-tab-content', '內容活動', '新聞與活動'],
+    ['admin-tab-forms', '內容活動', '表單管理'],
     ['admin-tab-finance', '財務總務', '財務總務'],
     ['admin-tab-volunteer', '人員志工', '志工'],
     ['admin-tab-settings', '系統設定', '設定']

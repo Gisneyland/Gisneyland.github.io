@@ -16,7 +16,7 @@ const SPLIT = [
   'admin-response', 'admin-content-calendar', 'admin-staff',
   'admin-records-tools', 'admin-dialog', 'admin-overrides'
 ];
-const LAYERS = ['admin-nav', 'admin-tables', 'admin-pos', 'admin-resource', 'admin-mobile'];
+const LAYERS = ['admin-nav', 'admin-tables', 'admin-pos', 'admin-resource', 'admin-mobile', 'admin-forms'];
 
 test('css split: layout loads tokens, split files in original order, then layers', () => {
   const layout = read('_layouts/admin.html');

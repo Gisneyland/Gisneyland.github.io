@@ -276,7 +276,8 @@ document.addEventListener('DOMContentLoaded', () => {
     window.AdminResponseDialog,
     window.AdminResponsePayments,
     window.AdminResponseEditor,
-    window.AdminResponseConsultation
+    window.AdminResponseConsultation,
+    window.AdminForms
   ].forEach(module => module.register(ctx));
 
   // CDC 匯出懶載入：首次點擊才載入匯出模組、XLSX 產生器與 JSZip，
@@ -935,6 +936,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const access = new Map([
       ['admin-tab-questionnaire', canRead],
       ['admin-tab-content', canManageContent],
+      ['admin-tab-forms', canManageContent],
       ['admin-tab-inventory', window.StaffAccess.canAccess(profile, 'inventory.manage')],
       ['admin-tab-attendance', canManageContent],
       ['admin-tab-settings', isApproved && hasConsent]
