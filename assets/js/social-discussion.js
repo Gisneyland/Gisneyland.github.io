@@ -85,11 +85,29 @@
         block.append(externalLink(item.url, `前往討論：${item.host}`));
       } else if (item.kind === 'facebook') {
         // 依容器實際寬度產生 plugin width/height，避免窄版截斷圖片與互動列。
-        const embed = Model.facebookEmbed(item.url, container.clientWidth);
+        // 容器寬度明顯改變（旋轉/視窗縮放）時重算，避免舊高度裁切或過度留白。
+        let embed = Model.facebookEmbed(item.url, container.clientWidth);
         const iframe = frame(embed.src, 'Facebook 貼文', 'sd-frame sd-frame-facebook');
-        iframe.width = embed.width;
-        iframe.height = embed.height;
-        iframe.style.height = `${embed.height}px`;
+        const applyEmbed = next => {
+          embed = next;
+          iframe.width = embed.width;
+          iframe.height = embed.height;
+          iframe.style.height = `${embed.height}px`;
+          if (iframe.src !== embed.src) iframe.src = embed.src;
+        };
+        applyEmbed(embed);
+        if (typeof ResizeObserver === 'function') {
+          let timer = 0;
+          const observer = new ResizeObserver(() => {
+            clearTimeout(timer);
+            timer = setTimeout(() => {
+              if (!iframe.isConnected) { observer.disconnect(); return; }
+              const next = Model.facebookEmbed(item.url, container.clientWidth);
+              if (Math.abs(next.width - embed.width) >= 48) applyEmbed(next);
+            }, 250);
+          });
+          observer.observe(container);
+        }
         block.append(iframe);
         block.append(externalLink(item.url, '在 Facebook 查看完整討論'));
       } else {

@@ -111,13 +111,14 @@
   }
 
   // Facebook 貼文內嵌：plugin 需明確 width/height，否則 iframe 預設高度會截斷
-  // 圖片與讚/留言列。依容器寬度（上限 500，手機卡片內寬可小於 350）估高：
-  // 圖片約等寬 + 標頭/內文/互動列約 300px，寧可留白也不要截斷。
+  // 圖片與讚/留言列，且 plugin 不會自動回報實際高度。依容器寬度（上限 500，
+  // 手機卡片內寬可小於 350）估高：活動行事曆等直式長圖約 1.4 倍寬，
+  // 加標頭/內文/互動列約 320px。寧可短貼文下方留白，也不要截斷互動列。
   function facebookEmbed(value, containerWidth) {
     const url = parseUrl(value);
     if (!url) return null;
     const width = Math.max(180, Math.min(500, Math.round(Number(containerWidth) || 500)));
-    const height = width + 300;
+    const height = Math.ceil(width * 1.5) + 320;
     return {
       width,
       height,
