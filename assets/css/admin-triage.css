@@ -57,6 +57,89 @@
 }
 .triage-deferred { opacity: .85; }
 
+/* Grouped folding （工作包1): one collapsed header per kind+subtype,
+   so a large historical backlog is a single 44px row until expanded.
+   Headers wrap instead of overflowing on narrow phones. */
+.triage-groups {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-2) 0;
+}
+.triage-group {
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius);
+  padding: var(--space-1) var(--space-2);
+  min-width: 0;
+}
+.triage-group-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--touch-target);
+  box-sizing: border-box;
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.triage-group-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+.triage-group-title strong { overflow-wrap: anywhere; }
+.triage-group-range {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+.triage-group-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: 0 0 auto;
+}
+.triage-group-count {
+  border: 1px solid var(--badge-pending-text);
+  color: var(--badge-pending-text);
+  background: var(--badge-pending-bg);
+  border-radius: var(--radius-pill);
+  padding: 0 var(--space-2);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+.triage-group .triage-list { margin-top: var(--space-1); }
+.triage-load-more, .triage-retry { margin: var(--space-2) 0; }
+
+/* Loading skeleton shown until triage_list resolves. */
+.triage-skeleton {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-2) 0;
+}
+.triage-skeleton-row {
+  min-height: var(--touch-target);
+  border-radius: var(--card-radius);
+  background: var(--surface-muted);
+  animation: triage-skeleton-pulse 1.2s ease-in-out infinite alternate;
+}
+@keyframes triage-skeleton-pulse {
+  from { opacity: .45; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .triage-skeleton-row { animation: none; }
+}
+
 /* Content versions dialog: full-screen sheet on phones. */
 .versions-dialog {
   width: min(42rem, calc(100vw - 2rem));
