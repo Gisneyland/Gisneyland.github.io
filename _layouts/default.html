@@ -14,9 +14,9 @@
   {% if page.url == '/support/' %}
   <link rel="stylesheet" href="{{ '/assets/css/commerce.css' | relative_url }}?v={{ asset_v }}">
   {% endif %}
-  {% if page.url == '/hiva/' or page.url == '/screening/' %}
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous">
-  {% endif %}
+  <!-- Leaflet CSS/JS load lazily via lazy-libs.js: the questionnaire
+       only needs the map in step 4, the screening map only near the
+       viewport (#109 工作包4). -->
 
   <!-- Custom Style -->
   {%- for style in site.data.shell_styles %}
@@ -70,7 +70,7 @@
   <script defer src="{{ '/assets/js/i18n/zh-TW.js' | relative_url }}?v={{ asset_v }}"></script>
   <script defer src="{{ '/assets/js/site-chrome.js' | relative_url }}?v={{ asset_v }}"></script>
   {% if page.url == '/hiva/' or page.url == '/screening/' %}
-  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
+  <script defer src="{{ '/assets/js/lazy-libs.js' | relative_url }}?v={{ asset_v }}"></script>
   {% endif %}
   {% if page.url == '/activity/' %}
   <script defer src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js" integrity="sha384-B1OFx8Gy9GjPu8UbUyXbGQpzll9ubAUQ9agInFJ8NnD7nYG1u/CLR+Sqr5yifl4q" crossorigin="anonymous" referrerpolicy="no-referrer"></script>

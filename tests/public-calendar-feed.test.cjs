@@ -25,6 +25,7 @@ function handler({ users, records, changes = [], changeError = false, overrides 
         },
         eq(key, value) { filters[key] = value; return this; },
         in() { return this; }, not() { return this; }, order() { return this; },
+        lt() { return this; }, or() { return this; },
         gte(key, value) { if (table === 'outreach_slot_changes') changeBounds.start = value; return this; },
         lte(key, value) { if (table === 'outreach_slot_changes') changeBounds.end = value; return this; },
         then(resolve) {

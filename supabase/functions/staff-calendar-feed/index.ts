@@ -178,6 +178,46 @@ async function tokenHash(token: string) {
   return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
+// Output window: events ending after today and starting before `until`
+// (recurring series expand only to the announcement limit, with a
+// 370-day grace for occurrences moved into the window by an override),
+// plus news published in [today, until) Taipei time.
+function recordWindow(today: string, until: string) {
+  const dayStart = (date: string) => `${date}T00:00:00+08:00`;
+  return 'and(content_type.eq.event,'
+    + `event_start.lt.${addDays(until, 370)},`
+    + `or(event_end.gte.${today},and(event_end.is.null,event_start.gte.${today}),`
+    + `and(recurrence_frequency.in.(weekly,monthly),or(recurrence_until.is.null,recurrence_until.gte.${addDays(today, -370)})))),`
+    + 'and(content_type.eq.news,'
+    + `or(and(published_at.gte.${dayStart(today)},published_at.lt.${dayStart(until)}),`
+    + `and(published_at.is.null,created_at.gte.${dayStart(today)},created_at.lt.${dayStart(until)})))`;
+}
+
+async function pagedRows(build: (offset: number) => PromiseLike<{ data: any[] | null; error: any }>) {
+  const rows: Array<Record<string, any>> = [];
+  for (let offset = 0; ; offset += 500) {
+    const { data, error } = await build(offset);
+    if (error) return null;
+    rows.push(...(data || []));
+    if (!data || data.length < 500) break;
+  }
+  return rows;
+}
+
+async function sha256Hex(value: string) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+function etagMatches(request: Request, etag: string) {
+  const header = request.headers.get('if-none-match');
+  if (!header) return false;
+  return header.split(',').some(candidate => {
+    const value = candidate.trim().replace(/^W\//, '');
+    return value === '*' || value === etag;
+  });
+}
+
 Deno.serve(async request => {
   if (request.method === 'OPTIONS') return new Response('ok', { headers: cacheHeaders });
   if (request.method !== 'GET' && request.method !== 'HEAD') return response(405, 'Method not allowed');
@@ -201,29 +241,60 @@ Deno.serve(async request => {
     return response(404, 'Calendar feed not found');
   }
 
-  const records = [];
-  for (let offset = 0; ; offset += 500) {
-    const { data, error } = await client.from('site_content')
-      .select('id,content_type,title,summary,body,published_at,created_at,updated_at,event_start,event_end,is_all_day,event_start_at,event_end_at,recurrence_frequency,recurrence_weekdays,recurrence_ordinal,recurrence_weekday,recurrence_until,location,url,location_latitude,location_longitude')
-      .eq('is_published', true).in('content_type', ['event', 'news'])
-      .order('created_at', { ascending: true }).range(offset, offset + 499);
-    if (error) return response(503, 'Calendar feed temporarily unavailable');
-    records.push(...(data || []));
-    if (!data || data.length < 500) break;
-  }
-
-  const overrides: Array<Record<string, any>> = [];
-  for (let offset = 0; ; offset += 500) {
-    const { data, error } = await client.from('site_content_occurrences').select('*')
-      .order('series_id').order('occurrence_date').range(offset, offset + 499);
-    if (error) return response(503, 'Calendar feed temporarily unavailable');
-    overrides.push(...(data || []));
-    if (!data || data.length < 500) break;
-  }
-
   const today = dateKey(new Date());
   const until = addDays(today, 366);
   const announceUntil = announcementLimit(today);
+  const windowFilter = recordWindow(today, until);
+
+  // ETag pre-check (#109 工作包4), after token/profile validation so a
+  // revoked feed still answers 404, never 304: fingerprint the inputs
+  // with light columns (id + updated_at; every admin write path bumps
+  // updated_at) inside the same date window, plus this screener's own
+  // profile/preferences, so a matching If-None-Match answers 304
+  // without loading bodies or rendering the calendar.
+  const [recordMarks, occurrenceMarks] = await Promise.all([
+    pagedRows(offset => client.from('site_content')
+      .select('id,updated_at')
+      .eq('is_published', true).or(windowFilter)
+      .order('id', { ascending: true }).range(offset, offset + 499)),
+    pagedRows(offset => client.from('site_content_occurrences')
+      .select('series_id,occurrence_date,updated_at')
+      .lte('occurrence_date', announceUntil)
+      .order('series_id').order('occurrence_date').range(offset, offset + 499))
+  ]);
+  if (!recordMarks || !occurrenceMarks) return response(503, 'Calendar feed temporarily unavailable');
+  // The next slot depends on the current time, so hash the computed
+  // slot itself rather than the raw preferences.
+  const slot = nextScreeningSlot(authResult.user.user_metadata?.screening_preferences);
+  const etag = `"${await sha256Hex(JSON.stringify([today, announceUntil, profile.nickname,
+    authResult.user.updated_at, authResult.user.user_metadata?.nickname,
+    slot, recordMarks, occurrenceMarks]))}"`;
+  const headers = { ...cacheHeaders, ETag: etag, 'Content-Disposition': 'inline; filename="gisneyland-staff-calendar.ics"' };
+  if (etagMatches(request, etag)) return new Response(null, { status: 304, headers });
+  if (request.method === 'HEAD') return new Response(null, { headers });
+
+  const records = await pagedRows(offset => client.from('site_content')
+    .select('id,content_type,title,summary,body,published_at,created_at,updated_at,event_start,event_end,is_all_day,event_start_at,event_end_at,recurrence_frequency,recurrence_weekdays,recurrence_ordinal,recurrence_weekday,recurrence_until,location,url,location_latitude,location_longitude')
+    .eq('is_published', true).or(windowFilter)
+    .order('created_at', { ascending: true }).range(offset, offset + 499));
+  if (!records) return response(503, 'Calendar feed temporarily unavailable');
+
+  // Overrides only for the recurring series in the window, capped at
+  // the announcement limit (later occurrences never expand).
+  const recurringIds = records
+    .filter(record => record.content_type === 'event'
+      && (record.recurrence_frequency === 'weekly' || record.recurrence_frequency === 'monthly'))
+    .map(record => record.id);
+  const overrides: Array<Record<string, any>> = [];
+  for (let index = 0; index < recurringIds.length; index += 50) {
+    const chunk = recurringIds.slice(index, index + 50);
+    const rows = await pagedRows(offset => client.from('site_content_occurrences')
+      .select('series_id,occurrence_date,is_cancelled,fields,updated_at')
+      .in('series_id', chunk).lte('occurrence_date', announceUntil)
+      .order('series_id').order('occurrence_date').range(offset, offset + 499));
+    if (!rows) return response(503, 'Calendar feed temporarily unavailable');
+    overrides.push(...rows);
+  }
   const events: string[][] = [];
   for (const record of records || []) {
     if (record.content_type === 'event' && record.event_start) {
@@ -269,7 +340,6 @@ Deno.serve(async request => {
     }
   }
 
-  const slot = nextScreeningSlot(authResult.user.user_metadata?.screening_preferences);
   if (slot && slot.date >= today && slot.date < until) {
     const nickname = String(profile.nickname || authResult.user.user_metadata?.nickname || '篩檢員').trim();
     const description = [`篩檢員：${nickname}`, `安排：${slot.name || '篩檢'}`, `地點：${slot.place.label}`].join('\n');
@@ -287,9 +357,5 @@ Deno.serve(async request => {
     'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', `X-WR-CALNAME:${escapeText(`風城部屋工作行事曆・${profile.nickname || '篩檢員'}`)}`,
     'X-WR-TIMEZONE:Asia/Taipei', ...events.flat(), 'END:VCALENDAR'
   ].map(foldLine).join('\r\n') + '\r\n';
-  const etagBytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(calendar));
-  const etag = `"${Array.from(new Uint8Array(etagBytes), byte => byte.toString(16).padStart(2, '0')).join('')}"`;
-  const headers = { ...cacheHeaders, ETag: etag, 'Content-Disposition': 'inline; filename="gisneyland-staff-calendar.ics"' };
-  if (request.headers.get('if-none-match') === etag) return new Response(null, { status: 304, headers });
-  return new Response(request.method === 'HEAD' ? null : calendar, { headers });
+  return new Response(calendar, { headers });
 });

@@ -1259,7 +1259,16 @@ function initializeScreeningPlace(inputId = 'screening_place', idPrefix = 'scree
     const [longitude, latitude] = coordinates || [];
     if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return;
     map.hidden = false;
-    if (!window.L) return;
+    if (!window.L) {
+      // Leaflet loads lazily (#109 工作包4): entering step 4 preloads
+      // it, and picking a place before it arrives waits here instead.
+      // A failed load is evicted by LazyLibs, so the next pick retries;
+      // the chosen place and coordinates are already recorded either way.
+      window.LazyLibs?.ensure('leaflet')
+        .then(() => { if (!map.hidden) showMap(coordinates); })
+        .catch(() => {});
+      return;
+    }
     if (!leafletMap) {
       leafletMap = window.L.map(mapCanvas, { scrollWheelZoom: false }).setView([latitude, longitude], 16);
       window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -1983,6 +1992,12 @@ function initializeQuestionnaire(form) {
     }
     updateSectionProgress();
     updateRiskSubheadings();
+    // Step 4 holds the screening-place map; preload Leaflet on entry so
+    // it is ready when a place is picked, without shipping it to the
+    // first three steps. Failure retries at pick time in showMap.
+    if (sectionIndexForStep(steps[index]) === 3) {
+      window.LazyLibs?.ensure('leaflet').catch(() => {});
+    }
     if (scroll && steps[index]) {
       steps[index].scrollIntoView({ behavior: 'smooth', block: 'center' });
       steps[index].querySelector('input:not([type="hidden"]), select, button:not(.question-back)')?.focus({ preventScroll: true });
@@ -2270,6 +2285,8 @@ function initializeQuestionnaire(form) {
 
   const enterReview = () => {
     reviewMode = true;
+    // Review expands the step-4 place pickers too; preload the map.
+    window.LazyLibs?.ensure('leaflet').catch(() => {});
     currentStep = steps.findIndex(step => step.id === 'profile-review-message');
     form.classList.add('is-reviewing');
     document.getElementById('profile-review-message').hidden = false;

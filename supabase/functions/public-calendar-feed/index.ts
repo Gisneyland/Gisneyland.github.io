@@ -244,6 +244,43 @@ function cachedOutreach(client: ReturnType<typeof createClient>, today: string, 
   return value;
 }
 
+// Output window: occurrences ending after today and starting before
+// `until`; recurring series expand only to the announcement limit. The
+// 370-day grace on the recurring bounds keeps a series whose single
+// occurrence was moved into the window by an override.
+function eventWindow(today: string, until: string) {
+  return {
+    startBefore: addDays(until, 370),
+    overlap: `event_end.gte.${today},and(event_end.is.null,event_start.gte.${today}),`
+      + `and(recurrence_frequency.in.(weekly,monthly),or(recurrence_until.is.null,recurrence_until.gte.${addDays(today, -370)}))`
+  };
+}
+
+async function pagedRows(build: (offset: number) => PromiseLike<{ data: any[] | null; error: any }>) {
+  const rows: Array<Record<string, any>> = [];
+  for (let offset = 0; ; offset += 500) {
+    const { data, error } = await build(offset);
+    if (error) return null;
+    rows.push(...(data || []));
+    if (!data || data.length < 500) break;
+  }
+  return rows;
+}
+
+async function sha256Hex(value: string) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+function etagMatches(request: Request, etag: string) {
+  const header = request.headers.get('if-none-match');
+  if (!header) return false;
+  return header.split(',').some(candidate => {
+    const value = candidate.trim().replace(/^W\//, '');
+    return value === '*' || value === etag;
+  });
+}
+
 Deno.serve(async request => {
   if (request.method === 'OPTIONS') return new Response('ok', { headers: cacheHeaders });
   if (request.method !== 'GET' && request.method !== 'HEAD') return response(405, 'Method not allowed');
@@ -260,26 +297,53 @@ Deno.serve(async request => {
     });
   }
 
-  const records: Array<Record<string, any>> = [];
-  for (let offset = 0; ; offset += 500) {
-    const { data, error } = await client.from('site_content')
-      .select('id,title,summary,body,updated_at,published_at,created_at,event_start,event_end,is_all_day,event_start_at,event_end_at,recurrence_frequency,recurrence_weekdays,recurrence_ordinal,recurrence_weekday,recurrence_until,location,url,location_latitude,location_longitude')
-      .eq('is_published', true).eq('content_type', 'event')
-      .order('created_at', { ascending: true }).range(offset, offset + 499);
-    if (error) return response(503, 'Calendar feed temporarily unavailable');
-    records.push(...(data || []));
-    if (!data || data.length < 500) break;
-  }
-  const overrides: Array<Record<string, any>> = [];
-  for (let offset = 0; ; offset += 500) {
-    const { data, error } = await client.from('site_content_occurrences').select('*')
-      .order('series_id').order('occurrence_date').range(offset, offset + 499);
-    if (error) return response(503, 'Calendar feed temporarily unavailable');
-    overrides.push(...(data || []));
-    if (!data || data.length < 500) break;
-  }
-
   const until = addDays(today, 366);
+  const windowFilter = eventWindow(today, until);
+
+  // ETag pre-check (#109 工作包4): fingerprint the inputs with light
+  // columns (id + updated_at; every admin write path bumps updated_at)
+  // inside the same date window, so a matching If-None-Match answers
+  // 304 without loading bodies or rendering the calendar. The outreach
+  // slots are hashed whole, so preference/slot changes invalidate too.
+  const [eventMarks, occurrenceMarks] = await Promise.all([
+    pagedRows(offset => client.from('site_content')
+      .select('id,updated_at')
+      .eq('is_published', true).eq('content_type', 'event')
+      .lt('event_start', windowFilter.startBefore).or(windowFilter.overlap)
+      .order('id', { ascending: true }).range(offset, offset + 499)),
+    pagedRows(offset => client.from('site_content_occurrences')
+      .select('series_id,occurrence_date,updated_at')
+      .lte('occurrence_date', announceUntil)
+      .order('series_id').order('occurrence_date').range(offset, offset + 499))
+  ]);
+  if (!eventMarks || !occurrenceMarks) return response(503, 'Calendar feed temporarily unavailable');
+  const etag = `"${await sha256Hex(JSON.stringify([today, announceUntil, outreach, eventMarks, occurrenceMarks]))}"`;
+  const headers = { ...cacheHeaders, ETag: etag, 'Content-Disposition': 'inline; filename="gisneyland-activities.ics"' };
+  if (etagMatches(request, etag)) return new Response(null, { status: 304, headers });
+  if (request.method === 'HEAD') return new Response(null, { headers });
+
+  const records = await pagedRows(offset => client.from('site_content')
+    .select('id,title,summary,body,updated_at,published_at,created_at,event_start,event_end,is_all_day,event_start_at,event_end_at,recurrence_frequency,recurrence_weekdays,recurrence_ordinal,recurrence_weekday,recurrence_until,location,url,location_latitude,location_longitude')
+    .eq('is_published', true).eq('content_type', 'event')
+    .lt('event_start', windowFilter.startBefore).or(windowFilter.overlap)
+    .order('created_at', { ascending: true }).range(offset, offset + 499));
+  if (!records) return response(503, 'Calendar feed temporarily unavailable');
+
+  // Overrides only for the recurring series in the window, capped at
+  // the announcement limit (later occurrences never expand).
+  const recurringIds = records
+    .filter(record => record.recurrence_frequency === 'weekly' || record.recurrence_frequency === 'monthly')
+    .map(record => record.id);
+  const overrides: Array<Record<string, any>> = [];
+  for (let index = 0; index < recurringIds.length; index += 50) {
+    const chunk = recurringIds.slice(index, index + 50);
+    const rows = await pagedRows(offset => client.from('site_content_occurrences')
+      .select('series_id,occurrence_date,is_cancelled,fields,updated_at')
+      .in('series_id', chunk).lte('occurrence_date', announceUntil)
+      .order('series_id').order('occurrence_date').range(offset, offset + 499));
+    if (!rows) return response(503, 'Calendar feed temporarily unavailable');
+    overrides.push(...rows);
+  }
   const events: string[][] = [];
   for (const record of records) {
     if (!record.event_start) continue;
@@ -337,9 +401,5 @@ Deno.serve(async request => {
     'X-WR-TIMEZONE:Asia/Taipei', 'REFRESH-INTERVAL;VALUE=DURATION:PT6H', 'X-PUBLISHED-TTL:PT6H',
     ...events.flat(), 'END:VCALENDAR'
   ].map(foldLine).join('\r\n') + '\r\n';
-  const etagBytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(calendar));
-  const etag = `"${Array.from(new Uint8Array(etagBytes), byte => byte.toString(16).padStart(2, '0')).join('')}"`;
-  const headers = { ...cacheHeaders, ETag: etag, 'Content-Disposition': 'inline; filename="gisneyland-activities.ics"' };
-  if (request.headers.get('if-none-match') === etag) return new Response(null, { status: 304, headers });
-  return new Response(request.method === 'HEAD' ? null : calendar, { headers });
+  return new Response(calendar, { headers });
 });

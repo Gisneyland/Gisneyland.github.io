@@ -25,6 +25,8 @@ function handler({ feed, profile, user, records, overrides = [], occurrenceError
         eq(key, value) { filters[key] = value; return this; },
         is(key, value) { filters[key] = value; return this; },
         in() { return this; }, order() { return this; },
+        or() { return this; }, lt() { return this; },
+        gte() { return this; }, lte() { return this; },
         async maybeSingle() {
           if (table === 'staff_calendar_feeds') {
             return { data: feed?.token_hash === filters.token_hash && feed.revoked_at === null ? feed : null, error: null };

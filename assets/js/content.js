@@ -7,7 +7,36 @@ document.addEventListener('DOMContentLoaded', () => {
 const governmentCalendarCache = new Map();
 const governmentCalendarDataUrl = 'https://raw.githubusercontent.com/ruyut/TaiwanCalendar/master/data';
 
-async function fetchPublishedContent(contentType) {
+// Page-lifetime memo for the calendar/screening loaders (#109 工作包4):
+// switching month or language re-renders from the same window instead of
+// re-running the event/opening queries. Concurrent callers share one
+// promise; a failed load is evicted so the next caller retries.
+const publishedContentMemo = new Map();
+const openingSettingsMemo = new Map();
+function memoizeQuery(cache, key, load) {
+  if (!cache.has(key)) {
+    const promise = load().catch(error => {
+      if (cache.get(key) === promise) cache.delete(key);
+      throw error;
+    });
+    cache.set(key, promise);
+  }
+  return cache.get(key);
+}
+
+// options.window = { start, end } 'YYYY-MM-DD' keys, end exclusive.
+// options.screeningMapOnly filters show_on_screening_map in the DB
+// instead of shipping every event to the screening page.
+// options.occurrenceUntil caps override rows at the announcement limit:
+// occurrenceDates never expands a series past it, so later overrides
+// cannot affect any rendered occurrence.
+function fetchPublishedContent(contentType, options = {}) {
+  const key = JSON.stringify([contentType, options.window || null,
+    Boolean(options.screeningMapOnly), options.occurrenceUntil || null]);
+  return memoizeQuery(publishedContentMemo, key, () => loadPublishedContent(contentType, options));
+}
+
+async function loadPublishedContent(contentType, options) {
   if (!window.questionnaireSupabase) {
     throw new Error('Content service is unavailable.');
   }
@@ -20,6 +49,21 @@ async function fetchPublishedContent(contentType) {
     .eq('content_type', contentType)
     .eq('is_published', true);
 
+  if (options.screeningMapOnly) query = query.eq('show_on_screening_map', true);
+
+  if (contentType === 'event' && options.window) {
+    // Date window instead of the full event history. One-off events must
+    // overlap the window; recurring series must not have ended before it.
+    // The 370-day grace on the recurring bounds keeps a series whose
+    // single occurrence was moved into the window by an override (the
+    // model still filters occurrences to the exact visible range).
+    const { start, end } = options.window;
+    query = query
+      .lt('event_start', addIsoDays(end, 370))
+      .or(`event_end.gte.${start},and(event_end.is.null,event_start.gte.${start}),`
+        + `and(recurrence_frequency.in.(weekly,monthly),or(recurrence_until.is.null,recurrence_until.gte.${addIsoDays(start, -370)}))`);
+  }
+
   query = contentType === 'event'
     ? query.order('event_start', { ascending: true })
     : query.order('published_at', { ascending: false }).order('created_at', { ascending: false });
@@ -27,21 +71,53 @@ async function fetchPublishedContent(contentType) {
   const { data, error } = await query;
   if (error) throw error;
   const records = data || [];
-  if (contentType === 'event' && records.some(record => record.recurrence_frequency)) {
+  const recurringIds = records
+    .filter(record => record.recurrence_frequency === 'weekly' || record.recurrence_frequency === 'monthly')
+    .map(record => record.id);
+  if (contentType === 'event' && recurringIds.length) {
+    // Overrides only for the series actually loaded (was: whole table),
+    // chunked so the in-list stays a bounded URL, paged per chunk.
     const overrides = [];
-    for (let offset = 0; ; offset += 500) {
-      const { data, error } = await window.questionnaireSupabase.from('site_content_occurrences')
-        .select('series_id, occurrence_date, is_cancelled, fields')
-        .order('series_id', { ascending: true }).order('occurrence_date', { ascending: true }).range(offset, offset + 499);
-      if (error) throw error;
-      overrides.push(...(data || []));
-      if (!data || data.length < 500) break;
+    for (let index = 0; index < recurringIds.length; index += 50) {
+      const chunk = recurringIds.slice(index, index + 50);
+      for (let offset = 0; ; offset += 500) {
+        let overrideQuery = window.questionnaireSupabase.from('site_content_occurrences')
+          .select('series_id, occurrence_date, is_cancelled, fields')
+          .in('series_id', chunk);
+        if (options.occurrenceUntil) overrideQuery = overrideQuery.lte('occurrence_date', options.occurrenceUntil);
+        const { data, error } = await overrideQuery
+          .order('series_id', { ascending: true }).order('occurrence_date', { ascending: true }).range(offset, offset + 499);
+        if (error) throw error;
+        overrides.push(...(data || []));
+        if (!data || data.length < 500) break;
+      }
     }
     records.forEach(record => {
       record.occurrence_overrides = overrides.filter(item => item.series_id === record.id);
     });
   }
   return records;
+}
+
+// The calendar asks for a window snapped to quarter boundaries and
+// expanded six months each way, so paging month to month (or switching
+// language, which re-renders the same month) hits the memo above and
+// only crossing a quarter boundary refetches.
+function shiftMonthKey(key, months) {
+  const total = Number(key.slice(0, 4)) * 12 + Number(key.slice(5, 7)) - 1 + months;
+  return `${Math.floor(total / 12)}-${String(total % 12 + 1).padStart(2, '0')}-01`;
+}
+function quarterStartKey(key) {
+  const month = Math.floor((Number(key.slice(5, 7)) - 1) / 3) * 3 + 1;
+  return `${key.slice(0, 4)}-${String(month).padStart(2, '0')}-01`;
+}
+function calendarQueryWindow(startDate, endDate) {
+  const startKey = window.SiteCalendarModel.dateKey(startDate);
+  const endKey = window.SiteCalendarModel.dateKey(endDate);
+  return {
+    start: quarterStartKey(shiftMonthKey(startKey, -6)),
+    end: shiftMonthKey(quarterStartKey(shiftMonthKey(endKey, 6)), 3)
+  };
 }
 
 // News list queries stay light: no body column, one page at a time. The
@@ -583,9 +659,13 @@ async function initializeActivityCalendar() {
         { length: lastVisibleDate.getFullYear() - fetchInfo.start.getFullYear() + 1 },
         (_value, index) => fetchInfo.start.getFullYear() + index
       );
+      const queryWindow = calendarQueryWindow(fetchInfo.start, fetchInfo.end);
       const results = await Promise.allSettled([
-        fetchPublishedContent('event'),
-        fetchOpeningSettings(),
+        fetchPublishedContent('event', {
+          window: queryWindow,
+          occurrenceUntil: window.SiteCalendarModel.announcementLimit(new Date())
+        }),
+        fetchOpeningSettings(queryWindow),
         fetchOutreachSlots(),
         ...years.map(fetchGovernmentCalendarYear)
       ]);
@@ -673,7 +753,7 @@ async function initializeActivityCalendar() {
         statusMessages.push(`政府假日僅載入${officialDays.length ? '部分' : '無'}資料。`);
       }
       if (!statusMessages.length) {
-        statusMessages.push(`開放日期已依固定時段、國定假日與單日例外更新${publishedEvents.length ? `；${publishedEvents.length} 場已上架活動` : ''}。`);
+        statusMessages.push(`開放日期已依固定時段、國定假日與單日例外更新${publishedEvents.length ? `；查詢範圍內 ${publishedEvents.length} 場已上架活動` : ''}。`);
       }
       status.textContent = statusMessages.join(' ');
       successCallback(events);
@@ -802,7 +882,13 @@ async function exportActivityCalendar(status) {
   const years = [currentYear, currentYear + 1];
   button.disabled = true;
   try {
-    const settings = await fetchOpeningSettings();
+    // Export covers today through the end of next year; query only that
+    // window instead of the full event/exception history.
+    const exportWindow = {
+      start: window.SiteCalendarModel.dateKey(new Date()),
+      end: `${currentYear + 2}-01-01`
+    };
+    const settings = await fetchOpeningSettings(exportWindow);
     const holidayResults = await Promise.allSettled(years.map(fetchGovernmentCalendarYear));
     const availableYears = holidayResults
       .map((result, index) => result.status === 'fulfilled' ? years[index] : null)
@@ -815,7 +901,10 @@ async function exportActivityCalendar(status) {
     const calendarDayMap = new Map(holidayRows.map(day => [formatGovernmentDate(day.date), day]));
     let activityRecords = [];
     try {
-      activityRecords = await fetchPublishedContent('event');
+      activityRecords = await fetchPublishedContent('event', {
+        window: exportWindow,
+        occurrenceUntil: window.SiteCalendarModel.announcementLimit(new Date())
+      });
     } catch (error) {
       console.warn('匯出行事曆時無法載入活動資料。', error);
     }
@@ -1034,15 +1123,28 @@ function formatSingleEventDates(record) {
   return `${formatEventDateRange(record.event_start, record.event_end)}（整天）`;
 }
 
-async function fetchOpeningSettings() {
-  const results = await Promise.all([
-    window.questionnaireSupabase.from('site_opening_schedule').select('*'),
-    window.questionnaireSupabase.from('site_opening_exceptions').select('*')
-  ]);
-  for (const result of results) {
-    if (result.error && !['PGRST205', '42P01'].includes(result.error.code)) throw result.error;
-  }
-  return { schedule: results[0].data || [], exceptions: results[1].data || [] };
+// Opening exceptions are one row per date with no natural bound, so
+// they are always queried inside a date window with an explicit cap
+// (the widest caller, calendar export, spans under 731 days). Callers
+// pass their visible/export window; the default covers the screening
+// map's three-week lookahead plus recent history.
+function fetchOpeningSettings(windowRange) {
+  const today = window.SiteCalendarModel?.dateKey(new Date()) || formatLocalDate(new Date());
+  const range = windowRange || { start: addIsoDays(today, -31), end: addIsoDays(today, 400) };
+  return memoizeQuery(openingSettingsMemo, JSON.stringify(range), async () => {
+    const results = await Promise.all([
+      window.questionnaireSupabase.from('site_opening_schedule')
+        .select('weekday, is_closed, opens_at, closes_at').order('weekday', { ascending: true }),
+      window.questionnaireSupabase.from('site_opening_exceptions')
+        .select('date, is_closed, opens_at, closes_at, note')
+        .gte('date', range.start).lt('date', range.end)
+        .order('date', { ascending: true }).limit(1000)
+    ]);
+    for (const result of results) {
+      if (result.error && !['PGRST205', '42P01'].includes(result.error.code)) throw result.error;
+    }
+    return { schedule: results[0].data || [], exceptions: results[1].data || [] };
+  });
 }
 
 function formatEventDateRange(start, end) {
