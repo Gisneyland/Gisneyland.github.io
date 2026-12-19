@@ -61,9 +61,10 @@
     dialog.addEventListener('close', () => dialog.remove());
     dialog.showModal();
 
+    // 列表不撈 snapshot（每版含完整 body，issue #109）；檢視時單筆撈。
     const { data, error } = await client()
       .from('site_content_versions')
-      .select('id, version_no, snapshot, actor_label, created_at')
+      .select('id, version_no, actor_label, created_at')
       .eq('content_id', record.id)
       .order('version_no', { ascending: false })
       .limit(50);
@@ -77,7 +78,22 @@
     }
     output.hidden = true;
 
-    function showPreview(version) {
+    async function showPreview(version) {
+      if (!version.snapshot) {
+        output.hidden = false;
+        root.AdminUI.setStatus(output, '版本內容載入中…');
+        const { data: full, error: detailError } = await client()
+          .from('site_content_versions')
+          .select('id, snapshot')
+          .eq('id', version.id)
+          .maybeSingle();
+        if (detailError || !full) {
+          root.AdminUI.setStatus(output, root.AdminUI.errorText(detailError), 'error');
+          return;
+        }
+        version.snapshot = full.snapshot;
+        output.hidden = true;
+      }
       preview.replaceChildren(
         node('h4', versionLabel(version)),
         root.AdminUI.definitionList(snapshotSummary(version.snapshot)));

@@ -24,11 +24,22 @@ function selectColumns(source) {
 }
 
 test('public and admin site_content reads exclude created_by', () => {
-  for (const file of ['assets/js/content.js', 'assets/js/admin-content.js']) {
-    const source = read(file);
-    assert.doesNotMatch(source, /\.from\('site_content'\)\.select\('\*'\)/, file);
-    assert.deepEqual(selectColumns(source), readableColumns, file);
-  }
+  const content = read('assets/js/content.js');
+  assert.doesNotMatch(content, /\.from\('site_content'\)\.select\('\*'\)/);
+  assert.deepEqual(selectColumns(content), readableColumns);
+  // Admin list omits edit-only heavy columns (issue #109); the single-row
+  // edit fetch reads the full readable set. Neither may read created_by.
+  const admin = read('assets/js/admin-content.js');
+  assert.doesNotMatch(admin, /\.from\('site_content'\)\.select\('\*'\)/);
+  const heavy = ['body', 'body_format', 'url', 'discussion_urls'];
+  assert.deepEqual(selectColumns(admin),
+    readableColumns.filter(column => !heavy.includes(column)));
+  const selects = [...admin.matchAll(/\.from\('site_content'\)\s*(?:\/\/[^\n]*\n\s*)?\.select\('([^']+)'\)/g)]
+    .map(match => match[1].split(',').map(column => column.trim()));
+  assert.ok(selects.some(columns =>
+    JSON.stringify(columns) === JSON.stringify(readableColumns)),
+    'edit fetch must read the full readable column set');
+  selects.forEach(columns => assert.ok(!columns.includes('created_by')));
 });
 
 test('site_content read grants exclude created_by', () => {

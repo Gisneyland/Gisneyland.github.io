@@ -386,6 +386,7 @@ permalink: /admin/
         <button id="previous-page" class="admin-button secondary" type="button"><span class="material-icons notranslate" translate="no" aria-hidden="true">chevron_left</span>上一頁</button>
         <span id="page-status">第 1 頁</span>
         <button id="next-page" class="admin-button secondary" type="button">下一頁<span class="material-icons notranslate" translate="no" aria-hidden="true">chevron_right</span></button>
+        <button id="records-load-more" class="admin-button secondary" type="button" hidden>載入更多待處理</button>
       </div>
     </section>
     </section>
@@ -456,12 +457,39 @@ permalink: /admin/
           </dialog>
         </section>
         <section id="site-content-records-view" aria-label="內容管理工作區" hidden>
+          <div class="admin-filters site-content-filters">
+            <div class="filter-field filter-search">
+              <label for="site-content-search">搜尋標題、摘要、分類或地點</label>
+              <input id="site-content-search" type="search" placeholder="輸入關鍵字">
+            </div>
+            <div class="filter-field">
+              <label for="site-content-year">年份</label>
+              <select id="site-content-year"><option value="">全部年份</option></select>
+            </div>
+            <div class="filter-field">
+              <label for="site-content-category-filter">分類</label>
+              <select id="site-content-category-filter"><option value="">全部分類</option></select>
+            </div>
+            <div class="filter-field">
+              <label for="site-content-status-filter">發布狀態</label>
+              <select id="site-content-status-filter">
+                <option value="">全部狀態</option>
+                <option value="published">已上架</option>
+                <option value="draft">草稿</option>
+              </select>
+            </div>
+          </div>
           <div id="site-content-batch"></div>
           <table class="site-content-table">
             <thead><tr><th scope="col"><span class="content-sr-only">批次選取</span></th><th scope="col">日期</th><th scope="col">內容</th><th scope="col">發布狀態</th><th scope="col"><span class="content-sr-only">操作</span></th></tr></thead>
             <tbody id="site-content-list"></tbody>
           </table>
           <div id="site-content-empty" hidden></div>
+          <div class="admin-pagination" aria-label="新聞活動分頁">
+            <button id="site-content-prev-page" class="admin-button secondary" type="button"><span class="material-icons notranslate" translate="no" aria-hidden="true">chevron_left</span>上一頁</button>
+            <span id="site-content-page-status">第 1 頁</span>
+            <button id="site-content-next-page" class="admin-button secondary" type="button">下一頁<span class="material-icons notranslate" translate="no" aria-hidden="true">chevron_right</span></button>
+          </div>
         </section>
         <details id="calendar-environment-drawer" class="calendar-environment-drawer">
           <summary>

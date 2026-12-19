@@ -347,6 +347,7 @@ test('place review locks a group across rerenders and gives each picker a row la
   assert.equal(harness.pickerOptions[1].fieldKey, secondHeading.id.replace('response-edit-label-', ''));
 
   const save = rows[0].children[1].children[0].listeners.click();
+  await new Promise(resolve => setImmediate(resolve));
   assert.equal(updateCalls.length, 1);
   assert.ok(rows[0].children[1].children.every(button => button.disabled));
   assert.equal(rows[0].children[3].disabled, true);
@@ -435,7 +436,12 @@ test('place review retries conflicting writes using the latest response data', a
     updates.push({ patch, expectedUpdatedAt });
     if (expectedUpdatedAt === 'older') return { data: null, error: null };
     return { data: { updated_at: 'saved' }, error: null };
-  }, async () => ({ data: latest, error: null }));
+  }, (() => {
+    let calls = 0;
+    return async () => (++calls === 1
+      ? { data: { id: 'one', updated_at: 'older', response_data: { screening_place: 'unknown', referral_note: 'old note' } }, error: null }
+      : { data: latest, error: null });
+  })());
   harness.render();
 
   await harness.panel.children[2].children[1].children[0].listeners.click();
