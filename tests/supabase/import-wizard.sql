@@ -123,7 +123,10 @@ begin
     raise exception 'Phone override import failed: %', result;
   end if;
   batch := (result ->> 'batch_id')::uuid;
-  if (public.import_revert_batch(batch) ->> 'removed')::integer <> 1
+  -- Capture first: OR operand order is not guaranteed, so checking
+  -- the invite in the same expression could run before the revert.
+  result := public.import_revert_batch(batch);
+  if (result ->> 'removed')::integer <> 1
       or exists (select from public.volunteer_invites
                  where email = 'family@example.test') then
     raise exception 'Volunteer batch revert failed';
