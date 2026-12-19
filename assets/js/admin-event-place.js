@@ -48,8 +48,16 @@ class SiteEventPlace {
     if (Number.isFinite(record?.location_latitude) && Number.isFinite(record?.location_longitude)) this.set(record.location_latitude, record.location_longitude, false);
   }
 
-  show() {
-    if (!window.L) { this.status.textContent = '地圖無法載入，可直接輸入經緯度。'; return; }
+  async show() {
+    if (!window.L) {
+      this.status.textContent = '地圖載入中…';
+      try {
+        await window.AdminLazy.ensure('leaflet');
+      } catch {
+        this.status.textContent = '地圖無法載入，可直接輸入經緯度。';
+        return;
+      }
+    }
     if (!this.map) {
       this.map = window.L.map('event-location-map', { scrollWheelZoom: false }).setView([24.8036, 120.9719], 15);
       window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' }).addTo(this.map);

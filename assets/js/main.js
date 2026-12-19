@@ -2526,7 +2526,37 @@ function showFormStatus(status, message, isError = false) {
   status.hidden = false;
 }
 
-// Google Translate 初始化
+// Google Translate 初始化：element.js 只在選了非 zh-TW 語言時才載入
+// （含先前已儲存的語言偏好）；zh-TW 訪客不再下載翻譯元件。
+let googleTranslateLoad = null;
+let googleTranslateFailedAt = 0;
+function ensureGoogleTranslate() {
+  if (window.google?.translate?.TranslateElement) return Promise.resolve(true);
+  if (googleTranslateLoad) return googleTranslateLoad;
+  if (Date.now() - googleTranslateFailedAt < 30000) return Promise.resolve(false);
+  googleTranslateLoad = new Promise(resolve => {
+    const script = document.createElement('script');
+    script.src = 'https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';
+    script.addEventListener('load', () => {
+      if (!window.google?.translate?.TranslateElement) {
+        googleTranslateLoad = null;
+        googleTranslateFailedAt = Date.now();
+        resolve(false);
+        return;
+      }
+      resolve(true);
+    }, { once: true });
+    script.addEventListener('error', () => {
+      script.remove();
+      googleTranslateLoad = null;
+      googleTranslateFailedAt = Date.now();
+      resolve(false);
+    }, { once: true });
+    document.head.append(script);
+  });
+  return googleTranslateLoad;
+}
+
 function googleTranslateElementInit() {
   new google.translate.TranslateElement(
     {
@@ -2647,6 +2677,12 @@ function applyGoogleTranslation(language, attempts = 20, menuOpened = false) {
   };
   const targetLanguageName = googleLanguageNames[language];
   if (!targetLanguageName) return;
+  if (!window.google?.translate?.TranslateElement) {
+    // First non-zh-TW selection loads the widget; its init callback
+    // re-applies the selected language once ready.
+    ensureGoogleTranslate();
+    return;
+  }
 
   const menuFrame = frames.find(frame => {
     const body = frameDocument(frame)?.body;

@@ -83,13 +83,34 @@
     if (error) throw error;
     return { document: data ? M.normalize(data.document) : null, revision: data?.revision || 0 };
   }
+  // Page + navigation publications in ONE query (was two round trips on
+  // every page view). No web-storage cache: the editor keeps a
+  // no-storage contract (see site-editor tests), so concurrent
+  // callers only share the in-flight request below.
+  async function readPublications() {
+    const keys = enabled ? [page, '@navigation'] : ['@navigation'];
+    const { data, error } = await client.from('site_editor_publications')
+      .select('page_key,document,revision').in('page_key', keys);
+    if (error) throw error;
+    const byKey = new Map((data || []).map(row => [row.page_key, row]));
+    const pick = key => {
+      const row = byKey.get(key);
+      return { document: row ? M.normalize(row.document) : null, revision: row?.revision || 0 };
+    };
+    return { content: enabled ? pick(page) : { document: null, revision: 0 }, nav: pick('@navigation') };
+  }
+  let publicationLoad = null;
+  function fetchPublications() {
+    if (!publicationLoad) {
+      publicationLoad = readPublications()
+        .finally(() => { publicationLoad = null; });
+    }
+    return publicationLoad;
+  }
   async function loadPublished() {
     const request = ++publicationRequest;
     try {
-      const [content, nav] = await Promise.all([
-        enabled ? read('site_editor_publications', page) : Promise.resolve({ document: null }),
-        read('site_editor_publications', '@navigation')
-      ]);
+      const { content, nav } = await fetchPublications();
       if (request !== publicationRequest) return;
       published = content.document || M.empty(); publishedNav = nav.document || M.empty();
       if (!preview && !visual) showPublished();
@@ -369,8 +390,8 @@
       const request = ++publicationRequest;
       message('重新讀取目前已發布版本與草稿版本…');
       const userId = activeUserId;
-      const [content, nav, currentPage, currentNav, profile] = await Promise.all([
-        read('site_editor_publications', page), read('site_editor_publications', '@navigation'),
+      const [{ content, nav }, currentPage, currentNav, profile] = await Promise.all([
+        readPublications(),
         read('site_editor_drafts', page), read('site_editor_drafts', '@navigation'),
         global.SiteData.profiles.fetchOwn(userId, global.SiteData.profiles.columns.editorAccess)
       ]);

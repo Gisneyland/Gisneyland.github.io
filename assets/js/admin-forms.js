@@ -26,6 +26,7 @@
     let inboxBatch = null;
     let inboxViews = null;
     let inboxViewsUserId = null;
+    let loadPending = false;
 
     const statusEl = el('p', '', 'admin-status');
     statusEl.setAttribute('role', 'status');
@@ -513,12 +514,19 @@
         submissions = [];
         inboxBatch?.clear();
         bodyEl.replaceChildren();
+        loadPending = false;
+        global.AdminLazy?.cancel('admin-forms');
         return;
       }
-      loadAll();
+      const loadPanel = () => { loadPending = false; loadAll(); };
+      if (global.AdminLazy) {
+        loadPending = !global.AdminLazy.onPanelFirstOpen('admin-panel-forms', 'admin-forms', loadPanel);
+      } else loadPanel();
     });
     document.getElementById('admin-tab-forms')?.addEventListener('click', () => {
-      if (canManage && editingId === null && !inboxFormId) loadAll();
+      // Refresh on re-entry; the first opening is already queued via
+      // AdminLazy (this click listener runs before tab selection).
+      if (canManage && editingId === null && !inboxFormId && !loadPending) loadAll();
     });
 
     ctx.formsPanel = { loadAll };

@@ -91,7 +91,11 @@
     const reset = profile => {
       const current = ++generation;
       panel.replaceChildren();
-      if (profile?.approval_status === 'approved' && profile.privacy_consent_at) load(panel, profile, () => generation === current);
+      if (profile?.approval_status === 'approved' && profile.privacy_consent_at) {
+        const loadPanel = () => load(panel, profile, () => generation === current);
+        if (root.AdminLazy) root.AdminLazy.onPanelFirstOpen('admin-panel-volunteers', 'admin-volunteers', loadPanel);
+        else loadPanel();
+      } else root.AdminLazy?.cancel('admin-volunteers');
     };
     document.addEventListener('staff-profile-ready', event => reset(event.detail));
     let identity;

@@ -51,13 +51,22 @@ document.addEventListener('DOMContentLoaded', () => {
     if (initialized && !document.hidden) renderDisasters();
   });
 
-  function renderSky() {
-    const astronomy = window.Astronomy;
-    if (!astronomy) {
-      moonSummary.textContent = '天文資料未載入';
-      skyContent.textContent = '天文元件無法載入，請重新整理。';
-      return;
+  let skyRenderToken = 0;
+  async function renderSky() {
+    const token = ++skyRenderToken;
+    if (!window.Astronomy) {
+      moonSummary.textContent = '天文資料載入中…';
+      try {
+        await window.AdminLazy.ensure('astronomy');
+      } catch {
+        if (token !== skyRenderToken) return;
+        moonSummary.textContent = '天文資料未載入';
+        skyContent.textContent = '天文元件載入失敗，請稍後重新開啟環境資訊或重新整理頁面。';
+        return;
+      }
+      if (token !== skyRenderToken) return;
     }
+    const astronomy = window.Astronomy;
     if (!skyDate.value || !skyDate.validity.valid) return;
     const evening = new Date(`${skyDate.value}T20:00:00+08:00`);
     const phase = astronomy.MoonPhase(evening);
@@ -248,8 +257,8 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       const entries = data.entries.filter(entry => disasterType.value === 'all' || entry.type === disasterType.value)
         .filter(entry => source.id !== 'usgs' || Date.now() - entry.time <= 86400000).map(entry => {
-        const distance = Number.isFinite(entry.latitude) && Number.isFinite(entry.longitude) && Math.abs(entry.latitude) <= 90 && Math.abs(entry.longitude) <= 180 && window.L
-          ? window.L.latLng(location.latitude, location.longitude).distanceTo(window.L.latLng(entry.latitude, entry.longitude)) / 1000 : null;
+        const distance = Number.isFinite(entry.latitude) && Number.isFinite(entry.longitude) && Math.abs(entry.latitude) <= 90 && Math.abs(entry.longitude) <= 180
+          ? distanceKm(location.latitude, location.longitude, entry.latitude, entry.longitude) : null;
         return { ...entry, distance };
       }).filter(entry => !radius || source.id === 'ptwc' || source.id === 'ntwc' || entry.distance === null || entry.distance <= radius).sort((first, second) => second.time - first.time);
       total += entries.length;
@@ -287,6 +296,17 @@ document.addEventListener('DOMContentLoaded', () => {
       drawerSummary.classList.toggle('is-unavailable', unavailable > 0);
       drawerSummary.title = disasterSummary.textContent;
     }
+  }
+
+  // Haversine distance: previously Leaflet's latLng.distanceTo, which
+  // forced the whole map library to load for one arithmetic helper.
+  function distanceKm(lat1, lon1, lat2, lon2) {
+    const radians = degrees => degrees * Math.PI / 180;
+    const deltaLat = radians(lat2 - lat1);
+    const deltaLon = radians(lon2 - lon1);
+    const a = Math.sin(deltaLat / 2) ** 2
+      + Math.cos(radians(lat1)) * Math.cos(radians(lat2)) * Math.sin(deltaLon / 2) ** 2;
+    return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   }
 
   function safeDisasterUrl(value) {

@@ -215,7 +215,10 @@
         && (profile.account_role === 'administrator'
           || root.StaffAccess.canAccess(profile, 'accounting.read')
           || root.StaffAccess.canAccess(profile, 'inventory.manage'));
-      if (allowed) start(profile);
+      if (allowed) {
+        if (root.AdminLazy) root.AdminLazy.onPanelFirstOpen('admin-panel-commerce', 'admin-commerce', () => start(profile));
+        else start(profile);
+      } else root.AdminLazy?.cancel('admin-commerce');
     };
     document.addEventListener('staff-profile-ready', event => reset(event.detail));
     let identity;

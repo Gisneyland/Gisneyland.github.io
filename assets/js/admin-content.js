@@ -66,7 +66,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let locationSearchRequest = null;
   let locationResults = [];
   let locationSelectionVersion = 0;
-  const almanacTraditionalizer = window.OpenCC?.Converter?.({ from: 'cn', to: 'tw' });
+  let almanacTraditionalizer = window.OpenCC?.Converter?.({ from: 'cn', to: 'tw' });
   let records = [];
   let activeUserId = null;
   let contentBatch = null;
@@ -196,9 +196,16 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!canManage) { closeContentEditor(true); contentBatch?.clear(); }
     manager.hidden = !canManage;
     updateContentTabVisibility();
-    if (!canManage) return;
-    loadRecords();
-    openingHours.load();
+    if (!canManage) { window.AdminLazy?.cancel('admin-content'); return; }
+    // Data + calendar libraries wait for the content panel's first open;
+    // tab visibility above still applies immediately on profile-ready.
+    const loadPanel = () => {
+      loadRecords();
+      openingHours.load();
+      if (!calendarView.hidden) initializeCalendar();
+    };
+    if (window.AdminLazy) window.AdminLazy.onPanelFirstOpen('admin-panel-content', 'admin-content', loadPanel);
+    else loadPanel();
   });
 
   function updateContentTabVisibility() {
@@ -366,11 +373,32 @@ document.addEventListener('DOMContentLoaded', () => {
     target?.focus();
   }
 
+  let calendarInitializing = null;
   function initializeCalendar() {
-    if (!calendarElement || !window.FullCalendar?.Calendar) {
-      showStatus(contentStatus, '行事曆載入失敗，請重新整理頁面。', true);
-      return;
-    }
+    if (calendar) { calendar.updateSize(); return Promise.resolve(); }
+    if (calendarInitializing) return calendarInitializing;
+    calendarInitializing = (async () => {
+      // FullCalendar is essential; lunar/OpenCC only enrich day cells
+      // (農曆/宜忌/節氣), so their failure degrades instead of blocking.
+      await Promise.allSettled([
+        window.AdminLazy?.ensure('fullcalendar'),
+        window.AdminLazy?.ensure('lunar'),
+        window.AdminLazy?.ensure('opencc')
+      ]);
+      if (!almanacTraditionalizer && window.OpenCC?.Converter) {
+        almanacTraditionalizer = window.OpenCC.Converter({ from: 'cn', to: 'tw' });
+        almanacCache.clear();
+      }
+      if (!calendarElement || !window.FullCalendar?.Calendar) {
+        showStatus(contentStatus, '行事曆元件載入失敗，請稍後重新開啟「新聞與活動」或重新整理頁面。', true);
+        return;
+      }
+      buildCalendar();
+    })().finally(() => { calendarInitializing = null; });
+    return calendarInitializing;
+  }
+
+  function buildCalendar() {
 
     calendar = new FullCalendar.Calendar(calendarElement, {
       initialView: 'dayGridMonth',

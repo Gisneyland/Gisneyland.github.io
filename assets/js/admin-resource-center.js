@@ -515,15 +515,15 @@
       const ok = profile?.approval_status === 'approved' && profile.privacy_consent_at
         && (profile.account_role === 'administrator' || root.StaffAccess.canAccess(profile, 'inventory.manage')
           || root.StaffAccess.canAccess(profile, 'site_content.manage'));
-      if (ok) {
-        let revision = 0;
-        const reload = () => {
-          if (identity !== generation) return;
-          const current = ++revision;
-          load(panel, profile, () => identity === generation && current === revision, () => identity === generation, reload);
-        };
-        reload();
-      }
+      if (!ok) { root.AdminLazy?.cancel('admin-resource-center'); return; }
+      let revision = 0;
+      const reload = () => {
+        if (identity !== generation) return;
+        const current = ++revision;
+        load(panel, profile, () => identity === generation && current === revision, () => identity === generation, reload);
+      };
+      if (root.AdminLazy) root.AdminLazy.onPanelFirstOpen('admin-panel-center', 'admin-resource-center', reload);
+      else reload();
     };
     document.addEventListener('staff-profile-ready', event => {
       if (event.detail?.user_id && authIdentity !== undefined && event.detail.user_id !== authIdentity) return;
