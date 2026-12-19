@@ -169,7 +169,7 @@
     const body = node('ul');
     const label = node('label', '月份');
     label.append(month);
-    const note = node('p', '月報只含數量與金額。月結會儲存快照且無法撤銷；之後的簽註不會改寫快照。');
+    const note = node('p', '月報只含數量與金額。月結會儲存快照且無法撤銷，該月財務紀錄同時鎖定；之後的簽註不會改寫快照，更正請走下方沖銷／更正軌跡。');
     note.append(' ', root.AdminUI.help('「月結」是把該月對帳結果定版存檔，只能結算已結束的月份；建議先處理完差異再月結。', '月結說明'));
     section.append(node('h3', '去識別化月報與月結'),
       root.AdminUI.stepGuide(['選月份產生月報', '確認未結項目', '按「月結」定版'], '月結步驟'),
@@ -200,14 +200,143 @@
       const ok = await root.AdminUI.confirmDialog({
         title: `確定結算 ${current.start.slice(0, 7)}？`,
         message: open > 0
-          ? `仍有 ${open} 項未處理或未簽註。月結後無法撤銷，之後的簽註不會改寫快照。`
-          : '月結後無法撤銷，之後的簽註不會改寫快照。',
+          ? `仍有 ${open} 項未處理或未簽註。月結後無法撤銷且該月鎖定，之後的簽註不會改寫快照。`
+          : '月結後無法撤銷且該月財務紀錄鎖定，之後的簽註不會改寫快照。',
         confirmLabel: open > 0 ? '仍要結算' : '確定月結'
       });
       if (!ok) return;
       const done = await call(output, 'close_reconciliation_month', { p_month: current.start, p_acknowledge_open: open > 0 }, '已月結。');
       if (done) { body.replaceChildren(...model.reportLines(done.data).map(line => node('li', line))); refreshOverview(); }
     });
+  }
+
+  // 月結鎖定 (issue #87): locked months refuse in-place edits at the
+  // database; corrections are trail entries, unlock is admin+reason.
+  function lockSection(panel) {
+    const section = node('section', '', { id: 'reconciliation-month-lock' });
+    const output = root.AdminUI.statusBanner(''); output.hidden = true;
+    const list = node('ul', '', { className: 'month-lock-list' });
+    const monthInput = node('input', '', { type: 'month' });
+    const lockButton = node('button', '鎖定此月份', { type: 'button', className: 'admin-button secondary month-lock-action' });
+    const lockLabel = node('label', '要鎖定的已結束月份');
+    lockLabel.append(monthInput);
+    const corrMonth = node('select');
+    const corrMonthLabel = node('label', '已鎖定月份'); corrMonthLabel.append(corrMonth);
+    const kindSelect = node('select');
+    [['cash', '現金'], ['pos', '義賣'], ['payment', '付款'], ['other', '其他']]
+      .forEach(([value, label]) => kindSelect.append(node('option', label, { value })));
+    const kindLabel = node('label', '更正類型'); kindLabel.append(kindSelect);
+    const refInput = node('input', '', { type: 'text', maxLength: 80, placeholder: '例：收據編號或義賣單號' });
+    const refLabel = node('label', '對應紀錄（請勿填姓名電話）'); refLabel.append(refInput);
+    const amountInput = node('input', '', { type: 'number', step: '1', placeholder: '正數增加、負數沖銷' });
+    const amountLabel = node('label', '更正金額（元）'); amountLabel.append(amountInput);
+    const reasonInput = node('input', '', { type: 'text', maxLength: 300, placeholder: '例：金額登記錯誤，沖銷差額' });
+    const reasonLabel = node('label', '更正原因'); reasonLabel.append(reasonInput);
+    const correctionButton = node('button', '記錄更正（沖銷軌跡）', { type: 'button', className: 'admin-button secondary month-lock-action' });
+    const form = node('div', '', { className: 'month-lock-form' });
+    form.append(corrMonthLabel, kindLabel, refLabel, amountLabel, reasonLabel, correctionButton);
+    const corrections = node('ul', '', { className: 'month-lock-list' });
+    section.append(node('h3', '月結鎖定與更正軌跡'),
+      node('p', '月結的月份自動鎖定：該月現金、義賣與付款紀錄不可直接修改或作廢。發現錯誤時，在此記錄沖銷／更正（金額正負皆可，須註明原因），或由管理員解鎖後修正再重新鎖定；鎖定、解鎖與更正都會留稽核紀錄。'),
+      lockLabel, lockButton, list,
+      node('h4', '為已鎖定月份記錄更正'), form,
+      node('h4', '最近更正紀錄'), corrections, output);
+    panel.append(section);
+    let locks = [];
+
+    async function load() {
+      const result = await call(output, 'finance_list_month_locks', {}, '');
+      if (!result) return;
+      locks = result.data.locks || [];
+      corrMonth.replaceChildren(...locks.filter(row => row.locked)
+        .map(row => node('option', String(row.month).slice(0, 7), { value: row.month })));
+      list.replaceChildren(...(locks.length ? locks.map(row => {
+        const item = node('li', '', { className: 'month-lock-item' });
+        item.append(node('strong', String(row.month).slice(0, 7)),
+          node('span', row.locked ? '已鎖定' : '已解鎖',
+            { className: `month-lock-state${row.locked ? ' is-locked' : ''}` }),
+          node('span', row.closed ? '已月結' : '未月結', { className: 'triage-detail' }));
+        if (!row.locked && row.unlock_reason) {
+          item.append(node('span', `解鎖原因：${row.unlock_reason}`, { className: 'triage-detail' }));
+        }
+        const toggle = node('button', row.locked ? '解鎖' : '重新鎖定',
+          { type: 'button', className: 'admin-button secondary month-lock-action' });
+        toggle.addEventListener('click', async () => {
+          if (row.locked) {
+            const answer = await root.AdminUI.confirmDialog({
+              title: `解鎖 ${String(row.month).slice(0, 7)}？`,
+              message: '解鎖後該月紀錄可直接修改。請註明原因，解鎖會留稽核紀錄；月結快照不會被刪除。',
+              confirmLabel: '確定解鎖', requireReason: true, reasonLabel: '解鎖原因',
+              chips: ['金額登記錯誤需修正', '漏登紀錄需補登']
+            });
+            if (!answer) return;
+            const done = await call(output, 'finance_unlock_month',
+              { p_month: row.month, p_reason: answer.reason.trim() }, '已解鎖。');
+            if (done) load();
+          } else {
+            const done = await call(output, 'finance_lock_month',
+              { p_month: row.month }, '已重新鎖定。');
+            if (done) load();
+          }
+        });
+        item.append(toggle);
+        return item;
+      }) : [root.AdminUI.emptyState({
+        message: '尚無鎖定月份。',
+        hint: '月結後該月會自動鎖定，也可在上方手動鎖定已結束月份。'
+      })]));
+      const rows = result.data.corrections || [];
+      corrections.replaceChildren(...(rows.length ? rows.map(row => {
+        const item = node('li', '', { className: 'month-lock-item' });
+        item.append(node('strong', String(row.locked_month).slice(0, 7)),
+          node('span', `${row.reference}：${row.amount > 0 ? '+' : ''}${row.amount} 元`),
+          node('span', row.reason, { className: 'triage-detail' }),
+          node('span', dayFormat(row.created_at), { className: 'triage-date' }));
+        return item;
+      }) : [node('li', '尚無更正紀錄。', { className: 'triage-detail' })]));
+    }
+
+    lockButton.addEventListener('click', async () => {
+      const start = model.monthStart(monthInput.value);
+      if (!start) { root.AdminUI.setStatus(output, '請選擇月份。', 'warning'); return; }
+      const ok = await root.AdminUI.confirmDialog({
+        title: `鎖定 ${start.slice(0, 7)}？`,
+        message: '鎖定後該月財務紀錄不可直接修改或作廢，更正須走沖銷軌跡；管理員可註明原因解鎖。',
+        confirmLabel: '確定鎖定'
+      });
+      if (!ok) return;
+      const done = await call(output, 'finance_lock_month', { p_month: start }, '已鎖定。');
+      if (done) load();
+    });
+
+    correctionButton.addEventListener('click', async () => {
+      const locked = locks.filter(row => row.locked);
+      if (!locked.length) {
+        root.AdminUI.setStatus(output, '目前沒有已鎖定月份可記錄更正。', 'warning');
+        return;
+      }
+      const target = locked.find(row => row.month === corrMonth.value) || locked[0];
+      const amount = Number(amountInput.value);
+      if (!refInput.value.trim() || !reasonInput.value.trim()
+          || !Number.isInteger(amount) || amount === 0) {
+        root.AdminUI.setStatus(output, '請填對應紀錄、非零整數金額與更正原因。', 'warning');
+        return;
+      }
+      const ok = await root.AdminUI.confirmDialog({
+        title: `記錄 ${String(target.month).slice(0, 7)} 更正？`,
+        message: `${refInput.value.trim()}：${amount > 0 ? '+' : ''}${amount} 元（${reasonInput.value.trim()}）。更正紀錄不可修改。`,
+        confirmLabel: '確定記錄'
+      });
+      if (!ok) return;
+      const done = await call(output, 'finance_record_correction', {
+        p_month: target.month, p_kind: kindSelect.value,
+        p_reference: refInput.value.trim(), p_amount: amount,
+        p_reason: reasonInput.value.trim()
+      }, '已記錄更正。');
+      if (done) { refInput.value = ''; amountInput.value = ''; reasonInput.value = ''; load(); }
+    });
+
+    load();
   }
 
   function countsSection(panel, refreshOverview) {
@@ -287,6 +416,7 @@
         refresh = load;
         itemsSection(panel, load);
         reportSection(panel, load);
+        lockSection(panel);
         load();
       }
       if (root.StaffAccess.canAccess(profile, 'inventory.manage')) countsSection(panel, () => refresh());

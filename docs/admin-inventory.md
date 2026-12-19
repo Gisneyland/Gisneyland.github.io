@@ -202,3 +202,25 @@ hash（`#cash-ledger`、`#admin-panel-pos`、`#admin-tab-center`、
   加入邀請（已加入者不移出）；僅批次本人／管理員（產品）或組別
   staff（志工）可復原，冪等。稽核：產品逐列走 #84 trigger，批次
   另寫一筆 audit_log（僅計數，不含信箱）。
+
+## 月結鎖定 / triage 佇列 / 內容版本歷史（issue #87）
+
+- 月結鎖定（migration `202612190005`）：月結自動鎖定該月（既有已月結
+  月份回填鎖定），差異與月結面板可手動鎖定已結束月份。鎖定月份的
+  現金事件、義賣銷售/已結班次、付款訂單金額不可直接改或作廢
+  （DB trigger 擋下，錯誤碼 FINANCE_MONTH_LOCKED）；LINE Pay 確認/
+  退款等外部事實仍可入帳。更正走沖銷軌跡：現金更正/退款事件（以
+  今日日期記錄）、或面板「記錄更正」寫入 `finance_month_corrections`
+  （對應紀錄＋正負金額＋原因，不可修改）。解鎖僅管理員且須註明
+  原因，月結快照不刪除；鎖定/解鎖/更正皆寫 audit_log。
+- Triage 佇列（`admin-triage.js`＋`admin-triage.css`，後台頂部待辦
+  下方）：表單新收件、志工待審、差異待處理、帳號待核准、待簽核
+  刪除統一佇列（`triage_list` RPC 依權限彙總，不回 answers/電話/
+  信箱）。逐筆前往處理（跳所屬面板）、延後 1 天/1 週、略過，狀態
+  存 `triage_actions`，延後/略過可還原；來源狀態不在佇列複製，
+  處理完自動離開。
+- 內容版本歷史（`admin-content-versions.js`）：新聞/活動每次儲存
+  由 trigger 快照新狀態至 `site_content_versions`（保留最近 50 版，
+  快照不含 created_by，僅 site_content.manage 可讀）。內容列表
+  「更多操作→版本歷史」可檢視（純文字預覽）與還原，還原本身再留
+  一版，不會遺失目前內容。
