@@ -172,3 +172,36 @@ test('wiring: layout, header entry, panels and token-only CSS', () => {
   assert.match(css, /min-height: var\(--touch-target\)/);
   assert.match(css, /@media \(max-width: 640px\)/);
 });
+
+test('batch bar clears the mobile bottom nav, desktop unchanged (issue #109)', () => {
+  const tokens = read('assets/css/admin-tokens.css');
+  const overrides = read('assets/css/admin-overrides.css');
+  const css = read('assets/css/admin-productivity.css');
+  const mobile = read('assets/css/admin-mobile.css');
+
+  // Desktop: no bottom bar (left rail), so the token defaults to 0 and
+  // the batch bar keeps its original --space-2 sticky gap.
+  assert.match(tokens, /--admin-bottom-nav-height: 0rem;/);
+  assert.match(css,
+    /\.batch-bar \{\s+position: sticky;\s+(?:\/\*[\s\S]*?\*\/\s+)?bottom: calc\(var\(--admin-bottom-nav-height, 0rem\) \+ var\(--space-2\)\);/);
+  // The old bare offset (hidden under the 68px bottom nav) is gone.
+  assert.doesNotMatch(css, /\.batch-bar \{[^}]*bottom: var\(--space-2\);/s);
+
+  // Mobile (<=899.98px, same breakpoint as the fixed bottom nav):
+  // nav height = tab 3.6rem + tabs padding 0.35rem x2 + safe-area,
+  // so the sticky bar sits fully above it with a --space-2 gap.
+  const navBlock = overrides.match(
+    /@media \(max-width: 899\.98px\) \{[\s\S]*?--admin-bottom-nav-height: calc\(([\d.]+)rem \+ env\(safe-area-inset-bottom, 0px\)\);/);
+  assert.ok(navBlock, 'mobile bottom-nav height token');
+  assert.ok(Number(navBlock[1]) >= 4.3,
+    `nav height token ${navBlock[1]}rem must cover 3.6rem tab + 0.7rem padding`);
+  assert.match(overrides, /\.admin-tab \{\s+flex: 1 1 0;[^}]*min-height: 3\.6rem;/s);
+  assert.match(overrides, /\.admin-nav \.admin-tabs \{[^}]*padding-block: 0\.35rem;/s);
+  // Collapsed nav (tabs hidden) shrinks the offset instead of floating.
+  assert.match(overrides,
+    /:has\(\.admin-nav\.is-collapsed\) \{\s+--admin-bottom-nav-height: 0\.4rem;/);
+
+  // POS sticky bar shares the same token (was 3.6rem, still under nav).
+  assert.match(mobile,
+    /\.pos-bar \{ bottom: calc\(var\(--admin-bottom-nav-height, 0rem\) \+ var\(--space-2\)\);/);
+});

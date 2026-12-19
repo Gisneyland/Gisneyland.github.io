@@ -155,7 +155,9 @@
 /* --- Batch operations --- */
 .batch-bar {
   position: sticky;
-  bottom: var(--space-2);
+  /* Clear the fixed mobile bottom nav (issue 109): on desktop the
+     token is 0rem, so this stays the original --space-2 gap. */
+  bottom: calc(var(--admin-bottom-nav-height, 0rem) + var(--space-2));
   z-index: 5;
   display: flex;
   flex-wrap: wrap;

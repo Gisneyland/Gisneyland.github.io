@@ -39,7 +39,7 @@ test('POS/resource styles extracted from JS inline STYLE', () => {
   }
   assert.match(read('assets/css/admin-pos.css'), /\.pos-grid/);
   assert.match(read('assets/css/admin-resource.css'), /\.rc-grid/);
-  assert.match(mobile, /\.pos-bar \{ bottom: calc\(3\.6rem/);
+  assert.match(mobile, /\.pos-bar \{ bottom: calc\(var\(--admin-bottom-nav-height/);
   assert.match(mobile, /\.pos-grid \{ grid-template-columns: repeat\(auto-fill, minmax\(6\.5rem/);
 });
 

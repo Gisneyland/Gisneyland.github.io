@@ -32,8 +32,17 @@
 }
 
 @media (max-width: 899.98px) {
-  .admin-body:has(#admin-dashboard:not([hidden])) { padding-block-end: calc(7.5rem + env(safe-area-inset-bottom)); }
-  .admin-body:has(#admin-dashboard:not([hidden])):has(.admin-nav.is-collapsed) { padding-block-end: calc(3.25rem + env(safe-area-inset-bottom)); }
+  /* Bottom nav height: tab min-height 3.6rem + tabs padding-block
+     0.35rem x2 (toggle row is hidden on mobile, admin-mobile.css)
+     + safe-area inset. Keep in sync with .admin-nav rules below. */
+  .admin-body:has(#admin-dashboard:not([hidden])) {
+    --admin-bottom-nav-height: calc(4.3rem + env(safe-area-inset-bottom, 0px));
+    padding-block-end: calc(7.5rem + env(safe-area-inset-bottom));
+  }
+  .admin-body:has(#admin-dashboard:not([hidden])):has(.admin-nav.is-collapsed) {
+    --admin-bottom-nav-height: 0.4rem; /* collapsed: tabs hidden, padding-block 0.2rem x2 */
+    padding-block-end: calc(3.25rem + env(safe-area-inset-bottom));
+  }
   .admin-nav {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 1200; transform: translateZ(0); flex-direction: column-reverse; gap: 0;
     padding: 0 0.5rem env(safe-area-inset-bottom); background: var(--surface); border-block-start: 1px solid var(--border);
