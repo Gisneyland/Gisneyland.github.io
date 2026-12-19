@@ -157,3 +157,5 @@ test('card tables: label and value colors meet AA in both themes', () => {
     assert.ok(ratio(theme['--text'], theme['--surface']) >= 4.5, 'card value AA');
   }
 });
+
+// CI re-trigger after CDN integrity timeout.
