@@ -106,6 +106,36 @@ begin
   end if;
 end $$;
 
+-- Issue #109: board member cap + member_count, member paging and
+-- phone-free search projection keep the same group-access gate.
+do $$
+declare board jsonb := public.volunteer_board();
+begin
+  if (board->'groups'->0->>'member_count')::int <> 4
+      or jsonb_array_length(board->'groups'->0->'members') <> 4 then
+    raise exception 'Board member_count/members mismatch: %', board->'groups'->0;
+  end if;
+  if (select count(*) from public.volunteer_group_members(
+      '20000000-0000-0000-0000-000000000001', 2, 0, '')) <> 2
+      or (select max(total_count) from public.volunteer_group_members(
+      '20000000-0000-0000-0000-000000000001', 2, 2, '')) <> 4
+      or (select count(*) from public.volunteer_group_members(
+      '20000000-0000-0000-0000-000000000001', 100, 0, 'Volunteer 5')) <> 1 then
+    raise exception 'Member paging/keyword mismatch';
+  end if;
+  if (select count(*) from public.volunteer_search('Volunteer test group', 50)) <> 4 then
+    raise exception 'Volunteer search projection mismatch';
+  end if;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"10000000-0000-0000-0000-000000000002","role":"authenticated"}', true);
+select pg_temp.expect_state('42501', $$select * from public.volunteer_group_members('20000000-0000-0000-0000-000000000001', 100, 0, '')$$);
+do $$
+begin
+  if exists (select 1 from public.volunteer_search('Volunteer', 50)) then
+    raise exception 'Volunteer search leaked a group without access';
+  end if;
+end $$;
+
 reset role;
 do $$
 begin

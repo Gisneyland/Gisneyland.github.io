@@ -67,6 +67,25 @@
       note, label, resolvedLabel, list, output);
     panel.append(section);
 
+    // 簽註／配對後本機更新（issue #109）：只改記憶體中的項目並
+    // 重渲染列表，不再重撈整包差異（上限 300 筆）；總覽計數仍
+    // 以 refreshOverview 向伺服器確認。歷史差異不批次標記。
+    let items = [];
+    let total = 0;
+    let shown = 50;
+
+    function applyResolution(item, resolved, note, remove = false) {
+      if (remove || (resolved && !showResolved.checked)) {
+        items = items.filter(row => row !== item);
+        total = Math.max(0, total - 1);
+      } else {
+        item.resolved = resolved;
+        item.changed = false;
+        if (resolved) item.note = note;
+      }
+      render();
+    }
+
     async function resolve(item, resolved) {
       const answer = await root.AdminUI.confirmDialog({
         title: resolved ? '簽註不需調整' : '重新開啟此項目',
@@ -84,7 +103,7 @@
         p_item_kind: item.item_kind, p_response_id: item.response_id, p_subject: item.subject,
         p_resolved: resolved, p_note: note.trim()
       }, '已記錄。');
-      if (done) { load(); refreshOverview(); }
+      if (done) { applyResolution(item, resolved, note.trim()); refreshOverview(); }
     }
 
     async function suggest(item, holder) {
@@ -102,7 +121,7 @@
           const done = await call(output, 'set_screening_cash_document_link', {
             p_response_id: match.response_id, p_expected_receipt: null, p_cash_receipt: item.subject
           }, '已建立對應。');
-          if (done) { load(); refreshOverview(); }
+          if (done) { applyResolution(item, true, '', true); refreshOverview(); }
         });
         holder.append(choose);
       }
@@ -113,9 +132,12 @@
         p_month: month.value ? model.monthStart(month.value) : null, p_include_resolved: showResolved.checked
       }, '');
       if (!result) return;
-      const { items, total } = result.data;
-      let shown = 50;
-      const render = () => {
+      items = result.data.items || [];
+      total = result.data.total || 0;
+      shown = 50;
+      render();
+    }
+    function render() {
       root.AdminUI.setStatus(output, total > items.length ? `共 ${total} 項，僅顯示前 ${items.length} 項；請先處理或選擇月份縮小範圍。` : `共 ${total} 項，顯示 ${Math.min(shown, items.length)} 項。`);
       if (!items.length) {
         list.replaceChildren(root.AdminUI.emptyState({
@@ -150,8 +172,6 @@
         more.addEventListener('click', () => { shown += 50; render(); });
         list.append(more);
       }
-      };
-      render();
     }
     month.addEventListener('change', load);
     showResolved.addEventListener('change', load);

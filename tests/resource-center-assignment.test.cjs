@@ -18,6 +18,9 @@ function element(tag) {
     replaceChildren(...children) { this.children = []; this.append(...children); },
     addEventListener(name, fn) { this.events[name] = fn; },
     setAttribute() {},
+    removeAttribute() {},
+    scrollIntoView() {},
+    remove() { this.removed = true; },
     reset() {}
   };
 }
@@ -73,7 +76,7 @@ function fixture(admin = true, extraLots = [], options = {}) {
   };
   vm.runInNewContext(fs.readFileSync('assets/js/admin-ui.js', 'utf8'), { window, document });
   vm.runInNewContext(fs.readFileSync('assets/js/admin-master-list.js', 'utf8'), { window, document });
-  vm.runInNewContext(source, { window, document, localStorage: { getItem: () => null, setItem() {} } });
+  vm.runInNewContext(source, { window, document, setTimeout, clearTimeout, localStorage: { getItem: () => null, setItem() {} } });
   document.events.DOMContentLoaded();
   document.events['staff-profile-ready']({ detail: {
     user_id: 'user-a', account_role: admin ? 'administrator' : 'staff', approval_status: 'approved', privacy_consent_at: 'yes'
@@ -83,6 +86,16 @@ function fixture(admin = true, extraLots = [], options = {}) {
 
 function descendants(node, tag) {
   return node.children.flatMap(child => [child, ...descendants(child, tag)]).filter(child => child.tag === tag);
+}
+
+// 區段首次展開才查詢（issue #109）：展開全部區段並等載入完成。
+async function expandAll(panel) {
+  descendants(panel, 'details').forEach(details => {
+    details.open = true;
+    details.events.toggle?.();
+  });
+  await tick();
+  await tick();
 }
 
 const profile = (user, role = 'administrator') => ({
@@ -100,7 +113,7 @@ test('stale loads cannot render after a profile change or sign out', async () =>
     rpc: name => name === 'get_center_health' ? first.promise : null
   });
   document.events['staff-profile-ready']({ detail: profile('user-b', 'staff') });
-  await tick();
+  await expandAll(panel);
   assert.ok(descendants(panel, 'select').some(select => select.ariaLabel?.startsWith('批次 ')));
   assert.equal(descendants(panel, 'select').some(select => select.ariaLabel === '現金的會計科目'), false);
   first.resolve({ data: [] });
@@ -124,7 +137,7 @@ test('a load that finishes after sign out cannot restore the panel', async () =>
 test('old callbacks and pending mutations cannot reload after identity changes', async () => {
   const mutation = deferred();
   const { panel, calls, document, authChange } = fixture(true, [], { mutation: () => mutation.promise });
-  await tick();
+  await expandAll(panel);
   const select = descendants(panel, 'select').find(node => node.ariaLabel === '現金的會計科目');
   const form = descendants(panel, 'form').find(node => node.children.includes(select));
   const pending = form.events.submit({ preventDefault() {} });
@@ -134,6 +147,7 @@ test('old callbacks and pending mutations cannot reload after identity changes',
   document.events['staff-profile-ready']({ detail: profile('user-b', 'staff') });
   await tick();
   document.events['staff-profile-ready']({ detail: profile('user-a') });
+  await tick();
   const afterNewProfile = calls.length;
   mutation.resolve({});
   await pending;
@@ -144,12 +158,12 @@ test('old callbacks and pending mutations cannot reload after identity changes',
   assert.equal(descendants(panel, 'select').some(node => node.ariaLabel === '現金的會計科目'), false);
 });
 
-test('concurrent mutations each refresh while the same identity remains active', async () => {
+test('concurrent mutations update locally without refetching every table', async () => {
   const first = deferred();
   const second = deferred();
   const mutations = [first, second];
   const { panel, calls } = fixture(true, [], { mutation: () => mutations.shift().promise });
-  await tick();
+  await expandAll(panel);
   const select = descendants(panel, 'select').find(node => node.ariaLabel === '現金的會計科目');
   const form = descendants(panel, 'form').find(node => node.children.includes(select));
   const one = form.events.submit({ preventDefault() {} });
@@ -160,7 +174,10 @@ test('concurrent mutations each refresh while the same identity remains active',
   second.resolve({});
   await two;
   await tick();
-  assert.equal(calls.filter(call => call.rpc === 'get_center_health').length, 3);
+  // 本機更新（issue #109）：兩次異動只送兩次 update，不重撈整包；
+  // 健康計數去抖更新，尚未觸發第二次 RPC。
+  assert.equal(calls.filter(call => call.table === 'finance_accounts' && call.update).length, 2);
+  assert.equal(calls.filter(call => call.rpc === 'get_center_health').length, 1);
 });
 
 test('retired resources are shown only for contexts where attached and can be detached', async () => {
@@ -175,7 +192,7 @@ test('retired resources are shown only for contexts where attached and can be de
       { id: 3, context_type: 'event', context_key: 'event-1', resource_type: 'material', resource_id: 'retired-material' }
     ]
   } });
-  await tick();
+  await expandAll(panel);
   const pick = descendants(panel, 'select').find(node => node.ariaLabel === '活動');
   const box = descendants(panel, 'div').find(node => node.children.includes(pick));
   const labels = () => descendants(box.children[1], 'span').map(node => node.textContent);
@@ -202,7 +219,7 @@ test('a picker remains available when its only resource is retired and attached'
     catalog_items: [{ id: 'old', label: '舊產品', enabled: false }],
     resource_links: [{ id: 1, context_type: 'screening', context_key: 'hiv', resource_type: 'catalog_item', resource_id: 'old' }]
   } });
-  await tick();
+  await expandAll(panel);
   const screening = descendants(panel, 'select').find(node => node.ariaLabel === '篩檢');
   const box = descendants(panel, 'div').find(node => node.children.includes(screening));
   assert.ok(descendants(box, 'span').some(node => node.textContent === '舊產品（已停用）'));
@@ -210,7 +227,7 @@ test('a picker remains available when its only resource is retired and attached'
 
 test('existing accounts can be assigned and cleared without offering retired codes', async () => {
   const { panel, calls } = fixture();
-  await tick();
+  await expandAll(panel);
   const select = descendants(panel, 'select').find(node => node.ariaLabel === '現金的會計科目');
   // Options are grouped by code prefix (optgroup); retired code 200 absent.
   assert.deepEqual(descendants(select, 'option').map(option => option.value), ['', '100']);
@@ -229,7 +246,7 @@ test('existing accounts can be assigned and cleared without offering retired cod
 
 test('inventory staff can repair missing or retired lot links using enabled products', async () => {
   const { panel, calls } = fixture(false);
-  await tick();
+  await expandAll(panel);
   assert.equal(descendants(panel, 'select').some(node => node.ariaLabel === '現金的會計科目'), false);
   const selects = descendants(panel, 'select').filter(node => node.ariaLabel?.startsWith('批次 '));
   assert.equal(selects.length, 2);
@@ -249,7 +266,7 @@ test('lot assignment includes rows beyond the first database page', async () => 
   }));
   extraLots.at(-1).catalog_item_id = null;
   const { panel } = fixture(false, extraLots);
-  await tick();
+  await expandAll(panel);
   assert.ok(descendants(panel, 'select').some(node => node.ariaLabel === '批次 hiv_1_month extra-509 的產品'));
 });
 
@@ -266,7 +283,7 @@ test('inventory-only staff load events so the activity resource picker renders',
     site_content: [{ id: 'e1', title: '外展活動', content_type: 'event' }],
     resource_links: []
   } });
-  await tick();
+  await expandAll(panel);
   const picker = descendants(panel, 'select').find(select => select.ariaLabel === '活動');
   assert.ok(picker, 'activity picker should render for inventory staff');
   assert.equal(picker.children[0].value, 'e1');

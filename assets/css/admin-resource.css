@@ -37,3 +37,6 @@
 .rc-matrix{border-collapse:collapse;min-width:min(36rem,100%)}
 .rc-matrix th,.rc-matrix td{border:1px solid var(--border);padding:var(--space-2);text-align:left;overflow-wrap:anywhere}
 .rc-matrix thead th{background:var(--surface-muted)}
+.rc-master-search{flex:1 1 10rem;min-width:0;min-height:var(--touch-target)}
+.rc-master-empty{margin:var(--space-2) 0}
+.rc-section-hint{margin:var(--space-2) 0}

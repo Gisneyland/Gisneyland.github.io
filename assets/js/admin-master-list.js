@@ -1,9 +1,10 @@
 (function (root) {
   'use strict';
   // Master-data list shell for 總務主檔: 「顯示已停用」toggle (disabled
-  // rows hidden by default, Odoo/Shopify archive pattern) plus CSV
-  // export of exactly what is currently shown. Rendering rows stays
-  // with the caller via renderBody(visibleRows).
+  // rows hidden by default, Odoo/Shopify archive pattern), a local
+  // search box filtering the already-loaded rows (issue #109), plus
+  // CSV export of exactly what is currently shown. Rendering rows
+  // stays with the caller via renderBody(visibleRows).
   // Issue #85: optional batch mode (checklist + AdminBatch action bar;
   // caller supplies key/labelOf/actions, export-selected is built in)
   // and a saved-view bar for the show-disabled toggle. Both degrade
@@ -20,10 +21,14 @@
     return button;
   }
 
-  function create({ rows, csv, renderBody, batch, savedView }) {
+  function create({ rows, csv, renderBody, batch, savedView, searchText }) {
     const wrap = node('div', '', { className: 'rc-master-list' });
     const toolbar = node('div', '', { className: 'rc-master-toolbar' });
     const disabledCount = rows.filter(row => !row.enabled).length;
+    const search = node('input', '', {
+      type: 'search', className: 'rc-master-search',
+      placeholder: `搜尋${csv.name}`, ariaLabel: `搜尋${csv.name}`, maxLength: 60
+    });
     const toggleLabel = node('label', '', { className: 'rc-show-disabled' });
     const toggle = node('input', '', { type: 'checkbox' });
     toggle.setAttribute('aria-label', '顯示已停用');
@@ -33,7 +38,13 @@
     });
     exportButton.append(icon('download'), node('span', '匯出 CSV'));
     const body = node('div');
-    const visible = () => rows.filter(row => toggle.checked || row.enabled);
+    const textOf = row => String(searchText ? searchText(row) : csv.rowOf(row).join(' '))
+      .toLowerCase();
+    const visible = () => {
+      const needle = search.value.trim().toLowerCase();
+      return rows.filter(row => (toggle.checked || row.enabled)
+        && (!needle || textOf(row).includes(needle)));
+    };
 
     let batchMode = false;
     let batchCtl = null;
@@ -105,9 +116,16 @@
       body.replaceChildren(selectAllLabel, list, batchCtl.element);
     }
     const draw = () => {
-      if (batchMode && batchCtl) drawBatch();
-      else body.replaceChildren(renderBody(visible()));
+      if (batchMode && batchCtl) { drawBatch(); return; }
+      const shown = visible();
+      if (!shown.length && search.value.trim()) {
+        body.replaceChildren(node('p', `沒有符合「${search.value.trim()}」的${csv.name}。`,
+          { className: 'admin-muted rc-master-empty', role: 'status' }));
+        return;
+      }
+      body.replaceChildren(renderBody(shown));
     };
+    search.addEventListener('input', draw);
     toggle.addEventListener('change', () => {
       draw();
       savedViews?.refresh();
@@ -116,7 +134,7 @@
       const text = root.ResourceCenterModel.buildCsv(csv.headers, visible().map(csv.rowOf));
       root.AdminUI.downloadText(`${csv.name}.csv`, text);
     });
-    toolbar.append(toggleLabel, exportButton, ...(batchToggle ? [batchToggle] : []));
+    toolbar.append(search, toggleLabel, exportButton, ...(batchToggle ? [batchToggle] : []));
     wrap.append(toolbar);
     let savedViews = null;
     if (savedView && root.AdminSavedViews) {

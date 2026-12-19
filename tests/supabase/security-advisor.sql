@@ -32,3 +32,6 @@ rollback;
 
 -- Month lock + triage + content versions checks (issue #87).
 \ir month-lock-triage-versions.sql
+
+-- Volunteer board paging/search projection checks (issue #109).
+\ir volunteers.sql

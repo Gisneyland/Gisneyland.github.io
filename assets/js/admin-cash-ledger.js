@@ -31,6 +31,36 @@ document.addEventListener('DOMContentLoaded', () => {
   const labels = { receive: '收款', correct: '更正', refund: '退款' };
   const receiptPattern = /^[A-Z0-9-]{1,40}$/;
   const pageSize = 250;
+  // 現金日結分段渲染（issue #109）：整日紀錄仍完整撈回核對總額，
+  // 但 DOM 先渲染 100 筆，「顯示更多」再 append，避免忙日全量渲染。
+  const renderChunk = 100;
+  let dayRows = [];
+  let dayShown = 0;
+  const moreButton = document.createElement('button');
+  moreButton.type = 'button';
+  moreButton.className = 'admin-button secondary';
+  moreButton.id = 'cash-ledger-more';
+  moreButton.hidden = true;
+  list.parentNode?.insertBefore(moreButton, list.nextSibling);
+
+  function renderDayRows() {
+    const slice = dayRows.slice(dayShown, dayShown + renderChunk);
+    for (const row of slice) {
+      const item = document.createElement('li');
+      item.textContent = `${timeFormat.format(new Date(row.recorded_at))}｜${row.receipt}｜${labels[row.action]} NT$${row.amount}｜淨額變動 ${row.delta > 0 ? '+' : ''}${row.delta}`
+        + (canAdjust ? `｜經手帳號 ${row.actor_id ?? '已解除關聯'}` : `｜捐款收據 ${row.donor_receipt_reference ?? '—'}`);
+      list.append(item);
+    }
+    dayShown += slice.length;
+    moreButton.hidden = dayShown >= dayRows.length;
+    moreButton.textContent = `顯示更多現金紀錄（已顯示 ${dayShown}／共 ${dayRows.length} 筆）`;
+  }
+  moreButton.addEventListener('click', renderDayRows);
+  function clearDayRows() {
+    dayRows = [];
+    dayShown = 0;
+    moreButton.hidden = true;
+  }
   let access = null;
   let generation = 0;
   let query = 0;
@@ -125,6 +155,7 @@ document.addEventListener('DOMContentLoaded', () => {
       show(adjustmentStatus, '');
       show(reviewStatus, '');
       list.replaceChildren();
+      clearDayRows();
       review.open = false;
       clearCount(true);
       date.value = dateFormat.format(new Date());
@@ -289,6 +320,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const run = ++query;
     const isCurrent = () => current === generation && run === query && !review.hidden;
     list.replaceChildren();
+    clearDayRows();
     clearCount();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isFinite(start)) {
       show(reviewStatus, '請選擇登記日期。');
@@ -321,12 +353,9 @@ document.addEventListener('DOMContentLoaded', () => {
           after = next;
         }
       }
-      for (const row of rows) {
-        const item = document.createElement('li');
-        item.textContent = `${timeFormat.format(new Date(row.recorded_at))}｜${row.receipt}｜${labels[row.action]} NT$${row.amount}｜淨額變動 ${row.delta > 0 ? '+' : ''}${row.delta}`
-          + (canAdjust ? `｜經手帳號 ${row.actor_id ?? '已解除關聯'}` : `｜捐款收據 ${row.donor_receipt_reference ?? '—'}`);
-        list.append(item);
-      }
+      dayRows = rows;
+      dayShown = 0;
+      renderDayRows();
       show(reviewStatus, rows.length ? `${day}：${rows.length} 筆，本日現金淨額 NT$${total.toLocaleString('zh-TW')}。` : `${day} 尚無現金紀錄；收到現金後在上方「現金收銀台」登記。`);
       dayTotal = total;
       count.hidden = false;
@@ -334,6 +363,7 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch {
       if (isCurrent()) {
         list.replaceChildren();
+        clearDayRows();
         clearCount(true);
         show(reviewStatus, '無法讀取完整紀錄；請稍後重試，不要用不完整的金額日結。');
       }
@@ -343,6 +373,7 @@ document.addEventListener('DOMContentLoaded', () => {
   date.addEventListener('input', () => {
     query++;
     list.replaceChildren();
+    clearDayRows();
     clearCount(true);
     show(reviewStatus, '');
   });

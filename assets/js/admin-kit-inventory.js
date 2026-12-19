@@ -25,6 +25,7 @@
   const lotLabel = lot => `${kits[lot.kit]}｜${lot.lot}｜可用 ${lot.available}`;
   const movementPageSize = 50;
   const lotPageSize = 500;
+  const historyLotPageSize = 50;
   const taipeiMidnight = (date, dayOffset = 0) =>
     new Date(Date.parse(`${date}T00:00:00+08:00`) + dayOffset * 86_400_000).toISOString();
   const message = error => (error?.code && {
@@ -70,7 +71,7 @@
     });
   }
 
-  function movementHistory(isCurrent, getLot) {
+  function movementHistory(isCurrent, getLot, rememberLots) {
     const lot = select();
     lot.append(option('', '所有批次'));
     const start = input('date', { max: '9999-12-31' });
@@ -136,6 +137,16 @@
           return;
         }
         pages[page] = { rows: data.slice(0, movementPageSize), hasMore: data.length > movementPageSize };
+        // 主列表只撈有效批次（issue #109）；異動若屬已用完批次，
+        // 只按這一頁缺的 lot_id 補撈標籤，不整包歷史一起撈。
+        const missing = [...new Set(pages[page].rows.map(row => row.lot_id))]
+          .filter(id => !getLot(id));
+        if (missing.length && rememberLots) {
+          const { data: labels } = await client().from('screening_stock_lots')
+            .select('id,kit,lot,available').in('id', missing);
+          if (!isCurrent() || ticket !== run) return;
+          if (labels) rememberLots(labels);
+        }
         showPage(page);
       } catch {
         if (isCurrent() && ticket === run) output.textContent = '無法載入庫存異動，請稍後重試。';
@@ -230,11 +241,59 @@
     const listing = status();
     const totals = node('ul');
     const list = node('ul');
+    // 只撈有效批次（available > 0，issue #109）：下拉與主列表都
+    // 只列有效；已用完批次改摺疊區 range 分頁，展開才撈。
+    // byId 同時作異動標籤快取（含按需補撈的歷史批次）。
     let byId = new Map();
-    const history = movementHistory(isCurrent, id => byId.get(id));
+    const history = movementHistory(isCurrent, id => byId.get(id),
+      rows => rows.forEach(row => byId.set(row.id, row)));
+    const historyLots = node('details');
+    const historyList = node('ul');
+    const historyStatus = status();
+    const historyMore = button('載入更多已用完批次');
+    historyMore.hidden = true;
+    historyLots.append(node('summary', '已用完批次（歷史）'), historyStatus, historyList, historyMore);
+    let historyOffset = 0;
+    let historyLoading = false;
+    async function loadHistoryLots() {
+      if (historyLoading || !isCurrent()) return;
+      historyLoading = true;
+      historyMore.disabled = true;
+      historyStatus.textContent = '正在讀取已用完批次…';
+      try {
+        const { data, error } = await client().from('screening_stock_lots')
+          .select('id,kit,lot,available,purchase_order,supplier_invoice')
+          .eq('available', 0).order('id', { ascending: false })
+          .range(historyOffset, historyOffset + historyLotPageSize - 1);
+        if (!isCurrent()) return;
+        if (error) throw error;
+        data.forEach(row => byId.set(row.id, row));
+        historyList.append(...data.map(row => {
+          const li = node('li');
+          li.append(root.AdminUI.definitionList([
+            ['試劑', kits[row.kit]], ['批號', row.lot], ['可用', row.available],
+            ['採購單', row.purchase_order || '—'], ['供應商發票', row.supplier_invoice || '—']
+          ]));
+          return li;
+        }));
+        historyOffset += data.length;
+        historyMore.hidden = data.length < historyLotPageSize;
+        historyStatus.textContent = historyOffset
+          ? `已顯示 ${historyOffset} 個已用完批次。` : '尚無已用完批次。';
+      } catch {
+        if (isCurrent()) historyStatus.textContent = '無法載入已用完批次，請稍後重試。';
+      } finally {
+        historyLoading = false;
+        historyMore.disabled = false;
+      }
+    }
+    historyLots.addEventListener('toggle', () => {
+      if (historyLots.open && historyOffset === 0) loadHistoryLots();
+    });
+    historyMore.addEventListener('click', loadHistoryLots);
     panel.replaceChildren(header, node('h3', '各試劑可用總量'), totals, reload, listing,
       notice, receive, receiving, node('h3', '報廢與更正'), move, moving,
-      node('h3', '庫存批次'), list, ...history.elements);
+      node('h3', '庫存批次（有效）'), list, historyLots, ...history.elements);
     let run = 0;
     async function loadLots() {
       const ticket = ++run;
@@ -243,7 +302,9 @@
         const lots = [];
         let cursor;
         do {
-          let query = client().from('screening_stock_lots').select('id,kit,lot,available,purchase_order,supplier_invoice');
+          let query = client().from('screening_stock_lots')
+            .select('id,kit,lot,available,purchase_order,supplier_invoice')
+            .gt('available', 0);
           if (cursor) query = query.gt('id', cursor);
           const { data, error } = await query.order('id').limit(lotPageSize);
           if (!isCurrent() || ticket !== run) return;
@@ -252,7 +313,8 @@
           cursor = data.length === lotPageSize ? data.at(-1).id : null;
         } while (cursor);
         lots.sort((a, b) => a.kit.localeCompare(b.kit) || a.lot.localeCompare(b.lot));
-        byId = new Map(lots.map(row => [row.id, row]));
+        // 保留已補撈的歷史批次標籤，只覆寫有效批次的最新可用量。
+        lots.forEach(row => byId.set(row.id, row));
         const available = Object.fromEntries(Object.keys(kits).map(kit => [kit, 0]));
         for (const row of lots) available[row.kit] += row.available;
         totals.replaceChildren(...Object.entries(kits).map(([kit, label]) => {
@@ -276,8 +338,8 @@
         if (!lots.length) {
           list.replaceChildren(node('li', '', {}));
           list.firstChild.append(root.AdminUI.emptyState({
-            message: '尚未建立庫存批次。',
-            hint: '試劑到貨後，先在下方登記到貨入庫。',
+            message: '目前沒有有效庫存批次。',
+            hint: '試劑到貨後，先在下方登記到貨入庫；已用完批次在下方歷史區查看。',
             actionLabel: '登記到貨入庫',
             onAction: () => lot.focus()
           }));
@@ -288,6 +350,11 @@
     }
     function load() {
       if (!isCurrent()) return;
+      historyOffset = 0;
+      historyList.replaceChildren();
+      historyMore.hidden = true;
+      historyStatus.textContent = '';
+      if (historyLots.open) loadHistoryLots();
       loadLots();
       history.reset();
     }

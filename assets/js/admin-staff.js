@@ -4,6 +4,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const status = document.getElementById('staff-management-status');
   const emptyState = document.getElementById('staff-list-empty');
   const refreshButton = document.getElementById('refresh-staff-list');
+  const moreButton = document.getElementById('staff-list-more');
   const inviteForm = document.getElementById('staff-invite-form');
   const inviteSubmitButton = document.getElementById('staff-invite-submit');
   const client = window.questionnaireSupabase;
@@ -29,7 +30,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
   let activeProfile = null;
   let loadVersion = 0;
-  refreshButton.addEventListener('click', loadStaff);
+  // 人員名冊分頁（issue #109）：每頁 50 筆，「載入更多」append，
+  // 不再無上限全量渲染（每列含權限勾選清單，DOM 成本高）。
+  const rosterPageSize = 50;
+  let rosterShown = 0;
+  let rosterTotal = 0;
+  refreshButton.addEventListener('click', () => loadStaff());
+  moreButton?.addEventListener('click', () => loadStaff(true));
   inviteForm.addEventListener('submit', sendInvitation);
   document.addEventListener('staff-profile-ready', event => {
     activeProfile = event.detail;
@@ -41,25 +48,39 @@ document.addEventListener('DOMContentLoaded', () => {
     } else {
       window.AdminLazy?.cancel('admin-staff');
       list.replaceChildren();
+      rosterShown = 0;
+      rosterTotal = 0;
+      if (moreButton) moreButton.hidden = true;
     }
   });
 
-  async function loadStaff() {
+  async function loadStaff(append = false) {
     if (!access.canAccess(activeProfile, 'staff.manage')) return;
     const version = ++loadVersion;
+    const offset = append ? rosterShown : 0;
+    if (moreButton) moreButton.disabled = true;
     showStatus('工作人員帳號載入中。');
-    const { data, error } = await SiteData.profiles.listRoster();
+    const { data, error, count } = await SiteData.profiles.listRosterPage(offset, rosterPageSize);
     if (version !== loadVersion) return;
+    if (moreButton) moreButton.disabled = false;
     if (error) {
       showStatus('無法載入工作人員帳號，請確認管理權限後重試。', true);
       return;
     }
 
-    list.replaceChildren();
+    if (!append) list.replaceChildren();
     const profiles = data || [];
     profiles.forEach(profile => list.append(createStaffRow(profile)));
-    emptyState.hidden = profiles.length !== 0;
-    showStatus(`共 ${profiles.length} 個工作人員帳號。`);
+    rosterShown = offset + profiles.length;
+    rosterTotal = typeof count === 'number' ? count : rosterShown;
+    emptyState.hidden = rosterShown !== 0;
+    if (moreButton) {
+      moreButton.hidden = rosterShown >= rosterTotal;
+      moreButton.textContent = `載入更多工作人員（已顯示 ${rosterShown}／共 ${rosterTotal}）`;
+    }
+    showStatus(rosterShown < rosterTotal
+      ? `共 ${rosterTotal} 個工作人員帳號，已顯示 ${rosterShown} 個。`
+      : `共 ${rosterTotal} 個工作人員帳號。`);
   }
 
   async function sendInvitation(event) {

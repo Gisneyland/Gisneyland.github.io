@@ -6,6 +6,7 @@
     .vb-card{border-radius:1rem;padding:.8rem;margin:.8rem 0;background:rgba(127,127,127,.1);border-left:.4rem solid var(--vb,#2563eb)}
     .vb-row{display:flex;flex-wrap:wrap;gap:var(--space-2,.5rem);align-items:center;margin:.4rem 0}.vb-row input,.vb-row select,.vb-row textarea{min-height:var(--touch-target,2.75rem)}
     .vb-chip{display:inline-flex;align-items:center;gap:.3rem;border:0;border-radius:var(--radius-pill,2rem);padding:.3rem .8rem;min-height:var(--touch-target,2.75rem);cursor:pointer;touch-action:manipulation;background:rgba(127,127,127,.18);color:inherit}
+    .vb-row input[type=search]{flex:1 1 10rem;min-width:0}
     .vb-invites{margin:.6rem 0}.vb-invites h4{margin:.4rem 0;font-size:var(--text-sm,.9rem)}
     .vb-invite-row{display:flex;flex-wrap:wrap;gap:var(--space-2,.5rem);align-items:center;padding:var(--space-2,.5rem) 0;border-top:1px solid var(--border,rgba(127,127,127,.3))}
     .vb-invite-who{flex:1 1 10rem;min-width:0;overflow-wrap:anywhere}
@@ -62,12 +63,96 @@
     return bar;
   }
 
+  // 成員分段渲染＋搜尋＋分頁載入（issue #109）：board 每組先給
+  // 100 筆與 member_count；畫面先渲染 30 個 chip，「顯示更多」
+  // 先展開已載入的，載入完再以 volunteer_group_members 分頁補撈。
+  // 搜尋先過濾已載入成員；尚有未載入成員時改以 RPC 關鍵字查詢
+  // （RPC 未部署時退回本機過濾並提示）。
+  const MEMBER_RENDER_CHUNK = 30;
   function memberChips(group, ctx, status) {
-    const wrap = node('div', '', { className: 'vb-row' });
+    const wrap = node('div');
     const staff = group.access === 'staff';
-    const batchBar = pendingBatchBar(group, ctx, status);
-    if (batchBar) wrap.append(batchBar);
-    wrap.append(...group.members.map(member => {
+    const total = typeof group.member_count === 'number'
+      ? group.member_count : group.members.length;
+    let shown = MEMBER_RENDER_CHUNK;
+    let keyword = '';
+    let searchRows = null; // RPC 搜尋結果（null = 用已載入成員）
+    let searchTimer = null;
+    let searchRun = 0;
+
+    const tools = node('div', '', { className: 'vb-row' });
+    const search = node('input', '', {
+      type: 'search', placeholder: '搜尋成員姓名', ariaLabel: `搜尋${group.label}成員`,
+      maxLength: 40
+    });
+    const count = node('span', '', { className: 'vb-member-count' });
+    const more = node('button', '', { type: 'button', className: 'vb-chip' });
+    tools.append(search, count, more);
+    const chipsRow = node('div', '', { className: 'vb-row' });
+    wrap.append(tools, chipsRow);
+    if (total <= MEMBER_RENDER_CHUNK) tools.hidden = true;
+
+    const visibleMembers = () => {
+      const source = searchRows || group.members;
+      const needle = keyword.toLowerCase();
+      return needle && !searchRows
+        ? source.filter(member => member.name.toLowerCase().includes(needle))
+        : source;
+    };
+
+    function draw() {
+      const batchBar = pendingBatchBar(group, ctx, status);
+      const visible = visibleMembers();
+      chipsRow.replaceChildren(...(batchBar ? [batchBar] : []),
+        ...visible.slice(0, shown).map(memberChip));
+      const loadedAll = group.members.length >= total;
+      count.textContent = keyword
+        ? `符合 ${visible.length} 位${searchRows ? '' : loadedAll ? '' : '（僅已載入成員）'}`
+        : `成員 ${total} 位，已載入 ${group.members.length} 位`;
+      more.hidden = shown >= visible.length && (loadedAll || keyword);
+      more.textContent = shown < visible.length
+        ? `顯示更多成員（已顯示 ${Math.min(shown, visible.length)}／${visible.length}）`
+        : `載入更多成員（已載入 ${group.members.length}／共 ${total}）`;
+    }
+
+    more.addEventListener('click', async () => {
+      if (shown < visibleMembers().length) { shown += MEMBER_RENDER_CHUNK; draw(); return; }
+      more.disabled = true;
+      status.textContent = '載入成員中…';
+      const { data, error } = await ctx.db.rpc('volunteer_group_members', {
+        p_group: group.id, p_limit: 100, p_offset: group.members.length, p_keyword: ''
+      });
+      more.disabled = false;
+      if (error) {
+        status.textContent = '✕ 成員載入失敗，請稍後重試。';
+        return;
+      }
+      const known = new Set(group.members.map(member => member.volunteer_id));
+      group.members.push(...(data || []).filter(member => !known.has(member.volunteer_id)));
+      if (data?.[0]?.total_count != null) group.member_count = Number(data[0].total_count);
+      status.textContent = '✓';
+      shown += MEMBER_RENDER_CHUNK;
+      draw();
+    });
+
+    search.addEventListener('input', () => {
+      keyword = search.value.trim();
+      shown = MEMBER_RENDER_CHUNK;
+      searchRows = null;
+      draw();
+      clearTimeout(searchTimer);
+      if (!keyword || group.members.length >= total) return;
+      const run = ++searchRun;
+      searchTimer = setTimeout(async () => {
+        const { data, error } = await ctx.db.rpc('volunteer_group_members', {
+          p_group: group.id, p_limit: 100, p_offset: 0, p_keyword: keyword
+        });
+        if (run !== searchRun || keyword !== search.value.trim()) return;
+        if (!error && data) { searchRows = data; draw(); }
+      }, 300);
+    });
+
+    function memberChip(member) {
       const chip = node('span', '', { className: `vb-chip${member.is_leader ? ' lead' : ''}` });
       chip.append(icon(member.is_leader ? 'star' : member.status === 'pending' ? 'hourglass_top' : 'person'), node('span', member.name));
       if (member.phone) chip.title = member.phone;
@@ -83,7 +168,9 @@
       else if (staff) chip.append(act(member.is_leader ? 'star_border' : 'star', member.is_leader ? '取消組長' : '設為組長', 'active', !member.is_leader));
       if (!member.is_leader || staff) chip.append(act('close', '移出', 'removed', false));
       return chip;
-    }));
+    }
+
+    draw();
     return wrap;
   }
 

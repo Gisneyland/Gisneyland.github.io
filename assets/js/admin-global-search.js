@@ -160,9 +160,21 @@
     })
   };
 
-  // Volunteers come from volunteer_board(), which only returns groups
-  // the caller may access. Phone numbers in that payload are dropped
-  // here and never reach the palette.
+  // Volunteers come from the volunteer_search projection RPC (issue
+  // #109): name + group + status only, no phone, and the whole board
+  // is never pulled for a search. volunteerResults below is only the
+  // fallback while the RPC is not deployed yet; phone numbers in
+  // that payload are dropped here and never reach the palette.
+  function volunteerSearchResults(rows, keyword) {
+    return rankResults((rows || []).map(row => ({
+      id: `${row.volunteer_id}:${row.group_id}`,
+      title: row.name,
+      meta: [row.group_label, row.status === 'pending' ? '待審核' : '組員',
+        row.is_leader ? '組長' : ''].filter(Boolean).join(' · '),
+      target: { location: { group: 'volunteer', sub: 'volunteers' } }
+    })), keyword).slice(0, LIMIT);
+  }
+
   function volunteerResults(board, keyword) {
     const needle = String(keyword || '').toLowerCase();
     const results = [];
@@ -188,7 +200,7 @@
 
   const api = {
     LIMIT, SOURCES, sanitizeKeyword, allowedSources, shortcutsFor,
-    rankResults, mappers, volunteerResults, SUBMISSION_STATUS
+    rankResults, mappers, volunteerResults, volunteerSearchResults, SUBMISSION_STATUS
   };
   root.AdminGlobalSearch = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
@@ -267,6 +279,14 @@
       return (data || []).map(row => mappers.submissions(row, titles.get(row.form_id)));
     },
     async volunteers(keyword) {
+      const { data, error } = await client().rpc('volunteer_search',
+        { p_keyword: keyword, p_limit: LIMIT });
+      if (!error) return volunteerSearchResults(data, keyword);
+      // 搜尋 RPC 尚未部署到正式 DB 時才退回舊 board 路徑；
+      // 其他錯誤照常拋出，由呼叫端隔離單一來源失敗。
+      const missing = error.code === 'PGRST202'
+        || /volunteer_search|schema cache/i.test(error.message || '');
+      if (!missing) throw error;
       return volunteerResults(await fetchVolunteerBoard(), keyword);
     },
     async products(keyword) {
