@@ -46,14 +46,17 @@ test('jekyll excludes backend, test and script directories from the published si
 
 test('homepage title is not duplicated and SEO meta is present', () => {
   const layout = read('_layouts/default.html');
-  assert.match(layout, /\{% if page\.title == site\.title %\}\{\{ site\.title \}\}/);
-  assert.match(layout, /<link rel="canonical" href="\{\{ page\.url \| absolute_url \}\}">/);
-  assert.match(layout, /<meta property="og:image" content="\{\{ '\/assets\/images\/icon-512\.png' \| absolute_url \}\}">/);
+  const seo = read('_includes/seo.html');
+  assert.match(layout, /\{% include seo\.html %\}/);
+  assert.match(seo, /seo_title != site\.title/);
+  assert.match(seo, /<link rel="canonical"/);
+  assert.match(seo, /og:image/);
   assert.ok(fs.existsSync(path.join(root, 'assets/images/icon-512.png')), 'og:image file exists');
 });
 
 test('admin layout is noindex', () => {
-  assert.match(read('_layouts/admin.html'), /<meta name="robots" content="noindex, nofollow">/);
+  assert.match(read('_layouts/admin.html'), /page_noindex = true/);
+  assert.match(read('_includes/seo.html'), /noindex, nofollow/);
 });
 
 test('failed outreach load clears stale slots instead of keeping them editable', () => {

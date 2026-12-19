@@ -1,15 +1,12 @@
 ---
 layout: null
+sitemap: false
 ---
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>{{ site.url }}{{ site.baseurl }}/</loc></url>
-  <url><loc>{{ site.url }}{{ site.baseurl }}/about/</loc></url>
-  <url><loc>{{ site.url }}{{ site.baseurl }}/services/</loc></url>
-  <url><loc>{{ site.url }}{{ site.baseurl }}/activity/</loc></url>
-  <url><loc>{{ site.url }}{{ site.baseurl }}/news/</loc></url>
-  <url><loc>{{ site.url }}{{ site.baseurl }}/pride/</loc></url>
-  <url><loc>{{ site.url }}{{ site.baseurl }}/screening/</loc></url>
-  <url><loc>{{ site.url }}{{ site.baseurl }}/contact/</loc></url>
-  <url><loc>{{ site.url }}{{ site.baseurl }}/privacy/</loc></url>
+{%- for entry in site.pages %}
+{%- unless entry.sitemap == false or entry.noindex or entry.url contains "/admin/" or entry.url contains "/checkin/" or entry.url contains "/volunteer/" or entry.url contains ".xml" or entry.url contains ".txt" %}
+  <url><loc>{{ entry.url | absolute_url | xml_escape }}</loc></url>
+{%- endunless %}
+{%- endfor %}
 </urlset>

@@ -3,6 +3,15 @@ lang: zh-TW
 url: https://gisneyland.github.io
 baseurl: ""
 description: 新竹在地 LGBTQ+ 社群服務、文化活動與健康資源入口。
+organization:
+  telephone: "03-5237969"
+  street_address: "民族路25號6樓"
+  locality: "新竹市東區"
+  region: "新竹市"
+  opening_hours: "Tu-Sa 14:00-22:00"
+  same_as:
+    - "https://www.facebook.com/GisneyLandHSC/"
+    - "https://www.facebook.com/gisneylandfestival"
 markdown: kramdown
 
 exclude:

@@ -1,4 +1,6 @@
 User-agent: *
 Allow: /
 Disallow: /admin/
+Disallow: /checkin/
+Disallow: /volunteer/
 Sitemap: https://gisneyland.github.io/sitemap.xml

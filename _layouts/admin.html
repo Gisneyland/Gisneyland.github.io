@@ -2,9 +2,7 @@
 <html lang="zh-TW">
 <head>
   <meta charset="utf-8">
-  <title>{{ page.title }} | {{ site.title }}</title>
-  <meta name="description" content="GisneyLand 管理後台">
-  <meta name="robots" content="noindex, nofollow">
+{% assign page_noindex = true %}{% include seo.html %}
   <meta name="theme-color" content="#243b53">
   <link rel="manifest" href="{{ '/manifest.webmanifest' | relative_url }}">
   <link rel="apple-touch-icon" href="{{ '/assets/images/icon-192.png' | relative_url }}">
