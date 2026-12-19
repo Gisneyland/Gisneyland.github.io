@@ -738,12 +738,13 @@ permalink: /admin/
       </section>
     {% endcapture %}
     <section id="admin-panel-finance" class="admin-tab-panel" role="tabpanel" aria-labelledby="admin-tab-finance" tabindex="0" hidden>
-      <div class="admin-panel-header"><div class="admin-panel-header-text"><h2>財務總務</h2><p class="admin-panel-description">現金、義賣、差異月結與總務主檔都在這裡，用下方子分頁切換；只會看到你有權限的功能。</p></div></div>
+      <div class="admin-panel-header"><div class="admin-panel-header-text"><h2>財務總務</h2><p class="admin-panel-description">現金、義賣、差異月結、總務主檔與捐款義賣設定都在這裡，用下方子分頁切換；只會看到你有權限的功能。</p></div></div>
       <div class="admin-subtabs" role="tablist" aria-label="財務總務子功能">
         <button id="admin-subtab-payments" class="admin-subtab" data-subtab-group="finance" data-subtab="payments" type="button" role="tab" aria-label="現金與付款紀錄" aria-selected="true" aria-controls="admin-panel-payments" tabindex="0" hidden>現金與付款紀錄</button>
         <button id="admin-subtab-pos" class="admin-subtab" data-subtab-group="finance" data-subtab="pos" type="button" role="tab" aria-label="義賣收銀" aria-selected="false" aria-controls="admin-panel-pos" tabindex="-1" hidden>義賣收銀</button>
         <button id="admin-subtab-reconciliation" class="admin-subtab" data-subtab-group="finance" data-subtab="reconciliation" type="button" role="tab" aria-label="差異與月結" aria-selected="false" aria-controls="admin-panel-reconciliation" tabindex="-1" hidden>差異與月結</button>
         <button id="admin-subtab-center" class="admin-subtab" data-subtab-group="finance" data-subtab="center" type="button" role="tab" aria-label="總務主檔" aria-selected="false" aria-controls="admin-panel-center" tabindex="-1" hidden>總務主檔</button>
+        <button id="admin-subtab-commerce" class="admin-subtab" data-subtab-group="finance" data-subtab="commerce" type="button" role="tab" aria-label="捐款與義賣設定" aria-selected="false" aria-controls="admin-panel-commerce" tabindex="-1" hidden>捐款與義賣設定</button>
       </div>
       <section id="admin-panel-payments" class="admin-subpanel payments-panel" role="tabpanel" aria-labelledby="admin-subtab-payments" tabindex="0" hidden>
         <div class="admin-panel-header"><div class="admin-panel-header-text"><h2>現金與付款紀錄</h2><p class="admin-panel-description">登記現金收款、查現金日結與 LINE Pay 訂單；差異處理請到「差異與月結」。</p></div></div>
@@ -864,6 +865,9 @@ permalink: /admin/
       </section>
       <section id="admin-panel-center" class="admin-subpanel" role="tabpanel" aria-labelledby="admin-subtab-center" tabindex="0" hidden>
         <section id="resource-center" class="admin-panel"></section>
+      </section>
+      <section id="admin-panel-commerce" class="admin-subpanel" role="tabpanel" aria-labelledby="admin-subtab-commerce" tabindex="0" hidden>
+        <section id="commerce-settings" class="admin-panel"></section>
       </section>
     </section>
     <section id="admin-panel-volunteer" class="admin-tab-panel" role="tabpanel" aria-labelledby="admin-tab-volunteer" tabindex="0" hidden>

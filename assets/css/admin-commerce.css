@@ -1,0 +1,45 @@
+/* 捐款與義賣設定：只用 admin-tokens.css 的 token，不新增硬編碼色。 */
+.commerce-form { display: grid; gap: var(--space-4); margin-bottom: var(--space-4); }
+.commerce-section {
+  display: grid; gap: var(--space-3);
+  padding: var(--card-padding); margin: 0 0 var(--space-4);
+  background: var(--surface); color: var(--text);
+  border: 1px solid var(--border); border-radius: var(--card-radius);
+  min-width: 0;
+}
+.commerce-form .commerce-section { margin-bottom: 0; }
+.commerce-section legend, .commerce-section h3 { font-weight: 700; padding: 0 var(--space-2); }
+.commerce-field { display: grid; gap: var(--space-1); min-width: 0; }
+.commerce-field input {
+  width: 100%; min-height: var(--touch-target); box-sizing: border-box;
+  padding: var(--space-2) var(--space-3);
+  background: var(--surface); color: var(--text);
+  border: 1px solid var(--border); border-radius: var(--radius-md);
+}
+.commerce-field input:focus-visible, .commerce-toggle input:focus-visible {
+  outline: 2px solid var(--focus); outline-offset: 2px;
+}
+.commerce-toggle {
+  display: flex; align-items: center; gap: var(--space-2);
+  min-height: var(--touch-target); cursor: pointer;
+}
+.commerce-toggle input { width: 1.25rem; height: 1.25rem; flex: none; }
+.commerce-badge {
+  display: inline-block; padding: 0 var(--space-2); margin-left: var(--space-2);
+  border-radius: var(--radius-pill); font-size: var(--text-xs); font-weight: 600;
+  border: 1px solid var(--border); background: var(--surface-muted); color: var(--text-muted);
+}
+.commerce-badge.pending { background: var(--badge-pending-bg); color: var(--badge-pending-text); border-color: var(--badge-draft-border); }
+.commerce-badge.ok { background: var(--badge-info-bg-soft); color: var(--badge-info-text); }
+.commerce-badge.on { background: var(--status-success-bg); color: var(--status-success-text); border-color: var(--status-success-border); }
+.commerce-item {
+  display: grid; gap: var(--space-2);
+  padding: var(--space-3) 0; border-top: 1px solid var(--border);
+}
+.commerce-item-title { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: baseline; }
+.commerce-item .admin-button { justify-self: start; }
+@media (min-width: 720px) {
+  .commerce-form { grid-template-columns: 1fr 1fr; align-items: start; }
+  .commerce-form > .admin-button, .commerce-form > p { grid-column: 1 / -1; }
+  .commerce-item { grid-template-columns: 2fr 1fr 2fr 2fr 1fr auto; align-items: end; }
+}
