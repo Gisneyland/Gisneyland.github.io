@@ -26,9 +26,47 @@
 
   function field(props) { return node(props.tag || 'input', '', props); }
 
+  // Batch approve/remove for pending members (issue #85): one confirm
+  // naming the count, then the same volunteer_set_member RPC per
+  // person, reporting partial failures instead of hiding them.
+  function pendingBatchBar(group, ctx, status) {
+    const pending = group.members.filter(member => member.status === 'pending');
+    if (group.access !== 'staff' || pending.length < 2 || !root.AdminBatch) return null;
+    const bar = node('div', '', { className: 'vb-row', style: 'flex:1 1 100%' });
+    const runBatch = async (label, status_) => {
+      const confirmed = await root.AdminBatch.confirmBatch({
+        title: label,
+        message: root.AdminBatch.confirmMessage(label, pending.length,
+          pending.map(member => member.name)),
+        confirmLabel: `確定${label}`
+      });
+      if (!confirmed) return;
+      status.textContent = '處理中…';
+      const { done, failed } = await root.AdminBatch.runEach(pending, member =>
+        ctx.db.rpc('volunteer_set_member', {
+          p_group: group.id, p_volunteer: member.volunteer_id,
+          p_status: status_, p_leader: false
+        }));
+      status.textContent = failed
+        ? `⚠ 已${label} ${done} 位，${failed} 位未成功，請重新整理後再試。`
+        : `✓ 已${label} ${done} 位`;
+      ctx.reload();
+    };
+    const approve = node('button', `批次核准待審（${pending.length}）`,
+      { type: 'button', className: 'vb-chip' });
+    approve.addEventListener('click', () => runBatch('核准', 'active'));
+    const remove = node('button', `批次移出待審（${pending.length}）`,
+      { type: 'button', className: 'vb-chip' });
+    remove.addEventListener('click', () => runBatch('移出', 'removed'));
+    bar.append(approve, remove);
+    return bar;
+  }
+
   function memberChips(group, ctx, status) {
     const wrap = node('div', '', { className: 'vb-row' });
     const staff = group.access === 'staff';
+    const batchBar = pendingBatchBar(group, ctx, status);
+    if (batchBar) wrap.append(batchBar);
     wrap.append(...group.members.map(member => {
       const chip = node('span', '', { className: `vb-chip${member.is_leader ? ' lead' : ''}` });
       chip.append(icon(member.is_leader ? 'star' : member.status === 'pending' ? 'hourglass_top' : 'person'), node('span', member.name));
@@ -79,6 +117,30 @@
       chip.append(drop);
       box.append(chip);
     });
+    const waiting = slot.assignments.filter(a => a.status === 'pending' || a.status === 'waitlist');
+    if (waiting.length > 1 && root.AdminBatch) {
+      const confirmAll = node('button', `批次確認排班（${waiting.length}）`,
+        { type: 'button', className: 'vb-chip' });
+      confirmAll.addEventListener('click', async () => {
+        const confirmed = await root.AdminBatch.confirmBatch({
+          title: '批次確認排班',
+          message: root.AdminBatch.confirmMessage('確認排班', waiting.length,
+            waiting.map(a => a.name)),
+          confirmLabel: '確定確認'
+        });
+        if (!confirmed) return;
+        status.textContent = '處理中…';
+        const { done, failed } = await root.AdminBatch.runEach(waiting, a =>
+          ctx.db.rpc('volunteer_assign', {
+            p_slot: slot.id, p_volunteer: a.volunteer_id, p_status: 'confirmed'
+          }));
+        status.textContent = failed
+          ? `⚠ 已確認 ${done} 位，${failed} 位未成功，請重新整理後再試。`
+          : `✓ 已確認 ${done} 位`;
+        ctx.reload();
+      });
+      box.append(confirmAll);
+    }
     const candidates = group.members.filter(m => m.status === 'active' && !assignedIds.has(m.volunteer_id));
     if (candidates.length && Date.parse(slot.ends_at) > Date.now()) {
       const pick = field({ tag: 'select', ariaLabel: '指派志工' });

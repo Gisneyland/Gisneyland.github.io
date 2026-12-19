@@ -69,6 +69,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const almanacTraditionalizer = window.OpenCC?.Converter?.({ from: 'cn', to: 'tw' });
   let records = [];
   let activeUserId = null;
+  let contentBatch = null;
   let screeningPlanCalendar = null;
   let calendar = null;
   let calendarViewType = 'dayGridMonth';
@@ -192,7 +193,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const profile = event.detail;
     activeUserId = profile?.user_id || null;
     const canManage = window.StaffAccess.canAccess(profile, 'site_content.manage');
-    if (!canManage) closeContentEditor(true);
+    if (!canManage) { closeContentEditor(true); contentBatch?.clear(); }
     manager.hidden = !canManage;
     updateContentTabVisibility();
     if (!canManage) return;
@@ -1051,9 +1052,40 @@ document.addEventListener('DOMContentLoaded', () => {
     return date.toISOString().slice(0, 10);
   }
 
+  // Batch publish/unpublish/delete (issue #85) over the records
+  // table. Same update/delete paths as the row switch and menu, so
+  // RLS and audit triggers apply per row; AdminBatch confirms with
+  // the count before anything runs.
+  function ensureContentBatch() {
+    if (contentBatch || !window.AdminBatch) return contentBatch;
+    const setPublished = published => ids => supabase.from('site_content')
+      .update({
+        is_published: published,
+        published_at: published ? new Date().toISOString() : null,
+        updated_at: new Date().toISOString()
+      })
+      .in('id', ids);
+    contentBatch = window.AdminBatch.create({
+      label: '新聞活動批次操作',
+      labelOf: id => records.find(record => record.id === id)?.title || '',
+      actions: [
+        { key: 'publish', label: '批次上架', icon: 'publish', run: setPublished(true) },
+        { key: 'unpublish', label: '批次下架', icon: 'unpublished', run: setPublished(false) },
+        {
+          key: 'delete', label: '批次刪除', icon: 'delete_outline', danger: true,
+          run: ids => supabase.from('site_content').delete().in('id', ids)
+        }
+      ],
+      onDone: () => loadRecords()
+    });
+    document.getElementById('site-content-batch')?.append(contentBatch.element);
+    return contentBatch;
+  }
+
   function renderRecords() {
     const filter = filterSelect.value;
     const visibleRecords = records.filter(record => filter === 'all' || record.content_type === filter);
+    ensureContentBatch()?.prune(visibleRecords.map(record => record.id));
     contentList.replaceChildren();
     emptyState.hidden = visibleRecords.length > 0;
     document.getElementById('site-content-count').textContent = `${visibleRecords.length} 筆內容`;
@@ -1071,6 +1103,11 @@ document.addEventListener('DOMContentLoaded', () => {
     visibleRecords.forEach(record => {
       const item = document.createElement('tr');
       item.className = 'site-content-item';
+
+      const checkCell = document.createElement('td');
+      checkCell.className = 'site-content-item-check';
+      if (contentBatch) checkCell.append(contentBatch.checkbox(record.id, `「${record.title}」`));
+      item.append(checkCell);
 
       const dateCell = document.createElement('td');
       dateCell.className = 'site-content-item-date';
@@ -1125,7 +1162,7 @@ document.addEventListener('DOMContentLoaded', () => {
       menu.append(menuButton, deleteButton);
       actions.append(menu);
       item.append(dateCell, information, state, actions);
-      window.AdminUI.labelCells(item, ['日期', '內容', '發布狀態']);
+      window.AdminUI.labelCells(item, [null, '日期', '內容', '發布狀態']);
       contentList.append(item);
     });
   }

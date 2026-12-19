@@ -306,9 +306,17 @@
       say('查詢中…');
       loadPage(generation, false);
     };
-    form.addEventListener('submit', event => { event.preventDefault(); runSearch(); });
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      runSearch();
+      savedViews?.refresh();
+    });
     moreButton.addEventListener('click', () => loadPage(generation, true));
 
+    // Saved views (issue #85): filter combinations such as
+    // 「財務帳戶的修改」reused during month-end checks. Stored locally
+    // per administrator; the keyword is whatever they typed.
+    let savedViews = null;
     const render = () => {
       const head = root.AdminUI
         ? root.AdminUI.panelHeader({
@@ -316,7 +324,27 @@
           description: '誰在什麼時候改了財務、主檔與權限。只記錄重要欄位，個資不記錄、帳號只留末四碼；紀錄永久保留、無法修改或刪除。'
         })
         : node('h3', '稽核紀錄');
-      panel.replaceChildren(head, form, status, results, moreButton);
+      const parts = [head, form];
+      if (root.AdminSavedViews && profileIdentity) {
+        savedViews = root.AdminSavedViews.bar({
+          scope: 'audit', userId: profileIdentity, label: '稽核檢視',
+          getState: () => ({
+            table: tableSelect.value, action: actionSelect.value,
+            keyword: keywordInput.value, from: fromInput.value, to: toInput.value
+          }),
+          applyState: state => {
+            tableSelect.value = TABLE_LABELS[state.table] ? state.table : '';
+            actionSelect.value = ACTION_LABELS[state.action] ? state.action : '';
+            keywordInput.value = String(state.keyword || '').slice(0, 60);
+            fromInput.value = /^\d{4}-\d{2}-\d{2}$/.test(state.from || '') ? state.from : '';
+            toInput.value = /^\d{4}-\d{2}-\d{2}$/.test(state.to || '') ? state.to : '';
+            runSearch();
+          }
+        });
+        parts.push(savedViews.element);
+      }
+      parts.push(status, results, moreButton);
+      panel.replaceChildren(...parts);
     };
 
     const reset = profile => {

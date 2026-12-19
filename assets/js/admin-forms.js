@@ -22,6 +22,10 @@
     let inboxStatus = 'all';
     let submissions = [];
     let selectedSubmission = null;
+    let currentUserId = null;
+    let inboxBatch = null;
+    let inboxViews = null;
+    let inboxViewsUserId = null;
 
     const statusEl = el('p', '', 'admin-status');
     statusEl.setAttribute('role', 'status');
@@ -374,6 +378,59 @@
         })
       );
       bodyEl.append(el('h3', `收件匣：${form.title}`), toolbar);
+      // Saved views + batch status/delete (issue #85). Selection lives
+      // in the AdminBatch controller across re-renders; prune drops
+      // rows the current status filter no longer shows. Writes use
+      // the same update/delete paths (and RLS) as single-row edits.
+      if (global.AdminSavedViews && currentUserId) {
+        if (!inboxViews || inboxViewsUserId !== currentUserId) {
+          inboxViewsUserId = currentUserId;
+          inboxViews = global.AdminSavedViews.bar({
+            scope: 'forms-inbox', userId: currentUserId, label: '收件檢視',
+            getState: () => ({ status: inboxStatus }),
+            applyState: state => {
+              inboxStatus = ['all', ...model.SUBMISSION_STATUSES].includes(state.status)
+                ? state.status : 'all';
+              selectedSubmission = null;
+              loadSubmissions();
+            }
+          });
+        }
+        inboxViews.refresh();
+        bodyEl.append(inboxViews.element);
+      }
+      if (global.AdminBatch) {
+        if (!inboxBatch) {
+          inboxBatch = global.AdminBatch.create({
+            label: '收件批次操作',
+            labelOf: id => {
+              const row = submissions.find(item => item.id === id);
+              return row ? new Date(row.submitted_at).toLocaleDateString('zh-TW') : '';
+            },
+            actions: [
+              {
+                key: 'status', label: '批次改狀態', icon: 'swap_horiz',
+                selectLabel: '改成哪個狀態',
+                options: model.SUBMISSION_STATUSES.map(status =>
+                  [status, model.SUBMISSION_STATUS_LABELS[status]]),
+                run: (ids, status) => supabase().from('form_submissions')
+                  .update({ status, updated_at: new Date().toISOString() }).in('id', ids)
+              },
+              {
+                key: 'delete', label: '批次刪除', icon: 'delete_outline', danger: true,
+                run: ids => supabase().from('form_submissions').delete().in('id', ids)
+              }
+            ],
+            onDone: () => {
+              showStatus(statusEl, '批次操作完成。');
+              selectedSubmission = null;
+              loadSubmissions();
+            }
+          });
+        }
+        inboxBatch.prune(submissions.map(item => item.id));
+        bodyEl.append(inboxBatch.element);
+      }
       if (!submissions.length) {
         bodyEl.append(emptyState({
           message: '這個狀態目前沒有收件。',
@@ -388,6 +445,10 @@
         const firstAnswer = fields.length ? answerText(submission.answers?.[fields[0].key]) : '';
         const card = el('article', '', 'admin-forms-card');
         const head = el('div', '', 'admin-forms-card-head');
+        if (inboxBatch) {
+          head.append(inboxBatch.checkbox(submission.id,
+            `收件（${new Date(submission.submitted_at).toLocaleDateString('zh-TW')}）`));
+        }
         head.append(el('h4', firstAnswer || '（未填第一欄）'));
         head.append(el('span', model.SUBMISSION_STATUS_LABELS[submission.status] || submission.status,
           `admin-forms-badge is-${submission.status}`));
@@ -446,9 +507,11 @@
       const profile = event.detail;
       canManage = Boolean(profile)
         && global.StaffAccess.canAccess(profile, 'site_content.manage');
+      currentUserId = canManage ? profile.user_id : null;
       if (!canManage) {
         forms = [];
         submissions = [];
+        inboxBatch?.clear();
         bodyEl.replaceChildren();
         return;
       }
