@@ -13,7 +13,7 @@ insert into auth.users (id, aud, role, email, raw_user_meta_data) values
    jsonb_build_object('nickname', '匯入篩檢員', 'privacy_consent', true,
      'privacy_notice_version', 'staff-privacy-2026-10-v1')),
   ('00000000-0000-0000-0000-0000000000b3', 'authenticated', 'authenticated',
-   'import-member@example.test', '{}'::jsonb);
+   'import-member@example.test', '{"account_kind":"volunteer"}'::jsonb);
 update public.admin_profiles
 set approval_status = 'approved', account_role = 'administrator',
     privacy_consent_at = now()
