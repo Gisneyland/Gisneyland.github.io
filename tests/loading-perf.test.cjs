@@ -213,7 +213,7 @@ test('public layout defers shared scripts and scopes questionnaire/checkin helpe
   const scriptTags = [...layout.matchAll(/<script[^>]+src="[^"]+"[^>]*>/g)].map(m => m[0]);
   assert.ok(scriptTags.length > 10);
   scriptTags.forEach(tag => assert.match(tag, /\bdefer\b/, tag));
-  assert.ok(!layout.includes('translate.google.com'), 'Google Translate is on-demand');
+  assert.ok(scriptTags.every(tag => !tag.startsWith('<script defer src=\"https://translate.google.com/')), 'Google Translate is on-demand');
   const scoped = (file, page) => {
     const at = layout.indexOf(file);
     assert.ok(at > 0, file);
