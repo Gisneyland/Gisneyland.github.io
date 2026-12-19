@@ -24,12 +24,13 @@ test('css split: layout loads tokens, split files in original order, then layers
   // Feature layers (commerce/forms) load after admin-resource/admin-mobile;
   // assert them separately so parallel feature branches merge cleanly.
   assert.deepEqual(
-    hrefs.filter(name => !['admin-commerce', 'admin-forms', 'admin-audit'].includes(name)),
+    hrefs.filter(name => !['admin-commerce', 'admin-forms', 'admin-audit', 'admin-productivity'].includes(name)),
     ['style', 'admin-tokens', ...SPLIT, ...LAYERS, 'rich-content']
   );
   assert.ok(hrefs.indexOf('admin-commerce') > hrefs.indexOf('admin-resource'));
   assert.ok(hrefs.indexOf('admin-forms') > hrefs.indexOf('admin-mobile'));
   assert.ok(hrefs.indexOf('admin-audit') > hrefs.indexOf('admin-forms'));
+  assert.ok(hrefs.indexOf('admin-productivity') > hrefs.indexOf('admin-audit'));
   // admin.css stub was removed via the GitHub UI after the split.
   assert.equal(fs.existsSync(path.join(root, 'assets/css/admin.css')), false);
 });
@@ -105,7 +106,7 @@ test('card tables: JS table sites carry data-labels; generic vs bespoke opt-in',
   assert.match(read('assets/js/admin-environment.js'), /labelCells\(row, skyLabels\)/);
   // Bespoke card layouts keep their grid; they only gained data-labels.
   assert.match(read('assets/js/admin-content.js'),
-    /labelCells\(item, \['日期', '內容', '發布狀態'\]\)/);
+    /labelCells\(item, \[null, '日期', '內容', '發布狀態'\]\)/);
   assert.doesNotMatch(read('pages/admin/index.html'), /site-content-table admin-card-table/);
   const records = read('assets/js/admin-records.js');
   for (const label of ['送出時間', '諮詢代碼', '下一步／串接狀態', '篩檢員', '地點', '國籍']) {

@@ -196,6 +196,25 @@
       });
     };
     const stateText = row => row.enabled ? '啟用' : '停用';
+    // Batch actions (issue #85): one update … in (ids) per action, so
+    // RLS and the audit triggers see exactly the single-chip writes,
+    // just for many rows. Reload on success via onDone.
+    const masterBatch = (table, key, labelOf, extraActions = []) => ({
+      key, labelOf,
+      actions: [
+        {
+          key: 'enable', label: '批次啟用', icon: 'toggle_on',
+          run: ids => db.from(table).update({ enabled: true }).in(key, ids)
+        },
+        {
+          key: 'disable', label: '批次停用', icon: 'toggle_off',
+          run: ids => db.from(table).update({ enabled: false }).in(key, ids)
+        },
+        ...extraActions
+      ],
+      onDone: reload
+    });
+    const masterView = scope => ({ scope, userId: profile.user_id });
 
     if (isAdmin) {
       const editAccount = account => openEdit('account', 'finance_accounts', 'id', account,
@@ -212,6 +231,8 @@
             name: '帳戶', headers: ['帳戶名稱', '類型', '會計科目', '狀態'],
             rowOf: a => [a.label, KINDS[a.kind] || a.kind, a.accounting_code || '', stateText(a)]
           },
+          batch: masterBatch('finance_accounts', 'id', a => a.label || ''),
+          savedView: masterView('master-accounts'),
           renderBody: rows => chips(rows, 'finance_accounts', 'id',
             a => `${a.label}${a.accounting_code ? ` · ${a.accounting_code}` : ''}`, reload, status, run, null, editAccount, true)
         }),
@@ -243,6 +264,8 @@
             name: '會計科目', headers: ['科目代碼', '科目名稱', '版本', '117版對應代碼', '狀態'],
             rowOf: c => [c.code, c.label, model.versionLabel(c), c.successor_code || '', stateText(c)]
           },
+          batch: masterBatch('accounting_codes', 'code', c => `${c.code} ${c.label}`),
+          savedView: masterView('master-codes'),
           renderBody: rows => {
             const wrap = node('div');
             wrap.append(...model.groupCodes(rows).map(group => {
@@ -291,6 +314,8 @@
             name: '產品類別', headers: ['類別名稱', '顏色', '狀態'],
             rowOf: c => [c.label, c.color, stateText(c)]
           },
+          batch: masterBatch('resource_categories', 'id', c => c.label || ''),
+          savedView: masterView('master-product-categories'),
           renderBody: rows => chips(rows, 'resource_categories', 'id', c => c.label, reload, status, run, c => c.color, editCategory, isAdmin)
         }),
         addForm(categoryFields, insertMaster('category', 'resource_categories', { domain: 'product' }), status, reload, run),
@@ -300,6 +325,16 @@
             name: '產品', headers: ['產品名稱', '單位', '類別', '義賣價', '狀態'],
             rowOf: i => [i.label, i.unit, categoryName(i.category_id), i.sellable ? i.price : '', stateText(i)]
           },
+          batch: masterBatch('catalog_items', 'id', i => i.label || '',
+            productCategories.some(c => c.enabled) ? [{
+              key: 'recategorize', label: '批次改類別', icon: 'category',
+              selectLabel: '改到哪個產品類別',
+              options: productCategories.filter(c => c.enabled).map(c => [c.id, c.label]),
+              run: (ids, categoryId) => categoryId
+                ? db.from('catalog_items').update({ category_id: categoryId }).in('id', ids)
+                : { error: { code: '22023' } }
+            }] : []),
+          savedView: masterView('master-products'),
           renderBody: rows => chips(rows, 'catalog_items', 'id',
             i => `${i.label}（${i.unit}）${i.sellable ? ` $${i.price}` : ''}`, reload, status, run, null, editItem, isAdmin)
         }),
@@ -338,6 +373,8 @@
             name: '活動類別', headers: ['類別名稱', '顏色', '狀態'],
             rowOf: c => [c.label, c.color, stateText(c)]
           },
+          batch: masterBatch('resource_categories', 'id', c => c.label || ''),
+          savedView: masterView('master-event-categories'),
           renderBody: rows => chips(rows, 'resource_categories', 'id', c => c.label, reload, status, run, c => c.color,
             category => openEdit('category', 'resource_categories', 'id', category,
               `編輯類別：${category.label}`, eventCategoryFields), isAdmin)
@@ -349,6 +386,8 @@
             name: '活動材料', headers: ['材料名稱', '種類', '連結', '狀態'],
             rowOf: m => [m.label, materialKinds[m.kind] || m.kind, m.url || '', stateText(m)]
           },
+          batch: masterBatch('activity_materials', 'id', m => m.label || ''),
+          savedView: masterView('master-materials'),
           renderBody: rows => chips(rows, 'activity_materials', 'id', m => m.label, reload, status, run, null,
             material => openEdit('material', 'activity_materials', 'id', material,
               `編輯材料：${material.label}`, materialFields), isAdmin)

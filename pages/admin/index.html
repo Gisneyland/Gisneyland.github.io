@@ -12,6 +12,10 @@ permalink: /admin/
       <p class="admin-subtitle">管理篩檢分析、回覆紀錄與網站內容；僅供授權工作人員使用。</p>
     </div>
     <div class="admin-header-actions">
+      <button id="global-search-button" class="admin-button secondary" type="button" aria-label="全域搜尋（Ctrl+K）" title="全域搜尋（Ctrl+K）" hidden>
+        <span class="material-icons notranslate" translate="no" aria-hidden="true">search</span>
+        <span class="admin-search-label">搜尋</span>
+      </button>
       <button id="theme-toggle-button" class="admin-button secondary icon-only" type="button" aria-label="切換主題" title="切換主題">
         <span class="material-icons notranslate" translate="no" aria-hidden="true">brightness_auto</span>
       </button>
@@ -452,8 +456,9 @@ permalink: /admin/
           </dialog>
         </section>
         <section id="site-content-records-view" aria-label="內容管理工作區" hidden>
+          <div id="site-content-batch"></div>
           <table class="site-content-table">
-            <thead><tr><th scope="col">日期</th><th scope="col">內容</th><th scope="col">發布狀態</th><th scope="col"><span class="content-sr-only">操作</span></th></tr></thead>
+            <thead><tr><th scope="col"><span class="content-sr-only">批次選取</span></th><th scope="col">日期</th><th scope="col">內容</th><th scope="col">發布狀態</th><th scope="col"><span class="content-sr-only">操作</span></th></tr></thead>
             <tbody id="site-content-list"></tbody>
           </table>
           <div id="site-content-empty" hidden></div>
