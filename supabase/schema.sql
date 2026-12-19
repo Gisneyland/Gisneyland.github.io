@@ -1746,7 +1746,7 @@ begin
 end;
 $$;
 
--- 表單管理（migration 202612190001 同步段）：forms / form_submissions。
+-- 表單管理（migration 202612190002 同步段）：forms / form_submissions。
 -- 公開只能讀 published 表單定義；收件（form_submissions）不開放 anon
 -- 讀寫，公開送出走 Edge Function submit-form（service_role 寫入）。
 -- staff 以 site_content.manage 權限管理表單與收件（沿用既有權限，

@@ -4,7 +4,7 @@ const path = require('node:path');
 const test = require('node:test');
 
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
-const migration = read('supabase/migrations/202612190001_form_management.sql');
+const migration = read('supabase/migrations/202612190002_form_management.sql');
 const schema = read('supabase/schema.sql');
 const edgeFunction = read('supabase/functions/submit-form/index.ts');
 const adminForms = read('assets/js/admin-forms.js');

@@ -46,7 +46,7 @@
 
 ## 部署順序（合併後）
 
-1. 套 DB migration `202612190001_form_management.sql`（或 schema.sql
+1. 套 DB migration `202612190002_form_management.sql`（或 schema.sql
    同步段；兩者皆可重跑）。
 2. 部署 Edge Function `submit-form`，**verify_jwt=false**：需手動在
    `.github/workflows/deploy-functions.yml` 的 no-verify-jwt 清單

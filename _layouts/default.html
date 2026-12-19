@@ -19,6 +19,9 @@
   <!-- Materialize CSS & Icons -->
   <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/materialize/1.0.0/css/materialize.min.css" integrity="sha384-5KZdSYqynSzIjQGS2M1O3HW6HVDBjfNx0v5Y2eQuE3vvQ9NTiiPK9/GWc0yYCrgw" crossorigin="anonymous">
+  {% if page.url == '/support/' %}
+  <link rel="stylesheet" href="{{ '/assets/css/commerce.css' | relative_url }}?v={{ asset_v }}">
+  {% endif %}
   {% if page.url == '/hiva/' or page.url == '/screening/' %}
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous">
   {% endif %}
@@ -97,6 +100,10 @@
   <script src="{{ '/assets/js/screening-kits.js' | relative_url }}?v={{ asset_v }}"></script>
   <script src="{{ '/assets/js/signature-pad.js' | relative_url }}?v={{ asset_v }}"></script>
   <script src="{{ '/assets/js/attendance-checkin.js' | relative_url }}?v={{ asset_v }}"></script>
+  {% if page.url == '/support/' %}
+  <script src="{{ '/assets/js/commerce-model.js' | relative_url }}?v={{ asset_v }}"></script>
+  <script src="{{ '/assets/js/public-commerce.js' | relative_url }}?v={{ asset_v }}"></script>
+  {% endif %}
   <script src="{{ '/assets/js/main.js' | relative_url }}?v={{ asset_v }}"></script>
   
   <script src="{{ '/assets/js/pwa.js' | relative_url }}?v={{ asset_v }}" data-sw="{{ '/sw.js' | relative_url }}" defer></script>

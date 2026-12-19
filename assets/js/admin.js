@@ -927,7 +927,8 @@ document.addEventListener('DOMContentLoaded', () => {
       ['admin-subtab-volunteers', isApproved && hasConsent],
       ['admin-subtab-my-volunteer', isApproved && hasConsent && Boolean(window.VolunteerPortal)],
       ['admin-subtab-reconciliation', isApproved && hasConsent && (profile.account_role === 'administrator' || window.StaffAccess.canAccess(profile, 'inventory.manage'))],
-      ['admin-subtab-center', isApproved && hasConsent && (profile.account_role === 'administrator' || window.StaffAccess.canAccess(profile, 'inventory.manage') || window.StaffAccess.canAccess(profile, 'site_content.manage'))]
+      ['admin-subtab-center', isApproved && hasConsent && (profile.account_role === 'administrator' || window.StaffAccess.canAccess(profile, 'inventory.manage') || window.StaffAccess.canAccess(profile, 'site_content.manage'))],
+      ['admin-subtab-commerce', isApproved && hasConsent && (profile.account_role === 'administrator' || canReadAccounting || window.StaffAccess.canAccess(profile, 'inventory.manage'))]
     ]);
     subAccess.forEach((allowed, id) => {
       const button = document.getElementById(id);

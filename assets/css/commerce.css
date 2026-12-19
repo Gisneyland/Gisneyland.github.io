@@ -1,0 +1,22 @@
+/* 支持我們（捐款與義賣）：沿用 style.css token，手機單欄不溢出。 */
+.commerce-card { min-width: 0; overflow-wrap: anywhere; }
+.commerce-rows { display: grid; grid-template-columns: auto 1fr; gap: 0.25rem 1rem; margin: 0.5rem 0; }
+.commerce-rows dt { color: var(--text-muted); }
+.commerce-rows dd { margin: 0; font-weight: 600; }
+.commerce-image { width: 100%; height: auto; border-radius: 0.5rem; display: block; }
+.commerce-category { color: var(--text-muted); margin: 0.25rem 0; }
+.commerce-price { font-weight: 700; color: var(--accent-strong); }
+.commerce-soldout { font-weight: 700; color: var(--text-muted); }
+.commerce-cta {
+  display: inline-block; margin-top: 0.75rem; padding: 0.6rem 1.1rem;
+  min-height: 2.75rem; box-sizing: border-box;
+  background: var(--button-bg); color: var(--button-text);
+  border-radius: 999px; text-decoration: none; font-weight: 700;
+}
+.commerce-cta:hover { background: var(--button-hover); }
+.commerce-cta:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.commerce-fallback { color: var(--text-muted); }
+@media (max-width: 540px) {
+  .commerce-rows { grid-template-columns: 1fr; gap: 0; }
+  .commerce-rows dd { margin-bottom: 0.5rem; }
+}
