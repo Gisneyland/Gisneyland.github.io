@@ -16,14 +16,19 @@ const SPLIT = [
   'admin-response', 'admin-content-calendar', 'admin-staff',
   'admin-records-tools', 'admin-dialog', 'admin-overrides'
 ];
-const LAYERS = ['admin-nav', 'admin-tables', 'admin-pos', 'admin-resource', 'admin-commerce', 'admin-mobile'];
+const LAYERS = ['admin-nav', 'admin-tables', 'admin-pos', 'admin-resource', 'admin-mobile'];
 
 test('css split: layout loads tokens, split files in original order, then layers', () => {
   const layout = read('_layouts/admin.html');
   const hrefs = [...layout.matchAll(/assets\/css\/([\w-]+)\.css/g)].map(m => m[1]);
-  assert.deepEqual(hrefs, [
-    'style', 'admin-tokens', ...SPLIT, ...LAYERS, 'rich-content'
-  ]);
+  // Feature layers (commerce/forms) load after admin-resource/admin-mobile;
+  // assert them separately so parallel feature branches merge cleanly.
+  assert.deepEqual(
+    hrefs.filter(name => !['admin-commerce', 'admin-forms'].includes(name)),
+    ['style', 'admin-tokens', ...SPLIT, ...LAYERS, 'rich-content']
+  );
+  assert.ok(hrefs.indexOf('admin-commerce') > hrefs.indexOf('admin-resource'));
+  assert.ok(hrefs.indexOf('admin-forms') > hrefs.indexOf('admin-mobile'));
   // admin.css stub was removed via the GitHub UI after the split.
   assert.equal(fs.existsSync(path.join(root, 'assets/css/admin.css')), false);
 });
@@ -152,3 +157,6 @@ test('card tables: label and value colors meet AA in both themes', () => {
     assert.ok(ratio(theme['--text'], theme['--surface']) >= 4.5, 'card value AA');
   }
 });
+
+// CI re-trigger after CDN integrity timeout.
+// retry 2

@@ -1,0 +1,465 @@
+(function (global) {
+  'use strict';
+  // 表單管理（內容活動分組）：表單清單、欄位編輯器、收件匣、CSV 匯出。
+  // register(ctx) 解耦註冊（比照 admin-settings-* 模組）；權限沿用
+  // site_content.manage，RLS 為最終防線，公開送出走 submit-form 函式。
+  function register(ctx) {
+    const root = document.getElementById('admin-forms-root');
+    if (!root || !global.FormModel || !global.AdminUI) return;
+    const model = global.FormModel;
+    const { el, Button, emptyState, errorText } = global.AdminUI;
+    const showStatus = ctx.showStatus;
+    const supabase = () => global.questionnaireSupabase;
+    const FORM_COLUMNS = 'id, slug, title, description, fields, status, linked_content_id, success_message, created_at, updated_at';
+    const SUBMISSION_COLUMNS = 'id, form_id, answers, status, submitted_at, updated_at';
+
+    let canManage = false;
+    let forms = [];
+    let events = [];
+    let newCounts = new Map();
+    let editingId = null; // null = 清單；'new' = 新增；uuid = 編輯
+    let inboxFormId = null;
+    let inboxStatus = 'all';
+    let submissions = [];
+    let selectedSubmission = null;
+
+    const statusEl = el('p', '', 'admin-status');
+    statusEl.setAttribute('role', 'status');
+    statusEl.hidden = true;
+    const bodyEl = el('div', '', 'admin-forms-body');
+    root.append(statusEl, bodyEl);
+
+    function fail(error, fallback) {
+      showStatus(statusEl, fallback || errorText(error), true);
+    }
+
+    async function loadAll() {
+      if (!canManage) return;
+      showStatus(statusEl, '表單載入中。');
+      const [formsResult, eventsResult, countsResult] = await Promise.all([
+        supabase().from('forms').select(FORM_COLUMNS).order('created_at', { ascending: true }),
+        supabase().from('site_content').select('id, title, event_start')
+          .eq('content_type', 'event').order('event_start', { ascending: false }).limit(200),
+        supabase().from('form_submissions').select('form_id').eq('status', 'new').limit(1000)
+      ]);
+      if (formsResult.error) {
+        fail(formsResult.error, '無法載入表單，請稍後重試；若持續發生，請聯絡管理員確認系統已更新。');
+        return;
+      }
+      forms = formsResult.data || [];
+      events = eventsResult.error ? [] : (eventsResult.data || []);
+      newCounts = new Map();
+      (countsResult.data || []).forEach(row => {
+        newCounts.set(row.form_id, (newCounts.get(row.form_id) || 0) + 1);
+      });
+      statusEl.hidden = true;
+      render();
+    }
+
+    function publicUrl(form) {
+      return `${global.location.origin}/forms/?slug=${encodeURIComponent(form.slug)}`;
+    }
+
+    function render() {
+      bodyEl.replaceChildren();
+      if (editingId !== null) return renderEditor();
+      if (inboxFormId) return renderInbox();
+      return renderList();
+    }
+
+    // ---------- 清單 ----------
+    function renderList() {
+      const toolbar = el('div', '', 'admin-forms-toolbar');
+      toolbar.append(
+        Button({
+          label: '新增表單', variant: 'primary',
+          onClick: () => { editingId = 'new'; render(); }
+        }),
+        Button({ label: '重新整理', onClick: loadAll })
+      );
+      bodyEl.append(toolbar);
+      if (!forms.length) {
+        bodyEl.append(emptyState({
+          message: '目前沒有表單。',
+          hint: '新增表單後先存草稿，確認欄位再發布，公開頁才會開放填寫。',
+          actionLabel: '新增表單',
+          onAction: () => { editingId = 'new'; render(); }
+        }));
+        return;
+      }
+      const list = el('div', '', 'admin-forms-list');
+      forms.forEach(form => {
+        const card = el('article', '', 'admin-forms-card');
+        const head = el('div', '', 'admin-forms-card-head');
+        head.append(el('h3', form.title));
+        const badge = el('span', model.STATUS_LABELS[form.status] || form.status,
+          `admin-forms-badge is-${form.status}`);
+        head.append(badge);
+        const linked = events.find(event => event.id === form.linked_content_id);
+        const meta = el('p', [
+          `/${form.slug}`,
+          `${model.normalizeFields(form.fields).length} 個欄位`,
+          linked ? `掛活動：${linked.title}` : null,
+          newCounts.get(form.id) ? `新收件 ${newCounts.get(form.id)} 筆` : '無新收件'
+        ].filter(Boolean).join('・'), 'admin-muted');
+        const actions = el('div', '', 'admin-forms-actions');
+        actions.append(
+          Button({ label: '收件匣', onClick: () => openInbox(form.id) }),
+          Button({ label: '編輯', onClick: () => { editingId = form.id; render(); } }),
+          Button({
+            label: '複製公開連結',
+            onClick: async event => {
+              try {
+                await navigator.clipboard.writeText(publicUrl(form));
+                showStatus(statusEl, form.status === 'published'
+                  ? '公開連結已複製。' : '連結已複製，但表單尚未發布，公開頁目前不會開放填寫。');
+              } catch { showStatus(statusEl, publicUrl(form)); }
+              event.currentTarget.blur();
+            }
+          })
+        );
+        card.append(head, meta, actions);
+        list.append(card);
+      });
+      bodyEl.append(list);
+    }
+
+    // ---------- 編輯器 ----------
+    function fieldRow(field) {
+      const row = el('fieldset', '', 'admin-forms-field-row');
+      const legend = el('legend', '欄位');
+      const labelInput = input('text', field.label, '欄位標題（必填）');
+      labelInput.dataset.role = 'label';
+      const keyInput = input('text', field.key, '代碼（英文小寫，如 phone）');
+      keyInput.dataset.role = 'key';
+      const typeSelect = select(
+        model.FIELD_TYPES.map(type => [type, model.FIELD_TYPE_LABELS[type]]), field.type);
+      typeSelect.dataset.role = 'type';
+      const requiredLabel = el('label', '', 'admin-forms-check');
+      const requiredInput = document.createElement('input');
+      requiredInput.type = 'checkbox';
+      requiredInput.checked = field.required === true;
+      requiredInput.dataset.role = 'required';
+      requiredLabel.append(requiredInput, document.createTextNode('必填'));
+      const optionsInput = document.createElement('textarea');
+      optionsInput.rows = 3;
+      optionsInput.placeholder = '選項，一行一個（下拉／單選／多選用）';
+      optionsInput.value = (field.options || []).join('\n');
+      optionsInput.dataset.role = 'options';
+      const helpInput = input('text', field.help || '', '填寫說明（選填）');
+      helpInput.dataset.role = 'help';
+      const syncOptions = () => {
+        optionsInput.hidden = !model.CHOICE_TYPES.includes(typeSelect.value);
+      };
+      typeSelect.addEventListener('change', syncOptions);
+      syncOptions();
+      const moves = el('div', '', 'admin-forms-actions');
+      moves.append(
+        Button({
+          label: '上移', onClick: () => {
+            const prev = row.previousElementSibling;
+            if (prev) row.parentNode.insertBefore(row, prev);
+          }
+        }),
+        Button({
+          label: '下移', onClick: () => {
+            const next = row.nextElementSibling;
+            if (next) row.parentNode.insertBefore(next, row);
+          }
+        }),
+        Button({ label: '刪除欄位', onClick: () => row.remove() })
+      );
+      row.append(legend,
+        labelled('標題', labelInput), labelled('代碼', keyInput),
+        labelled('類型', typeSelect), requiredLabel,
+        labelled('選項', optionsInput), labelled('說明', helpInput), moves);
+      return row;
+    }
+
+    function input(type, value, placeholder) {
+      const node = document.createElement('input');
+      node.type = type;
+      node.value = value || '';
+      if (placeholder) node.placeholder = placeholder;
+      return node;
+    }
+
+    function select(options, value) {
+      const node = document.createElement('select');
+      options.forEach(([optionValue, label]) => {
+        const option = document.createElement('option');
+        option.value = optionValue;
+        option.textContent = label;
+        node.append(option);
+      });
+      node.value = value;
+      return node;
+    }
+
+    function labelled(text, control) {
+      const label = el('label', '', 'admin-forms-label');
+      label.append(el('span', text), control);
+      return label;
+    }
+
+    function readFieldRows(container) {
+      return [...container.querySelectorAll('.admin-forms-field-row')].map(row => {
+        const get = role => row.querySelector(`[data-role="${role}"]`);
+        return {
+          label: get('label').value.trim(),
+          key: get('key').value.trim(),
+          type: get('type').value,
+          required: get('required').checked,
+          help: get('help').value.trim(),
+          options: get('options').value.split('\n').map(item => item.trim()).filter(Boolean)
+        };
+      });
+    }
+
+    function renderEditor() {
+      const existing = forms.find(form => form.id === editingId) || null;
+      const draft = existing || {
+        slug: '', title: '', description: '', fields: [
+          { key: 'name', label: '姓名或暱稱', type: 'text', required: true, help: '' },
+          { key: 'phone', label: '聯絡電話', type: 'phone', required: true, help: '' }
+        ],
+        status: 'draft', linked_content_id: null, success_message: ''
+      };
+      const formEl = el('form', '', 'admin-forms-editor');
+      const titleInput = input('text', draft.title, '表單標題');
+      const slugInput = input('text', draft.slug, '如 volunteer-application');
+      const descriptionInput = document.createElement('textarea');
+      descriptionInput.rows = 3;
+      descriptionInput.value = draft.description || '';
+      descriptionInput.placeholder = '公開頁顯示的說明（用途、保密承諾、聯絡方式）';
+      const statusSelect = select(
+        model.FORM_STATUSES.map(status => [status, model.STATUS_LABELS[status]]), draft.status);
+      const linkedSelect = select(
+        [['', '不掛活動'], ...events.map(event => [
+          event.id, `${event.event_start || ''} ${event.title}`.trim()])],
+        draft.linked_content_id || '');
+      const successInput = input('text', draft.success_message, '送出成功後顯示的訊息（選填）');
+      const fieldsBox = el('div', '', 'admin-forms-fields');
+      model.normalizeFields(draft.fields).forEach(field => fieldsBox.append(fieldRow(field)));
+      const addField = Button({
+        label: '新增欄位',
+        onClick: () => fieldsBox.append(fieldRow({
+          key: '', label: '', type: 'text', required: false, help: '', options: []
+        }))
+      });
+      const actions = el('div', '', 'admin-forms-actions');
+      const saveButton = Button({ label: '儲存表單', variant: 'primary', type: 'submit' });
+      actions.append(saveButton, Button({
+        label: '回到清單', onClick: () => { editingId = null; render(); }
+      }));
+      if (existing) {
+        actions.append(Button({
+          label: '刪除表單',
+          onClick: async () => {
+            if (!global.confirm(`確定刪除「${existing.title}」？收件紀錄會一併刪除，無法復原。`)) return;
+            const { error } = await supabase().from('forms').delete().eq('id', existing.id);
+            if (error) return fail(error);
+            editingId = null;
+            showStatus(statusEl, '表單已刪除。');
+            loadAll();
+          }
+        }));
+      }
+      formEl.append(
+        el('h3', existing ? `編輯表單：${existing.title}` : '新增表單'),
+        labelled('標題', titleInput),
+        labelled('網址代稱（slug）', slugInput),
+        labelled('說明', descriptionInput),
+        labelled('狀態', statusSelect),
+        labelled('掛活動', linkedSelect),
+        labelled('成功訊息', successInput),
+        el('h4', '欄位'), fieldsBox, addField, actions
+      );
+      formEl.addEventListener('submit', async event => {
+        event.preventDefault();
+        const definition = {
+          slug: slugInput.value.trim(),
+          title: titleInput.value.trim(),
+          description: descriptionInput.value.trim(),
+          fields: readFieldRows(fieldsBox),
+          status: statusSelect.value,
+          linked_content_id: linkedSelect.value || null,
+          success_message: successInput.value.trim(),
+          updated_at: new Date().toISOString()
+        };
+        const errors = model.validateDefinition(definition);
+        if (errors.length) {
+          showStatus(statusEl, errors.join(' '), true);
+          return;
+        }
+        definition.fields = model.normalizeFields(definition.fields);
+        ctx.setButtonBusy(saveButton, true, '儲存中');
+        const query = existing
+          ? supabase().from('forms').update(definition).eq('id', existing.id)
+          : supabase().from('forms').insert({
+            ...definition, created_by: ctx.activeUser?.id || null
+          });
+        const { error } = await query;
+        ctx.setButtonBusy(saveButton, false, '儲存表單');
+        if (error) {
+          fail(error, error.code === '23505'
+            ? '網址代稱已被其他表單使用，請換一個。' : undefined);
+          return;
+        }
+        editingId = null;
+        showStatus(statusEl, definition.status === 'published'
+          ? '表單已儲存並發布，公開頁可開始填寫。' : '表單已儲存。');
+        loadAll();
+      });
+      bodyEl.append(formEl);
+    }
+
+    // ---------- 收件匣 ----------
+    async function openInbox(formId) {
+      inboxFormId = formId;
+      inboxStatus = 'all';
+      selectedSubmission = null;
+      await loadSubmissions();
+    }
+
+    async function loadSubmissions() {
+      showStatus(statusEl, '收件載入中。');
+      let query = supabase().from('form_submissions').select(SUBMISSION_COLUMNS)
+        .eq('form_id', inboxFormId)
+        .order('submitted_at', { ascending: false }).limit(500);
+      if (inboxStatus !== 'all') query = query.eq('status', inboxStatus);
+      const { data, error } = await query;
+      if (error) return fail(error, '無法載入收件，請稍後重試。');
+      submissions = data || [];
+      statusEl.hidden = true;
+      render();
+    }
+
+    function answerText(value) {
+      return Array.isArray(value) ? value.join('、') : String(value ?? '');
+    }
+
+    function renderInbox() {
+      const form = forms.find(item => item.id === inboxFormId);
+      if (!form) { inboxFormId = null; return renderList(); }
+      const fields = model.normalizeFields(form.fields);
+      const toolbar = el('div', '', 'admin-forms-toolbar');
+      const filter = select(
+        [['all', '全部狀態'],
+          ...model.SUBMISSION_STATUSES.map(status => [status, model.SUBMISSION_STATUS_LABELS[status]])],
+        inboxStatus);
+      filter.setAttribute('aria-label', '依狀態篩選收件');
+      filter.addEventListener('change', () => {
+        inboxStatus = filter.value;
+        selectedSubmission = null;
+        loadSubmissions();
+      });
+      toolbar.append(
+        Button({
+          label: '回到清單',
+          onClick: () => { inboxFormId = null; loadAll(); }
+        }),
+        labelled('狀態篩選', filter),
+        Button({
+          label: '匯出 CSV',
+          onClick: () => {
+            const csv = '\uFEFF' + model.submissionsToCsv(fields, submissions);
+            const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `${form.slug}-submissions.csv`;
+            link.click();
+            URL.revokeObjectURL(url);
+          }
+        })
+      );
+      bodyEl.append(el('h3', `收件匣：${form.title}`), toolbar);
+      if (!submissions.length) {
+        bodyEl.append(emptyState({
+          message: '這個狀態目前沒有收件。',
+          hint: form.status === 'published'
+            ? '公開連結分享出去後，送出的表單會出現在這裡。'
+            : '表單尚未發布，公開頁還不能填寫；先到編輯把狀態改為已發布。'
+        }));
+        return;
+      }
+      const list = el('div', '', 'admin-forms-list');
+      submissions.forEach(submission => {
+        const firstAnswer = fields.length ? answerText(submission.answers?.[fields[0].key]) : '';
+        const card = el('article', '', 'admin-forms-card');
+        const head = el('div', '', 'admin-forms-card-head');
+        head.append(el('h4', firstAnswer || '（未填第一欄）'));
+        head.append(el('span', model.SUBMISSION_STATUS_LABELS[submission.status] || submission.status,
+          `admin-forms-badge is-${submission.status}`));
+        card.append(head, el('p',
+          new Date(submission.submitted_at).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei' }),
+          'admin-muted'));
+        const detailButton = Button({
+          label: selectedSubmission?.id === submission.id ? '收合詳情' : '查看詳情',
+          onClick: () => {
+            selectedSubmission = selectedSubmission?.id === submission.id ? null : submission;
+            render();
+          }
+        });
+        card.append(detailButton);
+        if (selectedSubmission?.id === submission.id) {
+          card.append(submissionDetail(form, fields, submission));
+        }
+        list.append(card);
+      });
+      bodyEl.append(list);
+    }
+
+    function submissionDetail(form, fields, submission) {
+      const box = el('div', '', 'admin-forms-detail');
+      const pairs = fields.map(field => [field.label, answerText(submission.answers?.[field.key])]);
+      // 已改版欄位留下的舊答案也顯示，不遺失收件內容。
+      Object.entries(submission.answers || {}).forEach(([key, value]) => {
+        if (!fields.some(field => field.key === key)) pairs.push([key, answerText(value)]);
+      });
+      box.append(global.AdminUI.definitionList(pairs, 'admin-forms-defs'));
+      const statusSelect = select(
+        model.SUBMISSION_STATUSES.map(status => [status, model.SUBMISSION_STATUS_LABELS[status]]),
+        submission.status);
+      statusSelect.setAttribute('aria-label', '更新收件狀態');
+      const updateButton = Button({
+        label: '更新狀態', variant: 'primary',
+        onClick: async () => {
+          ctx.setButtonBusy(updateButton, true, '更新中');
+          const { error } = await supabase().from('form_submissions')
+            .update({ status: statusSelect.value, updated_at: new Date().toISOString() })
+            .eq('id', submission.id);
+          ctx.setButtonBusy(updateButton, false, '更新狀態');
+          if (error) return fail(error);
+          showStatus(statusEl, '收件狀態已更新。');
+          selectedSubmission = null;
+          loadSubmissions();
+        }
+      });
+      const actions = el('div', '', 'admin-forms-actions');
+      actions.append(labelled('處理狀態', statusSelect), updateButton);
+      box.append(actions);
+      return box;
+    }
+
+    document.addEventListener('staff-profile-ready', event => {
+      const profile = event.detail;
+      canManage = Boolean(profile)
+        && global.StaffAccess.canAccess(profile, 'site_content.manage');
+      if (!canManage) {
+        forms = [];
+        submissions = [];
+        bodyEl.replaceChildren();
+        return;
+      }
+      loadAll();
+    });
+    document.getElementById('admin-tab-forms')?.addEventListener('click', () => {
+      if (canManage && editingId === null && !inboxFormId) loadAll();
+    });
+
+    ctx.formsPanel = { loadAll };
+  }
+
+  global.AdminForms = { register };
+})(window);

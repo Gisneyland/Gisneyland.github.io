@@ -12,10 +12,10 @@ test('phase2: nav grouped and renamed, ids and permission hooks unchanged', () =
     .map(m => ({ id: m[1], group: m[2], aria: m[3], label: m[4] }));
   // Structure phase 1 merged finance/volunteer into single entries
   // with subtabs (see admin-structure-panels.test.cjs).
-  assert.equal(tabs.length, 7);
+  assert.equal(tabs.length, 8);
   assert.deepEqual(tabs.map(t => [t.group, t.label]), [
     ['篩檢業務', '篩檢分析'], ['篩檢業務', '試劑庫存'], ['篩檢業務', '簽到與文件'],
-    ['內容活動', '新聞與活動'],
+    ['內容活動', '新聞與活動'], ['內容活動', '表單管理'],
     ['財務總務', '財務總務'],
     ['人員志工', '志工'],
     ['系統設定', '設定']

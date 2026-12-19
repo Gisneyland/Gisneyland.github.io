@@ -25,6 +25,7 @@ hash（`#cash-ledger`、`#admin-panel-pos`、`#admin-tab-center`、
 | 篩檢業務 | 試劑庫存 | admin-panel-inventory | 到貨入庫、報廢/更正、批次可用量 | inventory.manage |
 | 篩檢業務 | 簽到與文件 | admin-panel-attendance | 簽到入口 QR、簽到紀錄、衛生局文件 | site_content.manage |
 | 內容活動 | 新聞與活動 | admin-panel-content | 新聞/活動新增、編輯、上下架 | site_content.manage |
+| 內容活動 | 表單管理 | admin-panel-forms | 公開表單建立/發布、收件匣、CSV 匯出（見 docs/form-management.md） | site_content.manage |
 | 財務總務 | 現金與付款紀錄（原「收款與對帳」） | admin-panel-payments | 現金登記、日結、LINE Pay 訂單查詢 | 現金/會計權限 |
 | 財務總務 | 義賣收銀（原「收銀」） | admin-panel-pos | 義賣開班、結帳、結班 | 現金權限 |
 | 財務總務 | 差異與月結（原「對帳」） | admin-panel-reconciliation | 差異簽註、月報/月結、庫存盤點 | 管理員或 inventory.manage |

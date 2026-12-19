@@ -1,0 +1,106 @@
+/* 表單管理面板（內容活動分組）：只用 admin-tokens 變數，手機優先。 */
+.admin-forms-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2, 0.5rem);
+  align-items: end;
+  margin-bottom: var(--space-3, 0.75rem);
+}
+.admin-forms-list {
+  display: grid;
+  gap: var(--space-3, 0.75rem);
+}
+.admin-forms-card {
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius, 12px);
+  padding: var(--card-padding, 1rem);
+  background: var(--surface);
+  min-width: 0;
+}
+.admin-forms-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2, 0.5rem);
+  align-items: center;
+  justify-content: space-between;
+}
+.admin-forms-card-head h3,
+.admin-forms-card-head h4 { margin: 0; overflow-wrap: anywhere; }
+.admin-forms-badge {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.1rem 0.6rem;
+  font-size: var(--text-sm, 0.875rem);
+  background: var(--badge-info-bg-soft, var(--surface-muted));
+  color: var(--badge-info-text, var(--text));
+  white-space: nowrap;
+}
+.admin-forms-badge.is-published,
+.admin-forms-badge.is-done {
+  background: var(--badge-success-bg, var(--surface-muted));
+}
+.admin-forms-badge.is-draft,
+.admin-forms-badge.is-new {
+  background: var(--badge-pending-bg, var(--surface-muted));
+  color: var(--badge-pending-text, var(--text));
+}
+.admin-forms-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2, 0.5rem);
+  align-items: end;
+  margin-top: var(--space-2, 0.5rem);
+}
+.admin-forms-actions .admin-button { min-height: 44px; }
+.admin-forms-editor {
+  display: grid;
+  gap: var(--space-3, 0.75rem);
+  max-width: 44rem;
+}
+.admin-forms-label {
+  display: grid;
+  gap: 0.25rem;
+  font-weight: 600;
+  min-width: 0;
+}
+.admin-forms-label input,
+.admin-forms-label select,
+.admin-forms-label textarea {
+  min-height: 44px;
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.5rem 0.75rem;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 400;
+}
+.admin-forms-fields {
+  display: grid;
+  gap: var(--space-3, 0.75rem);
+}
+.admin-forms-field-row {
+  display: grid;
+  gap: var(--space-2, 0.5rem);
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius, 12px);
+  padding: var(--card-padding, 1rem);
+  margin: 0;
+  min-width: 0;
+}
+.admin-forms-check {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+}
+.admin-forms-check input { width: 1.25rem; height: 1.25rem; }
+.admin-forms-detail { margin-top: var(--space-3, 0.75rem); }
+.admin-forms-defs { overflow-wrap: anywhere; }
+@media (min-width: 720px) {
+  .admin-forms-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .admin-forms-field-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

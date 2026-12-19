@@ -1,0 +1,2 @@
+-- Superseded: form management migration renumbered to 202612190002_form_management.sql
+-- (202612190001 was taken by commerce settings, PR #95). Intentionally no-op.

@@ -145,6 +145,10 @@ permalink: /admin/
         <span class="material-icons notranslate" translate="no" aria-hidden="true">campaign</span>
         <span class="admin-tab-label"><span class="admin-tab-label-full">新聞與活動</span><span class="admin-tab-label-short" aria-hidden="true">新聞活動</span></span>
       </button>
+      <button id="admin-tab-forms" class="admin-tab" data-nav-group="內容活動" type="button" role="tab" aria-label="表單管理" aria-selected="false" aria-controls="admin-panel-forms" tabindex="-1" hidden>
+        <span class="material-icons notranslate" translate="no" aria-hidden="true">dynamic_form</span>
+        <span class="admin-tab-label">表單管理</span>
+      </button>
       <button id="admin-tab-finance" class="admin-tab" data-nav-group="財務總務" type="button" role="tab" aria-label="財務總務" aria-selected="false" aria-controls="admin-panel-finance" tabindex="-1" hidden>
         <span class="material-icons notranslate" translate="no" aria-hidden="true">payments</span>
         <span class="admin-tab-label">財務總務</span>
@@ -737,6 +741,12 @@ permalink: /admin/
       </details>
       </section>
     {% endcapture %}
+    <section id="admin-panel-forms" class="admin-tab-panel" role="tabpanel" aria-labelledby="admin-tab-forms" tabindex="0" hidden>
+      <div class="admin-panel-header"><div class="admin-panel-header-text"><h2>表單管理</h2><p class="admin-panel-description">建立公開表單（諮詢、團體、志工、參訪、活動報名），發布後民眾在 /forms/ 填寫，收件回到這裡處理。</p></div></div>
+      <section class="admin-panel" aria-label="表單管理">
+        <div id="admin-forms-root"></div>
+      </section>
+    </section>
     <section id="admin-panel-finance" class="admin-tab-panel" role="tabpanel" aria-labelledby="admin-tab-finance" tabindex="0" hidden>
       <div class="admin-panel-header"><div class="admin-panel-header-text"><h2>財務總務</h2><p class="admin-panel-description">現金、義賣、差異月結、總務主檔與捐款義賣設定都在這裡，用下方子分頁切換；只會看到你有權限的功能。</p></div></div>
       <div class="admin-subtabs" role="tablist" aria-label="財務總務子功能">
