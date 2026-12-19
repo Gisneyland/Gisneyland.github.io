@@ -49,11 +49,14 @@ function fixture({ lots = [lotRow(1)], movements = [] } = {}) {
         select(columns) { call.columns = columns; return this; },
         order(column, { ascending = true } = {}) { call.sort.push([column, ascending]); return this; },
         limit(size) { call.size = size; return this; },
+        range(from, to) { call.offset = from; call.size = to - from + 1; return this; },
+        in(column, values) { call.filters.push(['in', column, values]); return this; },
         or(value) { call.cursor = value; return this; },
         then(resolve, reject) {
           calls.push(call);
           const rows = (table === 'screening_stock_lots' ? lots : movements).filter(row => {
             if (!call.filters.every(([op, column, value]) => {
+              if (op === 'in') return value.includes(row[column]);
               if (op === 'eq') return row[column] === value;
               if (op === 'gt') return row[column] > value;
               if (op === 'gte') return Date.parse(row[column]) >= Date.parse(value);
@@ -67,7 +70,7 @@ function fixture({ lots = [lotRow(1)], movements = [] } = {}) {
               if (a[column] !== b[column]) return (a[column] < b[column] ? -1 : 1) * (ascending ? 1 : -1);
             }
             return 0;
-          }).slice(0, call.size);
+          }).slice(call.offset || 0, (call.offset || 0) + call.size);
           const result = { data: rows };
           return Promise.resolve(client.intercept?.(call, result) ?? result).then(resolve, reject);
         }
@@ -116,7 +119,7 @@ test('inventory stays permission-gated and aggregates all batches without date-f
   assert.equal(batches.length, 501);
   assert.match(batches.find(row => row.includes('LOT-501')), /採購單PO-1供應商發票INV-1/);
   assert.deepEqual(inventory.calls.filter(c => c.table === 'screening_stock_lots').map(c => c.filters),
-    [[], [['gt', 'id', uuid(500)]]]);
+    [[['gt', 'available', 0]], [['gt', 'available', 0], ['gt', 'id', uuid(500)]]]);
   const [start] = descendants(inventory.panel, 'input').filter(input => input.type === 'date');
   change(start, '2026-12-06');
   await tick();
@@ -139,13 +142,13 @@ test('Taipei date filters include the entire end day, combine with batch, and ca
   });
   inventory.profile('inventory.manage');
   await tick();
-  assert.deepEqual(inventory.lists()[2].map(delta), [-5, -3, -1, -2, -4]);
-  assert.match(inventory.lists()[2][0], /可用2/);
+  assert.deepEqual(inventory.lists()[3].map(delta), [-5, -3, -1, -2, -4]);
+  assert.match(inventory.lists()[3][0], /可用2/);
   const [start, end] = descendants(inventory.panel, 'input').filter(input => input.type === 'date');
   const batch = descendants(inventory.panel, 'select').at(-1);
   change(start, '2026-12-06');
   await tick();
-  assert.deepEqual(inventory.lists()[2].map(delta), [-5, -3, -1, -2]);
+  assert.deepEqual(inventory.lists()[3].map(delta), [-5, -3, -1, -2]);
   change(end, '2026-12-06');
   change(batch, uuid(1));
   await tick();
@@ -153,20 +156,20 @@ test('Taipei date filters include the entire end day, combine with batch, and ca
     ['eq', 'lot_id', uuid(1)], ['gte', 'created_at', '2026-12-05T16:00:00.000Z'],
     ['lt', 'created_at', '2026-12-06T16:00:00.000Z']
   ]);
-  assert.deepEqual(inventory.lists()[2].map(delta), [-1, -2]);
+  assert.deepEqual(inventory.lists()[3].map(delta), [-1, -2]);
   const count = inventory.moves().length;
   change(start, '2026-12-07');
   await tick();
   assert.equal(inventory.moves().length, count);
-  assert.deepEqual(inventory.lists()[2], []);
+  assert.deepEqual(inventory.lists()[3], []);
   assert.equal(inventory.buttons('下一頁').disabled, true);
   inventory.buttons('清除日期').fire('click');
   await tick();
   assert.equal(batch.value, uuid(1));
-  assert.deepEqual(inventory.lists()[2].map(delta), [-5, -1, -2, -4]);
+  assert.deepEqual(inventory.lists()[3].map(delta), [-5, -1, -2, -4]);
   change(end, '2026-12-06');
   await tick();
-  assert.deepEqual(inventory.lists()[2].map(delta), [-1, -2, -4]);
+  assert.deepEqual(inventory.lists()[3].map(delta), [-1, -2, -4]);
 });
 
 test('timestamp/UUID cursor keeps pages stable across timestamp ties and new arrivals', async () => {
@@ -176,7 +179,7 @@ test('timestamp/UUID cursor keeps pages stable across timestamp ties and new arr
   const inventory = fixture({ movements: rows });
   inventory.profile('inventory.manage');
   await tick();
-  const first = inventory.lists()[2].map(delta);
+  const first = inventory.lists()[3].map(delta);
   assert.deepEqual(first, [-1, ...Array.from({ length: 49 }, (_, i) => i - 53)]);
   assert.deepEqual(inventory.moves()[0].sort, [['created_at', false], ['id', false]]);
   assert.equal(inventory.buttons('上一頁').disabled, true);
@@ -187,13 +190,13 @@ test('timestamp/UUID cursor keeps pages stable across timestamp ties and new arr
   await tick();
   assert.equal(inventory.moves().length, 2);
   assert.equal(inventory.moves()[1].cursor, `created_at.lt.${time},and(created_at.eq.${time},id.lt.${uuid(5)})`);
-  assert.deepEqual(inventory.lists()[2].map(delta), [-4, -3, -2, -999]);
+  assert.deepEqual(inventory.lists()[3].map(delta), [-4, -3, -2, -999]);
   assert.equal(inventory.buttons('下一頁').disabled, true);
   inventory.buttons('上一頁').fire('click');
-  assert.deepEqual(inventory.lists()[2].map(delta), first);
+  assert.deepEqual(inventory.lists()[3].map(delta), first);
   inventory.buttons('更新庫存').fire('click');
   await tick();
-  assert.equal(delta(inventory.lists()[2][0]), -888);
+  assert.equal(delta(inventory.lists()[3][0]), -888);
   assert.equal(inventory.buttons('上一頁').disabled, true);
 });
 
@@ -204,7 +207,7 @@ test('superseded and signed-out reads cannot restore stale rows or change pagina
   const staleLots = defer();
   inventory.client.intercept = call => {
     if (call.cursor) return stalePage.promise;
-    if (call.table === 'screening_stock_lots' && !call.filters.length && inventory.calls.length === 1) return staleLots.promise;
+    if (call.table === 'screening_stock_lots' && call.filters.length === 1 && inventory.calls.length === 1) return staleLots.promise;
   };
   inventory.profile('inventory.manage');
   await tick();
@@ -214,14 +217,15 @@ test('superseded and signed-out reads cannot restore stale rows or change pagina
   await tick();
   stalePage.resolve({ data: [movement(1, at)] });
   await tick();
-  assert.deepEqual(inventory.lists()[2], []);
+  assert.deepEqual(inventory.lists()[3], []);
   assert.equal(inventory.buttons('上一頁').disabled, true);
   assert.equal(inventory.buttons('下一頁').disabled, true);
   inventory.signOut();
   staleLots.resolve({ data: Array.from({ length: 500 }, (_, i) => lotRow(i + 1)) });
   await tick();
   assert.deepEqual(inventory.panel.children, []);
-  assert.equal(inventory.calls.filter(call => call.table === 'screening_stock_lots').length, 1);
+  // 有效批次主查詢＋異動頁缺標籤時的一次 lot_id 補撈（issue #109）。
+  assert.equal(inventory.calls.filter(call => call.table === 'screening_stock_lots').length, 2);
 });
 
 test('a failed next page keeps the current rows and can be retried', async () => {
@@ -229,17 +233,17 @@ test('a failed next page keeps the current rows and can be retried', async () =>
   const inventory = fixture({ movements: Array.from({ length: 51 }, (_, i) => movement(i + 1, at)) });
   inventory.profile('inventory.manage');
   await tick();
-  const first = inventory.lists()[2];
+  const first = inventory.lists()[3];
   inventory.client.intercept = call => call.cursor ? { error: new Error('request failed') } : undefined;
   inventory.buttons('下一頁').fire('click');
   await tick();
-  assert.deepEqual(inventory.lists()[2], first);
+  assert.deepEqual(inventory.lists()[3], first);
   assert.equal(inventory.buttons('上一頁').disabled, true);
   assert.equal(inventory.buttons('下一頁').disabled, false);
   inventory.client.intercept = null;
   inventory.buttons('下一頁').fire('click');
   await tick();
-  assert.deepEqual(inventory.lists()[2].map(delta), [-1]);
+  assert.deepEqual(inventory.lists()[3].map(delta), [-1]);
   assert.equal(inventory.buttons('下一頁').disabled, true);
 });
 

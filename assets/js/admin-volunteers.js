@@ -26,6 +26,8 @@
       importButton.addEventListener('click', () => root.AdminImport.open({
         kind: 'volunteer', db,
         groups: staffGroups.map(group => ({ id: group.id, label: group.label })),
+        // board 每組只先給 100 位成員（issue #109）；重複偵測以
+        // 已載入成員為準，後端邀請檢查仍是最終防線。
         memberPhones: staffGroups.flatMap(group =>
           (group.members || []).map(member => member.phone).filter(Boolean)),
         onDone: reload

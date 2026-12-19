@@ -59,8 +59,15 @@
     fetchOwn(userId, columns) {
       return client().from('admin_profiles').select(columns).eq('user_id', userId).maybeSingle();
     },
-    listRoster() {
-      return client().from('admin_profiles').select(PROFILE_COLUMNS.roster).order('nickname', { ascending: true });
+    // 人員名冊分頁（issue #109）：range＋exact count，呼叫端以
+    // 「載入更多」append，不再無上限全撈全渲染。nickname 可能重複，
+    // 以 user_id 作次序鍵讓分頁穩定不重不漏。
+    listRosterPage(offset, limit) {
+      return client().from('admin_profiles')
+        .select(PROFILE_COLUMNS.roster, { count: 'exact' })
+        .order('nickname', { ascending: true })
+        .order('user_id', { ascending: true })
+        .range(offset, offset + limit - 1);
     },
     update(userId, patch, returning) {
       return client().from('admin_profiles').update(patch).eq('user_id', userId).select(returning).maybeSingle();
