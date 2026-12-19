@@ -103,6 +103,7 @@ function buildNewsCard(record, cardClass) {
     const discussionBox = document.createElement('div');
     details.append(toggle, bodyBox, discussionBox);
     details.addEventListener('toggle', () => {
+      if (typeof SeoMeta !== 'undefined') { if (details.open) SeoMeta.update(record); else SeoMeta.reset(); }
       if (!details.open || bodyBox.hasChildNodes() || discussionBox.hasChildNodes()) return;
       if (record.body) RichContent.render(bodyBox, record.body, record.body_format);
       if (hasDiscussion) SocialDiscussion.render(discussionBox, record.discussion_urls);
@@ -815,6 +816,7 @@ function resolveContentUrl(value) {
 
 function renderEventDetails(container, record) {
   container.hidden = false;
+  if (typeof SeoMeta !== 'undefined') SeoMeta.update(record);
   document.getElementById('activity-event-title').textContent = record.is_cancelled ? `已取消：${record.title}` : record.title;
   document.getElementById('activity-event-date').textContent = formatManagedEventDates(record);
 
