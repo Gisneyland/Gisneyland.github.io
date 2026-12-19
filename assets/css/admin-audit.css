@@ -1,0 +1,166 @@
+/* 稽核軌跡 (issue #84): global query filters, record timeline, dialog.
+   Token colors only; every control keeps the 44px touch target. */
+.audit-filters {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+.audit-filter {
+  display: grid;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+.audit-filter select,
+.audit-filter input {
+  min-height: var(--touch-target);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--text-md);
+  box-sizing: border-box;
+  width: 100%;
+}
+.audit-filters .admin-button {
+  min-height: var(--touch-target);
+  align-self: end;
+}
+@media (min-width: 720px) {
+  .audit-filters {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1100px) {
+  .audit-filters {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+.audit-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 var(--space-4);
+  border-left: 2px solid var(--border);
+  display: grid;
+  gap: var(--space-3);
+}
+.audit-entry {
+  position: relative;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
+  overflow-wrap: anywhere;
+}
+.audit-entry::before {
+  content: "";
+  position: absolute;
+  left: calc(-1 * var(--space-4) - 5px);
+  top: var(--space-4);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--button-bg);
+}
+.audit-entry-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+.audit-entry-head time,
+.audit-actor {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+.audit-action {
+  border-radius: var(--radius-pill);
+  padding: 0 var(--space-2);
+  font-size: var(--text-xs);
+  line-height: 1.6;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+.audit-action.is-insert {
+  background: var(--status-success-bg);
+  color: var(--status-success-text);
+  border-color: var(--status-success-border);
+}
+.audit-action.is-delete {
+  background: var(--status-danger-bg);
+  color: var(--status-danger-text);
+  border-color: var(--status-danger-text);
+}
+.audit-action.is-update {
+  background: var(--status-warning-bg);
+  color: var(--status-warning-text);
+  border-color: var(--status-warning-text);
+}
+.audit-changes {
+  margin: var(--space-2) 0 0;
+  padding-left: var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--text);
+}
+.audit-results .admin-button,
+#audit-log > .admin-button {
+  min-height: var(--touch-target);
+  margin-top: var(--space-3);
+}
+
+.audit-history-button {
+  min-width: var(--touch-target);
+  min-height: var(--touch-target);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-muted);
+  cursor: pointer;
+  vertical-align: middle;
+}
+.audit-history-button:hover,
+.audit-history-button:focus-visible {
+  color: var(--text);
+  border-color: var(--focus);
+}
+
+.audit-dialog {
+  width: min(42rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+  padding: var(--space-4);
+  box-sizing: border-box;
+}
+.audit-dialog::backdrop {
+  background: var(--backdrop);
+}
+.audit-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+.audit-dialog-head h3 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.audit-dialog-close {
+  min-width: var(--touch-target);
+  min-height: var(--touch-target);
+  flex: none;
+}
+.audit-dialog-body {
+  overflow-y: auto;
+  max-height: calc(100dvh - 9rem);
+}

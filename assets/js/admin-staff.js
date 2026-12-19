@@ -211,6 +211,11 @@ document.addEventListener('DOMContentLoaded', () => {
       document.dispatchEvent(new CustomEvent('staff-profile-refresh'));
     });
     actionCell.append(saveButton);
+    // Permission-change timeline, administrators only (audit RLS gate).
+    if (activeProfile?.account_role === 'administrator' && window.AdminAudit) {
+      actionCell.append(window.AdminAudit.historyButton(
+        'admin_profiles', profile.user_id, profile.nickname || '工作人員'));
+    }
     row.append(actionCell);
     return window.AdminUI.labelCells(row, ['帳號', '申請狀態', '角色', '權限', '篩檢員編號']);
   }

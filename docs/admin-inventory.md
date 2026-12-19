@@ -32,7 +32,7 @@ hash（`#cash-ledger`、`#admin-panel-pos`、`#admin-tab-center`、
 | 財務總務 | 總務主檔（原「總務/總務中心」） | admin-panel-center | 帳戶、商品、規則、活動主檔 | 管理員/inventory/site_content |
 | 人員志工 | 志工管理（原「志工」） | admin-panel-volunteers | 組別、排班、邀請、勳章 | 已核准帳號（管理功能另限） |
 | 人員志工 | 我的志工 | admin-panel-my-volunteer | 我的排班、組別、服務紀錄 | 已核准帳號 |
-| 系統設定 | 設定 | admin-panel-settings | 帳號、付款方式、串接、排程、人員權限 | 已核准帳號 |
+| 系統設定 | 設定 | admin-panel-settings | 帳號、付款方式、串接、排程、人員權限、稽核紀錄 | 已核准帳號（稽核紀錄僅管理員） |
 
 ## 盤點發現的重疊與混淆（第 1 期盤點結論）
 
@@ -141,3 +141,16 @@ hash（`#cash-ledger`、`#admin-panel-pos`、`#admin-tab-center`、
 4. 表格手機卡片化（欄位 data-label）、深連結 hash 統一
    （目前僅 #cash-ledger 等少數捷徑）。
 5. 志工邀請待加入清單（需後端查詢邀請狀態，目前僅邀請當下提示）。
+
+## 稽核軌跡（issue #84）
+
+- `audit_log` 資料表＋trigger（migration `202612190003`）：財務帳戶、
+  會計科目、產品、類別、活動材料、付款方式、捐款與義賣設定、對帳規則、
+  人員權限、志工停用、現金收據、義賣銷售/班次、篩檢付款訂單、月結、
+  新聞活動、表單的重要欄位變更（新增/修改/刪除、舊值→新值、操作者、
+  時間）。只記重要欄位：個資（信箱/電話/姓名/篩檢員編號）、內文、備註、
+  交易編號不記錄，捐款帳號只留末四碼；只改未稽核欄位不寫紀錄。
+- RLS 僅管理員可讀（`is_center_administrator`），前端無寫入權限，
+  紀錄永久保留。UI：設定→「稽核紀錄」全域查詢（類型/動作/關鍵字/日期、
+  分頁載入），總務主檔與人員權限列有「變更紀錄」timeline 按鈕
+  （僅管理員顯示）。模組 `assets/js/admin-audit.js`＋`admin-audit.css`。
