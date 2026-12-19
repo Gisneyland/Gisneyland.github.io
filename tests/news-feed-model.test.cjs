@@ -57,7 +57,7 @@ test('news page opts into masonry; activity/home feeds untouched', () => {
   const home = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   assert.doesNotMatch(home, /data-news-masonry/);
   const css = fs.readFileSync(path.join(root, 'assets/css/style.css'), 'utf8');
-  assert.match(css, /\.news-masonry \{\s*columns: 3;/);
-  assert.match(css, /break-inside: avoid;/);
-  assert.match(css, /@media \(max-width: 640px\) \{\s*\.news-masonry \{ columns: 1; \}/);
+  assert.match(css, /\.news-masonry \{[^}]*display: grid;/);
+  assert.match(css, /\.news-card-summary \{[^}]*-webkit-line-clamp: 3;/);
+  assert.match(css, /@media \(max-width: 640px\) \{[^}]*\.news-masonry, \.news-skeletons \{ grid-template-columns: minmax\(0, 1fr\); \}/);
 });

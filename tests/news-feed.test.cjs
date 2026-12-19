@@ -12,7 +12,7 @@ function setup(result, occurrencePages = [], options = {}) {
     return {
       tag, children: [], dataset: {}, textContent: '', attributes: {}, listeners: {},
       append(...children) { this.children.push(...children); },
-      replaceChildren() { this.children = []; },
+      replaceChildren(...children) { this.children = [...children]; },
       setAttribute(name, value) { this.attributes[name] = value; },
       getAttribute(name) { return this.attributes[name]; },
       hasAttribute(name) { return name in this.attributes; },
@@ -23,15 +23,35 @@ function setup(result, occurrencePages = [], options = {}) {
   feed.dataset.cardClass = 'event-card';
   if (options.masonry) feed.setAttribute('data-news-masonry', '');
   const pageCalls = [];
-  const context = vm.createContext({
-    window: { questionnaireSupabase: { from: table => ({
-      select() { return this; }, eq() { return this; }, order() { return this; },
+  const queries = [];
+  const allRows = result.data || [];
+  function builder(table) {
+    const q = { table, columns: '', filters: [], rangeCall: null };
+    queries.push(q);
+    const self = {
+      select(columns) { q.columns = columns; return self; },
+      eq(column, value) { q.filters.push([column, value]); return self; },
+      or() { return self; },
+      order() { return self; },
       range(start, end) {
+        q.rangeCall = [start, end];
         pageCalls.push([start, end]);
-        return Promise.resolve({ data: occurrencePages[start / 500] || [], error: null });
+        if (table === 'site_content_occurrences') {
+          return Promise.resolve({ data: occurrencePages[start / 500] || [], error: null });
+        }
+        if (result.error) return Promise.resolve(result);
+        let rows = allRows;
+        const category = q.filters.find(([column]) => column === 'category')?.[1];
+        if (category) rows = rows.filter(row => (row.category || '最新消息') === category);
+        return Promise.resolve({ data: rows.slice(start, end + 1), error: null, count: rows.length });
       },
+      maybeSingle() { return Promise.resolve({ data: { body: '全文', body_format: 'markdown' }, error: null }); },
       then(resolve, reject) { return Promise.resolve(result).then(resolve, reject); }
-    }) } },
+    };
+    return self;
+  }
+  const context = vm.createContext({
+    window: { questionnaireSupabase: { from: builder } },
     document: {
       addEventListener() {},
       querySelectorAll: () => [feed],
@@ -41,7 +61,7 @@ function setup(result, occurrencePages = [], options = {}) {
     NewsFeedModel: require('../assets/js/news-feed-model.js')
   });
   vm.runInContext(source, context);
-  return { context, feed, pageCalls };
+  return { context, feed, pageCalls, queries };
 }
 
 test('managed news has no build-time sample articles on either public page', () => {
@@ -112,29 +132,68 @@ test('media-only rich event details remain visible', () => {
   assert.equal(elements.get('activity-event-summary').hidden, false);
 });
 
-test('masonry feed batches 24 at a time and filters by category', async () => {
+test('news feed pages light columns, appends batches, and collapses chips', async () => {
+  const categories = ['外展篩檢', '媒體報導', '活動公告', '課程講座', '月刊刊物', '友善醫療', '其他公告'];
   const data = Array.from({ length: 30 }, (_, i) => ({
-    category: i < 10 ? '外展篩檢' : '媒體報導',
+    id: `n${i}`,
+    category: i < 10 ? '外展篩檢' : i < 20 ? '媒體報導' : categories[2 + (i % 5)],
     title: `新聞 ${i}`, summary: '摘要', published_at: '2026-12-01T17:40:00+08:00'
   }));
-  const { context, feed } = setup({ data, error: null }, [], { masonry: true });
+  const { context, feed, queries } = setup({ data, error: null }, [], { masonry: true });
   await vm.runInContext('loadManagedNews()', context);
+  await new Promise(resolve => setImmediate(resolve));
   const [filterBar, grid, footer] = feed.children;
   assert.equal(grid.children.length, 24);
   assert.equal(footer.children[0].textContent, '已顯示 24 / 共 30 篇');
   assert.equal(footer.children[1].hidden, false);
-  // Card shows tag, date, title, summary.
-  assert.equal(grid.children[0].children[1].textContent, '2026年12月1日');
-  footer.children[1].listeners.click();
+  assert.equal(grid.children[0].children[2].textContent, '新聞 0');
+  // List query is light (no body) and ranged; counts query is category-only.
+  const pageQuery = queries.find(q => q.columns.includes('title'));
+  assert.doesNotMatch(pageQuery.columns, /\bbody\b/);
+  assert.deepEqual(pageQuery.rangeCall, [0, 23]);
+  assert.ok(queries.some(q => q.columns === 'category'));
+  // Append keeps existing card nodes (expanded state/scroll preserved).
+  const firstCard = grid.children[0];
+  await footer.children[1].listeners.click();
+  await new Promise(resolve => setImmediate(resolve));
   assert.equal(grid.children.length, 30);
+  assert.equal(grid.children[0], firstCard);
   assert.equal(footer.children[0].textContent, '已顯示 30 / 共 30 篇');
   assert.equal(footer.children[1].hidden, true);
-  // Chips: 全部 / 外展篩檢（10）/ 媒體報導（20）; filtering resets the batch.
-  assert.deepEqual(filterBar.children.map(chip => chip.textContent),
-    ['全部（30）', '外展篩檢（10）', '媒體報導（20）']);
+  // Chips sorted by count; beyond top 5 hidden behind 更多分類.
+  assert.equal(filterBar.children[0].textContent, '全部（30）');
+  assert.equal(filterBar.children[1].textContent, '外展篩檢（10）');
+  const moreChip = filterBar.children[filterBar.children.length - 1];
+  assert.equal(moreChip.textContent, '更多分類');
+  assert.ok(filterBar.children.some(chip => chip.hidden));
+  moreChip.listeners.click();
+  assert.ok(filterBar.children.every(chip => !chip.hidden));
+  // Filtering re-queries from page one.
   filterBar.children[1].listeners.click();
+  await new Promise(resolve => setImmediate(resolve));
   assert.equal(grid.children.length, 10);
   assert.equal(filterBar.children[1].getAttribute('aria-pressed'), 'true');
-  assert.equal(filterBar.children[0].getAttribute('aria-pressed'), 'false');
   assert.equal(footer.children[0].textContent, '已顯示 10 / 共 10 篇');
+});
+
+test('home news feed fetches only the latest six light rows', async () => {
+  const data = Array.from({ length: 20 }, (_, i) => ({
+    id: `n${i}`, category: '測試', title: `新聞 ${i}`, summary: '摘要'
+  }));
+  const { context, feed, queries } = setup({ data, error: null });
+  await vm.runInContext('loadManagedNews()', context);
+  assert.equal(feed.children.length, 6);
+  const pageQuery = queries.find(q => q.columns.includes('title'));
+  assert.deepEqual(pageQuery.rangeCall, [0, 5]);
+  assert.doesNotMatch(pageQuery.columns, /\bbody\b/);
+});
+
+test('news grid is equal-height CSS grid with clamped summary and skeletons', () => {
+  const css = fs.readFileSync(path.join(root, 'assets/css/style.css'), 'utf8');
+  assert.match(css, /\.news-masonry \{[^}]*display: grid/);
+  assert.doesNotMatch(css, /\.news-masonry \{[^}]*\n  columns:/);
+  assert.match(css, /\.news-card-summary \{[^}]*-webkit-line-clamp: 3/);
+  assert.match(css, /\.news-skeleton \{/);
+  assert.match(source, /IntersectionObserver/);
+  assert.match(source, /rootMargin: '600px 0px'/);
 });

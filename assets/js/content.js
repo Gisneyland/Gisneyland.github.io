@@ -44,23 +44,98 @@ async function fetchPublishedContent(contentType) {
   return records;
 }
 
+// News list queries stay light: no body column, one page at a time. The
+// full text is fetched per article only when its card is expanded.
+const NEWS_LIGHT_COLUMNS = 'id, title, category, summary, url, discussion_urls, published_at, created_at';
+const HOME_NEWS_LIMIT = 6;
+
+function newsQuery() {
+  if (!window.questionnaireSupabase) throw new Error('Content service is unavailable.');
+  return window.questionnaireSupabase.from('site_content');
+}
+
+async function fetchNewsPage(category, offset, limit) {
+  let query = newsQuery()
+    .select(NEWS_LIGHT_COLUMNS, { count: 'exact' })
+    .eq('content_type', 'news')
+    .eq('is_published', true);
+  if (category) {
+    // Records without a category are grouped under the default label.
+    query = category === '最新消息'
+      ? query.or('category.eq.最新消息,category.is.null,category.eq.')
+      : query.eq('category', category);
+  }
+  const { data, error, count } = await query
+    .order('published_at', { ascending: false })
+    .order('created_at', { ascending: false })
+    .range(offset, offset + limit - 1);
+  if (error) throw error;
+  return { records: data || [], total: typeof count === 'number' ? count : (data || []).length };
+}
+
+// Category counts need only the category column (one short string per post),
+// paged so the count stays correct beyond the API row limit.
+async function fetchNewsCategoryCounts() {
+  const rows = [];
+  for (let offset = 0; ; offset += 1000) {
+    const { data, error } = await newsQuery()
+      .select('category')
+      .eq('content_type', 'news')
+      .eq('is_published', true)
+      .range(offset, offset + 999);
+    if (error) throw error;
+    rows.push(...(data || []));
+    if (!data || data.length < 1000) break;
+  }
+  return rows;
+}
+
+async function fetchNewsBody(id) {
+  const { data, error } = await newsQuery()
+    .select('body, body_format')
+    .eq('id', id)
+    .eq('content_type', 'news')
+    .eq('is_published', true)
+    .maybeSingle();
+  if (error) throw error;
+  return data || { body: '', body_format: null };
+}
+
+function newsSkeleton(count) {
+  const wrap = document.createElement('div');
+  wrap.className = 'news-skeletons';
+  wrap.setAttribute('aria-hidden', 'true');
+  for (let i = 0; i < count; i += 1) {
+    const card = document.createElement('div');
+    card.className = 'news-skeleton';
+    wrap.append(card);
+  }
+  return wrap;
+}
+
 async function loadManagedNews() {
   const feeds = Array.from(document.querySelectorAll('[data-managed-news]'));
   if (!feeds.length) return;
-
-  try {
-    const records = await fetchPublishedContent('news');
-    feeds.forEach(feed => renderNewsFeed(feed, records));
-  } catch (error) {
-    feeds.forEach(feed => {
+  await Promise.all(feeds.map(async feed => {
+    const cardClass = feed.dataset.cardClass || 'news-card';
+    const isMasonry = typeof feed.hasAttribute === 'function'
+      && feed.hasAttribute('data-news-masonry') && typeof NewsFeedModel !== 'undefined';
+    feed.replaceChildren(newsSkeleton(isMasonry ? 6 : 3));
+    try {
+      if (isMasonry) await renderMasonryNewsFeed(feed, cardClass);
+      else {
+        const { records } = await fetchNewsPage('', 0, HOME_NEWS_LIMIT);
+        renderNewsFeed(feed, records);
+      }
+    } catch (error) {
       feed.replaceChildren();
       const status = document.createElement('p');
       status.className = 'content-feed-empty';
       status.textContent = '目前無法載入最新消息，請稍後再試。';
       feed.append(status);
-    });
-    console.warn('無法載入上架新聞。', error);
-  }
+      console.warn('無法載入上架新聞。', error);
+    }
+  }));
 }
 
 function contentPlainText(record) {
@@ -88,13 +163,15 @@ function buildNewsCard(record, cardClass) {
   }
 
   const title = document.createElement('h3');
+  title.className = 'news-card-title';
   title.textContent = record.title;
   const summary = document.createElement('p');
+  summary.className = 'news-card-summary';
   summary.textContent = record.summary;
   article.append(title, summary);
 
   const hasDiscussion = typeof SocialDiscussion !== 'undefined' && record.discussion_urls?.length;
-  if (((record.body && record.body.trim()) || hasDiscussion) && typeof RichContent !== 'undefined') {
+  if (typeof RichContent !== 'undefined' && (record.id || record.body || hasDiscussion)) {
     const details = document.createElement('details');
     details.className = 'rc-news-more';
     const toggle = document.createElement('summary');
@@ -102,11 +179,31 @@ function buildNewsCard(record, cardClass) {
     const bodyBox = document.createElement('div');
     const discussionBox = document.createElement('div');
     details.append(toggle, bodyBox, discussionBox);
-    details.addEventListener('toggle', () => {
+    let loading = false;
+    details.addEventListener('toggle', async () => {
       if (typeof SeoMeta !== 'undefined') { if (details.open) SeoMeta.update(record); else SeoMeta.reset(); }
-      if (!details.open || bodyBox.hasChildNodes() || discussionBox.hasChildNodes()) return;
-      if (record.body) RichContent.render(bodyBox, record.body, record.body_format);
-      if (hasDiscussion) SocialDiscussion.render(discussionBox, record.discussion_urls);
+      if (!details.open || loading || bodyBox.hasChildNodes() || discussionBox.hasChildNodes()) return;
+      loading = true;
+      try {
+        // List rows carry no body; fetch this article's full text on expand.
+        const full = record.body ? record : await fetchNewsBody(record.id);
+        if (full.body && full.body.trim()) RichContent.render(bodyBox, full.body, full.body_format);
+        if (hasDiscussion) SocialDiscussion.render(discussionBox, record.discussion_urls);
+        if (!bodyBox.hasChildNodes() && !discussionBox.hasChildNodes()) {
+          const empty = document.createElement('p');
+          empty.className = 'content-feed-empty';
+          empty.textContent = '這篇沒有更多內容。';
+          bodyBox.append(empty);
+        }
+      } catch (error) {
+        const failed = document.createElement('p');
+        failed.className = 'content-feed-empty';
+        failed.textContent = '詳情載入失敗，請收合後再展開一次。';
+        bodyBox.append(failed);
+        console.warn('無法載入新聞詳情。', error);
+      } finally {
+        loading = false;
+      }
     });
     article.append(details);
   }
@@ -128,19 +225,21 @@ function renderNewsFeed(feed, records) {
     feed.append(empty);
     return;
   }
-  if (typeof feed.hasAttribute === 'function' && feed.hasAttribute('data-news-masonry') && typeof NewsFeedModel !== 'undefined') {
-    renderMasonryNewsFeed(feed, records, cardClass);
-    return;
-  }
   records.forEach(record => feed.append(buildNewsCard(record, cardClass)));
 }
 
-// News page: category filter chips + masonry columns + batch loading, so
-// hundreds of migrated posts do not render as one endless single column.
-function renderMasonryNewsFeed(feed, records, cardClass) {
+// News page: category chips + equal-height grid + paged queries. The next
+// page is prefetched after each batch and appended (never rebuilding cards
+// already on screen) when the footer nears the viewport or on button click.
+async function renderMasonryNewsFeed(feed, cardClass) {
   const model = NewsFeedModel;
+  const pageSize = model.PAGE_SIZE;
   let activeCategory = model.ALL_CATEGORY;
-  let shown = model.PAGE_SIZE;
+  let shown = 0;
+  let total = 0;
+  let loading = false;
+  let prefetched = null;
+  let generation = 0;
 
   const filterBar = document.createElement('div');
   filterBar.className = 'news-filter-bar';
@@ -148,7 +247,7 @@ function renderMasonryNewsFeed(feed, records, cardClass) {
   filterBar.setAttribute('aria-label', '依分類篩選新聞');
 
   const grid = document.createElement('div');
-  grid.className = 'news-masonry';
+  grid.className = 'news-grid news-masonry';
 
   const footer = document.createElement('div');
   footer.className = 'news-feed-footer';
@@ -161,49 +260,119 @@ function renderMasonryNewsFeed(feed, records, cardClass) {
   moreButton.textContent = '載入更多';
   footer.append(status, moreButton);
 
+  feed.replaceChildren(filterBar, grid, footer);
+
   const chips = [];
-  const addChip = (category, label, count) => {
+  const addChip = (category, label, count, hidden) => {
     const chip = document.createElement('button');
     chip.type = 'button';
     chip.className = 'news-filter-chip';
     chip.textContent = `${label}（${count}）`;
+    chip.hidden = Boolean(hidden);
     chip.setAttribute('aria-pressed', String(category === activeCategory));
     chip.addEventListener('click', () => {
+      if (category === activeCategory) return;
       activeCategory = category;
-      shown = model.PAGE_SIZE;
       chips.forEach(item => item.chip.setAttribute('aria-pressed', String(item.category === activeCategory)));
-      renderBatch();
+      resetAndLoad();
     });
     chips.push({ category, chip });
     filterBar.append(chip);
+    return chip;
   };
-  addChip(model.ALL_CATEGORY, '全部', records.length);
-  model.categoriesWithCounts(records).forEach(({ category, count }) => addChip(category, category, count));
 
-  function renderBatch() {
-    const filtered = model.filterByCategory(records, activeCategory);
-    const visible = model.pageSlice(filtered, shown);
-    grid.replaceChildren();
-    if (!visible.length) {
-      const empty = document.createElement('p');
-      empty.className = 'content-feed-empty';
-      empty.textContent = '這個分類目前沒有新聞。';
-      grid.append(empty);
-    } else {
-      visible.forEach(record => grid.append(buildNewsCard(record, cardClass)));
-    }
-    status.textContent = `已顯示 ${visible.length} / 共 ${filtered.length} 篇`;
-    moreButton.hidden = visible.length >= filtered.length;
+  function updateFooter() {
+    status.textContent = total ? `已顯示 ${shown} / 共 ${total} 篇` : '';
+    moreButton.hidden = shown >= total;
+    moreButton.disabled = loading;
   }
 
-  moreButton.addEventListener('click', () => {
-    const total = model.filterByCategory(records, activeCategory).length;
-    shown = model.nextShown(shown, total);
-    renderBatch();
-  });
+  function prefetchNext() {
+    if (shown >= total || prefetched) return;
+    const gen = generation;
+    const category = activeCategory;
+    const offset = shown;
+    prefetched = fetchNewsPage(category, offset, pageSize)
+      .then(page => (gen === generation ? page : null))
+      .catch(() => null);
+  }
 
-  feed.append(filterBar, grid, footer);
-  renderBatch();
+  async function loadNext() {
+    if (loading || (shown > 0 && shown >= total)) return;
+    loading = true;
+    updateFooter();
+    const gen = generation;
+    try {
+      const page = prefetched ? await prefetched : await fetchNewsPage(activeCategory, shown, pageSize);
+      prefetched = null;
+      if (gen !== generation || !page) return;
+      total = page.total;
+      if (!page.records.length && shown === 0) {
+        const empty = document.createElement('p');
+        empty.className = 'content-feed-empty';
+        empty.textContent = '這個分類目前沒有新聞。';
+        grid.replaceChildren(empty);
+      } else {
+        if (shown === 0) grid.replaceChildren();
+        page.records.forEach(record => grid.append(buildNewsCard(record, cardClass)));
+        shown += page.records.length;
+      }
+    } finally {
+      if (gen === generation) {
+        loading = false;
+        updateFooter();
+        prefetchNext();
+      }
+    }
+  }
+
+  function resetAndLoad() {
+    generation += 1;
+    shown = 0;
+    total = 0;
+    prefetched = null;
+    loading = false;
+    grid.replaceChildren(newsSkeleton(6));
+    updateFooter();
+    loadNext().catch(error => {
+      grid.replaceChildren();
+      const failed = document.createElement('p');
+      failed.className = 'content-feed-empty';
+      failed.textContent = '目前無法載入最新消息，請稍後再試。';
+      grid.append(failed);
+      console.warn('無法載入上架新聞。', error);
+    });
+  }
+
+  moreButton.addEventListener('click', loadNext);
+  if (typeof IntersectionObserver !== 'undefined') {
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) loadNext();
+    }, { rootMargin: '600px 0px' });
+    observer.observe(footer);
+  }
+
+  const categoryRows = await fetchNewsCategoryCounts();
+  const counts = model.categoriesWithCounts(categoryRows)
+    .sort((a, b) => b.count - a.count);
+  addChip(model.ALL_CATEGORY, '全部', categoryRows.length, false);
+  counts.forEach(({ category, count }, index) => addChip(category, category, count, index >= 5));
+  if (counts.length > 5) {
+    const more = document.createElement('button');
+    more.type = 'button';
+    more.className = 'news-filter-chip news-filter-more';
+    more.textContent = '更多分類';
+    more.setAttribute('aria-expanded', 'false');
+    more.addEventListener('click', () => {
+      const expanded = more.getAttribute('aria-expanded') === 'true';
+      chips.forEach((item, index) => { if (index > 5) item.chip.hidden = expanded; });
+      more.setAttribute('aria-expanded', String(!expanded));
+      more.textContent = expanded ? '更多分類' : '收合分類';
+    });
+    filterBar.append(more);
+  }
+
+  resetAndLoad();
 }
 
 // The feed can take several seconds on a cold start; share one in-flight
