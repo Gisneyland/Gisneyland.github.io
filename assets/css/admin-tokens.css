@@ -20,6 +20,11 @@
   --radius-md: 0.5rem;
   --radius-pill: 999px;
   --touch-target: 2.75rem; /* 44px minimum touch target */
+  /* Height of the fixed mobile bottom nav (0 on desktop, where the nav
+     is a left rail). Set in admin-overrides.css next to the nav rules;
+     sticky bars (batch / POS) offset by this token instead of guessing
+     the nav height, so they never slide underneath it (issue #109). */
+  --admin-bottom-nav-height: 0rem;
   /* Palette (moved from admin.css in phase 3; overrides style.css). */
   --page-bg: #eef3f1;
   --surface: #ffffff;

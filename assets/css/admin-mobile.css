@@ -33,7 +33,7 @@
 
 @media (max-width: 899.98px) {
   /* POS sticky bar must clear the bottom navigation. */
-  .pos-bar { bottom: calc(3.6rem + env(safe-area-inset-bottom, 0px)); z-index: 5; }
+  .pos-bar { bottom: calc(var(--admin-bottom-nav-height, 0rem) + var(--space-2)); z-index: 5; }
 }
 
 @media (max-width: 640px) {
