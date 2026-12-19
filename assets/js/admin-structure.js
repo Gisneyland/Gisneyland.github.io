@@ -11,7 +11,7 @@
   const GROUPS = {
     finance: {
       tab: 'admin-tab-finance',
-      subs: ['payments', 'pos', 'reconciliation', 'center']
+      subs: ['payments', 'pos', 'reconciliation', 'center', 'commerce']
     },
     volunteer: {
       tab: 'admin-tab-volunteer',
@@ -28,6 +28,7 @@
     pos: { group: 'finance', sub: 'pos' },
     reconciliation: { group: 'finance', sub: 'reconciliation' },
     center: { group: 'finance', sub: 'center' },
+    commerce: { group: 'finance', sub: 'commerce' },
     volunteers: { group: 'volunteer', sub: 'volunteers' },
     'my-volunteer': { group: 'volunteer', sub: 'my-volunteer' },
     finance: { group: 'finance', sub: null },
