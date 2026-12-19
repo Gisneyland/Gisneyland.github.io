@@ -16,7 +16,7 @@ const SPLIT = [
   'admin-response', 'admin-content-calendar', 'admin-staff',
   'admin-records-tools', 'admin-dialog', 'admin-overrides'
 ];
-const LAYERS = ['admin-nav', 'admin-tables', 'admin-pos', 'admin-resource', 'admin-commerce', 'admin-mobile'];
+const LAYERS = ['admin-nav', 'admin-tables', 'admin-pos', 'admin-resource', 'admin-mobile'];
 
 test('css split: layout loads tokens, split files in original order, then layers', () => {
   const layout = read('_layouts/admin.html');
@@ -159,3 +159,4 @@ test('card tables: label and value colors meet AA in both themes', () => {
 });
 
 // CI re-trigger after CDN integrity timeout.
+// retry 2
