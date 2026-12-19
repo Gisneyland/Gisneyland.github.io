@@ -81,7 +81,7 @@ pre.rc-mermaid.rc-error::after { content: attr(data-error); display: block; marg
 .sd-platform { margin: 0 0 0.4rem; font-size: 0.95rem; color: var(--text-muted); }
 .sd-frame { display: block; width: 100%; max-width: 550px; min-height: 360px; border: 1px solid var(--border); border-radius: 8px; background: #fff; }
 .sd-frame-youtube { aspect-ratio: 16 / 9; min-height: 0; }
-.sd-frame-facebook { max-width: 500px; min-height: 650px; }
+.sd-frame-facebook { max-width: min(500px, 100%); min-height: 0; }
 .sd-link { display: inline-block; margin-top: 0.4rem; font-weight: 700; }
 .sd-status { color: var(--text-muted); font-size: 0.9rem; margin: 0.25rem 0; }
 .sd-replies { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; }

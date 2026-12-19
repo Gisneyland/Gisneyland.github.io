@@ -49,7 +49,7 @@ assert.equal(M.classifyDiscussion('https://x.com/a/status/1234567890').kind, 'tw
 assert.equal(M.classifyDiscussion('https://www.facebook.com/a/posts/1').src.startsWith('https://www.facebook.com/plugins/post.php?href='), true);
 assert.equal(M.classifyDiscussion('https://www.facebook.com/a/posts/1').src.includes('&width=500&height=800&'), true);
 assert.deepEqual(M.facebookEmbed('https://www.facebook.com/a/posts/1', 360), { width: 360, height: 660, src: 'https://www.facebook.com/plugins/post.php?href=https%3A%2F%2Fwww.facebook.com%2Fa%2Fposts%2F1&width=360&height=660&show_text=true' });
-assert.equal(M.facebookEmbed('https://www.facebook.com/a/posts/1', 320).width, 350);
+assert.equal(M.facebookEmbed('https://www.facebook.com/a/posts/1', 320).width, 320);
 assert.equal(M.facebookEmbed('https://www.facebook.com/a/posts/1', 900).width, 500);
 assert.equal(M.classifyDiscussion('https://youtu.be/dQw4w9WgXcQ').kind, 'youtube');
 assert.equal(M.classifyDiscussion('https://example.com/t').kind, 'link');
