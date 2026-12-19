@@ -29,3 +29,6 @@ rollback;
 
 -- Import wizard checks (issue #86), same include trick as audit-log.
 \ir import-wizard.sql
+
+-- Month lock + triage + content versions checks (issue #87).
+\ir month-lock-triage-versions.sql

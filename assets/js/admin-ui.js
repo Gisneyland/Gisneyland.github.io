@@ -62,6 +62,11 @@
     '22023': '輸入或狀態不符，請重新整理後核對。'
   };
   function errorText(error, overrides) {
+    // Month lock (issue #87) raises 42501 with a marker message; it is
+    // not a permission problem, so explain the correction path instead.
+    if (String(error?.message || '').includes('FINANCE_MONTH_LOCKED')) {
+      return '該月份已月結鎖定，紀錄不可直接修改；請到「差異與月結」記錄沖銷／更正，或請管理員解鎖。';
+    }
     const map = overrides ? { ...ERROR_MESSAGES, ...overrides } : ERROR_MESSAGES;
     if (error?.code && map[error.code]) return map[error.code];
     // Unknown errors stay plain-language; keep only the code for support.

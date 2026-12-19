@@ -1159,7 +1159,10 @@ document.addEventListener('DOMContentLoaded', () => {
       deleteButton.classList.remove('icon-only');
       deleteButton.classList.add('content-delete-button');
       deleteButton.append(document.createTextNode('刪除'));
-      menu.append(menuButton, deleteButton);
+      const versionsButton = createActionButton('versions', record.id, '版本歷史');
+      versionsButton.classList.remove('icon-only');
+      versionsButton.append(document.createTextNode('版本歷史'));
+      menu.append(menuButton, versionsButton, deleteButton);
       actions.append(menu);
       item.append(dateCell, information, state, actions);
       window.AdminUI.labelCells(item, [null, '日期', '內容', '發布狀態']);
@@ -1184,7 +1187,7 @@ document.addEventListener('DOMContentLoaded', () => {
     icon.className = 'material-icons notranslate';
     icon.setAttribute('translate', 'no');
     icon.setAttribute('aria-hidden', 'true');
-    icon.textContent = { edit: 'edit', toggle: 'publish', delete: 'delete_outline' }[action];
+    icon.textContent = { edit: 'edit', toggle: 'publish', delete: 'delete_outline', versions: 'history' }[action];
     button.append(icon);
     return button;
   }
@@ -1195,7 +1198,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const record = records.find(item => item.id === button.dataset.contentId);
     if (!record) return;
 
-    if (button.dataset.contentAction === 'edit') {
+    if (button.dataset.contentAction === 'versions') {
+      button.closest('.content-action-menu')?.removeAttribute('open');
+      window.AdminContentVersions?.open(record, loadRecords);
+    } else if (button.dataset.contentAction === 'edit') {
       editRecord(record);
     } else {
       button.disabled = true;
