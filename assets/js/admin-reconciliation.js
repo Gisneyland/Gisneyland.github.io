@@ -404,7 +404,8 @@
     function reset(profile) {
       panel.replaceChildren();
       const approved = profile?.approval_status === 'approved' && profile.privacy_consent_at;
-      if (!approved) return;
+      if (!approved) { root.AdminLazy?.cancel('admin-reconciliation'); return; }
+      const buildPanel = () => {
       const isAdmin = profile.account_role === 'administrator';
       panel.append(root.AdminUI.panelHeader({
         title: '差異與月結',
@@ -420,6 +421,9 @@
         load();
       }
       if (root.StaffAccess.canAccess(profile, 'inventory.manage')) countsSection(panel, () => refresh());
+      };
+      if (root.AdminLazy) root.AdminLazy.onPanelFirstOpen('admin-panel-reconciliation', 'admin-reconciliation', buildPanel);
+      else buildPanel();
     }
     document.addEventListener('staff-profile-ready', event => reset(event.detail));
     client().auth.onAuthStateChange(event => { if (event === 'SIGNED_OUT') reset(null); });

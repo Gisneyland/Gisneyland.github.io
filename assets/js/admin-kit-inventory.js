@@ -383,7 +383,11 @@
     function reset(profile) {
       const current = ++generation;
       panel.replaceChildren();
-      if (can(profile, 'inventory.manage')) renderInventory(panel, () => generation === current);
+      if (can(profile, 'inventory.manage')) {
+        const buildPanel = () => renderInventory(panel, () => generation === current);
+        if (root.AdminLazy) root.AdminLazy.onPanelFirstOpen('admin-panel-inventory', 'admin-kit-inventory', buildPanel);
+        else buildPanel();
+      } else root.AdminLazy?.cancel('admin-kit-inventory');
     }
     document.addEventListener('staff-profile-ready', event => reset(event.detail));
     client().auth.onAuthStateChange(event => { if (event === 'SIGNED_OUT') reset(null); });

@@ -358,8 +358,20 @@
       const allowed = profile?.approval_status === 'approved' && profile.privacy_consent_at
         && profile.account_role === 'administrator';
       panel.hidden = !allowed;
-      if (allowed) render();
-      else panel.replaceChildren();
+      if (allowed) {
+        render();
+        // First search waits until the audit settings group is visible
+        // (previously the subtab event, which could also fire while the
+        // settings panel itself was hidden during visibility sync).
+        if (root.AdminLazy) {
+          root.AdminLazy.onPanelFirstOpen('settings-group-audit', 'admin-audit', () => {
+            if (!loadedOnce) runSearch();
+          });
+        }
+      } else {
+        root.AdminLazy?.cancel('admin-audit');
+        panel.replaceChildren();
+      }
       root.AdminStructure?.syncSettingsSubtabs();
       // Deep link #settings/audit: admin.js checks subtab visibility
       // before staff-profile-ready unhides this panel, so reopen here.
@@ -372,10 +384,12 @@
       }
     };
     document.addEventListener('staff-profile-ready', event => reset(event.detail));
-    document.addEventListener('admin-subtab-selected', event => {
-      if (event.detail?.group === 'settings' && event.detail?.sub === 'audit'
-        && !panel.hidden && !loadedOnce) runSearch();
-    });
+    if (!root.AdminLazy) {
+      document.addEventListener('admin-subtab-selected', event => {
+        if (event.detail?.group === 'settings' && event.detail?.sub === 'audit'
+          && !panel.hidden && !loadedOnce) runSearch();
+      });
+    }
     let identity;
     client().auth.onAuthStateChange((event, session) => {
       const next = session?.user?.id || null;

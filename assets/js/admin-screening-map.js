@@ -297,7 +297,10 @@
         const collapsed = panel.classList.toggle('is-collapsed');
         toggle.setAttribute('aria-expanded', String(!collapsed));
         toggle.textContent = collapsed ? '展開地圖' : '收合地圖';
-        if (!collapsed) window.requestAnimationFrame(() => ctx.screeningMap?.invalidateSize());
+        if (!collapsed) {
+          if (ctx.screeningMap) window.requestAnimationFrame(() => ctx.screeningMap.invalidateSize());
+          else ctx.renderResponses?.();
+        }
       });
     }
 
@@ -460,13 +463,28 @@
       screeningRangeEnd.value = formatTaipeiDateTime(ctx.screeningDateBounds.end);
     }
 
+    let screeningMapRenderToken = 0;
     function renderScreeningMap(locations, totalPositiveCount = 0, totalScreeningCount = 0) {
       const mapElement = document.getElementById('screening-map');
       const emptyState = document.getElementById('screening-map-empty');
+      const token = ++screeningMapRenderToken;
       if (!window.L) {
-        mapElement.textContent = '地圖目前無法載入。';
+        // Leaflet loads on first analytics render (the map is visible in
+        // the questionnaire panel); only the latest render is replayed.
+        mapElement.textContent = '地圖載入中…';
         mapElement.classList.add('screening-map-unavailable');
         emptyState.hidden = true;
+        window.AdminLazy?.ensure('leaflet').then(() => {
+          if (token === screeningMapRenderToken) {
+            renderScreeningMap(locations, totalPositiveCount, totalScreeningCount);
+          }
+        }).catch(() => {
+          if (token !== screeningMapRenderToken) return;
+          mapElement.textContent = '地圖目前無法載入，請稍後重新整理或切換篩選重試。';
+          mapElement.classList.add('screening-map-unavailable');
+          emptyState.hidden = true;
+        });
+        if (!window.AdminLazy) mapElement.textContent = '地圖目前無法載入。';
         return;
       }
 

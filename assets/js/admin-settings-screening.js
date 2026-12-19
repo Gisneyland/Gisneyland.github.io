@@ -125,11 +125,18 @@
             value.toLocaleLowerCase().replace(/[\s、,，.-]/g, '').includes(query)));
       };
       const localOptions = () => showOptions(matchingLocalPlaces());
-      const ensureMap = () => {
+      const ensureMap = async () => {
         if (!window.L) {
-          placeStatus.textContent = 'Leaflet 地圖無法載入，仍可輸入地址後儲存。';
+          placeStatus.textContent = '地圖載入中…';
           placeStatus.hidden = false;
-          return false;
+          try {
+            await window.AdminLazy.ensure('leaflet');
+          } catch {
+            placeStatus.textContent = 'Leaflet 地圖無法載入，仍可輸入地址後儲存。';
+            placeStatus.hidden = false;
+            return false;
+          }
+          if (!row.isConnected) return false;
         }
         mapContainer.hidden = false;
         mapToggle.setAttribute('aria-expanded', 'true');
@@ -147,8 +154,8 @@
         window.requestAnimationFrame(() => state.map?.invalidateSize());
         return true;
       };
-      const moveMarker = (latitude, longitude) => {
-        if (!ensureMap()) return;
+      const moveMarker = async (latitude, longitude) => {
+        if (!await ensureMap()) return;
         state.map.setView([latitude, longitude], 16);
         if (!state.marker) {
           state.marker = window.L.marker([latitude, longitude], { draggable: true }).addTo(state.map);

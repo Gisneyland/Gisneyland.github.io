@@ -114,6 +114,9 @@
     doc().dispatchEvent(new root.CustomEvent('admin-subtab-selected', {
       detail: { group, sub }
     }));
+    doc().dispatchEvent(new root.CustomEvent('admin-panel-open', {
+      detail: { panelId: button.getAttribute('aria-controls'), group, sub }
+    }));
     return true;
   }
 

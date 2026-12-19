@@ -772,6 +772,14 @@ document.addEventListener('DOMContentLoaded', () => {
     if (selectedTab.id === 'admin-tab-questionnaire') {
       window.requestAnimationFrame(() => ctx.screeningMap?.invalidateSize());
     }
+    // First-open data loads queued via AdminLazy.onPanelFirstOpen flush
+    // here (visibility-checked there, so the pre-profile initial
+    // selection in showDashboard cannot fire a previous account's work).
+    if (typeof CustomEvent === 'function') {
+      document.dispatchEvent(new CustomEvent('admin-panel-open', {
+        detail: { panelId: selectedTab.getAttribute('aria-controls'), tabId: selectedTab.id }
+      }));
+    }
 
     if (selectedTab.id === 'admin-tab-settings') {
       ctx.refreshScreeningPlanOutlook();

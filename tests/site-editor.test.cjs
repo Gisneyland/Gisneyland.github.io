@@ -210,8 +210,28 @@ test('browser: static CRUD/order, nested cards, safe blocks/navigation, private 
         getPublicUrl(name) { return {data:{publicUrl:'https://media.example.org/'+name}}; }
       }; } },
       from(table) {
-        let key;
+        let key; let keys;
         return { select(){return this}, eq(field,value){key=value;return this},
+          in(field,values){keys=values;return this},
+          then(resolve,reject){
+            // Merged publications query: one .in('page_key', [...]) read.
+            (async()=>{
+              if(fixtureMode==='missing') return {error:{message:'relation site_editor_drafts does not exist'}};
+              if(table==='site_editor_publications' && holdPublications) await new Promise(r=>publicationResolvers.push(r));
+              if(table==='site_editor_publications' && failPublications) return {error:{message:'Publication network failure'}};
+              const rows=(keys||[]).map(k=>{
+                if(table==='site_editor_publications' && fixtureMode==='public' && k==='/'){
+                  const capture=SiteEditorDOM.capture(document.getElementById('main-content'),null);
+                  const id=Array.from(capture.texts).find(([,item])=>item.original==='Original heading')[0];
+                  const doc=SiteEditorModel.empty(); doc.patches[id]={text:'Published anonymous heading'};
+                  return {page_key:k,document:doc,revision:1};
+                }
+                const row=publications[k];
+                return row?{page_key:k,document:row.document,revision:row.revision}:null;
+              }).filter(Boolean);
+              return {data:rows};
+            })().then(resolve,reject);
+          },
           async maybeSingle(){
             if(table==='admin_profiles'){profileReads++;return {data:{account_role:fixtureRole||(fixtureMode==='screener'?'screener':'administrator'),approval_status:fixtureMode==='pending'?'pending':'approved',privacy_consent_at:fixtureMode==='no-consent'?null:'2026-10-20'}}};
             if(fixtureMode==='missing') return {error:{message:'relation site_editor_drafts does not exist'}};

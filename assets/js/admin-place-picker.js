@@ -110,10 +110,16 @@
         || [place.name, place.label, ...(place.aliases || [])].some(item => normalize(item).includes(query))));
     };
 
-    const ensureMap = () => {
+    const ensureMap = async () => {
       if (!root.L) {
-        say('Leaflet 地圖無法載入，仍可直接輸入地點後儲存。');
-        return false;
+        say('地圖載入中…');
+        try {
+          await root.AdminLazy.ensure('leaflet');
+        } catch {
+          say('Leaflet 地圖無法載入，仍可直接輸入地點後儲存。');
+          return false;
+        }
+        if (!element.isConnected) return false;
       }
       mapBox.hidden = false;
       mapToggle.setAttribute('aria-expanded', 'true');
@@ -139,8 +145,8 @@
         });
       } else state.marker.setLatLng([latitude, longitude]);
     }
-    const moveMarker = (latitude, longitude) => {
-      if (!ensureMap()) return;
+    const moveMarker = async (latitude, longitude) => {
+      if (!await ensureMap()) return;
       state.map.setView([latitude, longitude], 16);
       placeMarker(latitude, longitude);
     };

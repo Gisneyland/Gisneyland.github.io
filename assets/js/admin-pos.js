@@ -245,7 +245,10 @@
       generation++;
       profileIdentity = profile?.user_id || null;
       panel.replaceChildren();
-      if (profile?.approval_status === 'approved' && profile.privacy_consent_at) start(profile);
+      if (profile?.approval_status === 'approved' && profile.privacy_consent_at) {
+        if (root.AdminLazy) root.AdminLazy.onPanelFirstOpen('admin-panel-pos', 'admin-pos', () => start(profile));
+        else start(profile);
+      } else root.AdminLazy?.cancel('admin-pos');
     };
     document.addEventListener('staff-profile-ready', event => reset(event.detail));
     let identity;

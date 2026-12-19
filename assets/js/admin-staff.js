@@ -35,8 +35,13 @@ document.addEventListener('DOMContentLoaded', () => {
     activeProfile = event.detail;
     const canManage = access.canAccess(activeProfile, 'staff.manage');
     manager.hidden = !canManage;
-    if (canManage) loadStaff();
-    else list.replaceChildren();
+    if (canManage) {
+      if (window.AdminLazy) window.AdminLazy.onPanelFirstOpen('settings-group-staff', 'admin-staff', loadStaff);
+      else loadStaff();
+    } else {
+      window.AdminLazy?.cancel('admin-staff');
+      list.replaceChildren();
+    }
   });
 
   async function loadStaff() {

@@ -728,7 +728,11 @@
     if (!panel || !client()) return;
     function reset(profile) {
       panel.replaceChildren();
-      if (can(profile, 'site_content.manage')) {
+      if (!can(profile, 'site_content.manage')) {
+        root.AdminLazy?.cancel('admin-attendance');
+        return;
+      }
+      const buildPanel = () => {
         panel.append(root.AdminUI.panelHeader({
           title: '簽到與文件',
           description: '建立活動簽到入口（QR Code）、管理簽到紀錄與衛生局文件簽署。'
@@ -753,7 +757,9 @@
           subnav.append(link);
         });
         if (subnav.children.length > 1 && panel.prepend) panel.prepend(subnav);
-      }
+      };
+      if (root.AdminLazy) root.AdminLazy.onPanelFirstOpen('admin-panel-attendance', 'admin-attendance', buildPanel);
+      else buildPanel();
     }
     document.addEventListener('staff-profile-ready', event => reset(event.detail));
     client().auth.onAuthStateChange(event => { if (event === 'SIGNED_OUT') reset(null); });
