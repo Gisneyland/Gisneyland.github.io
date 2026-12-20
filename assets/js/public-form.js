@@ -191,7 +191,10 @@
     const supabase = global.questionnaireSupabase;
     container.replaceChildren(el('p', '載入中…', 'public-form-status'));
     if (!supabase) {
-      container.replaceChildren(el('p', '目前無法載入表單清單，請來電 03-5237969 聯絡我們。'));
+      container.replaceChildren(el('p',
+        global.SUPABASE_PREVIEW_DISABLED
+          ? '此測試預覽環境未連接資料服務，表單清單不會載入。'
+          : '目前無法載入表單清單，請來電 03-5237969 聯絡我們。'));
       return;
     }
     const { data, error } = await supabase.from('forms')
