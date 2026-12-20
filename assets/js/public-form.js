@@ -111,7 +111,9 @@
     container.replaceChildren(el('p', '表單載入中…', 'public-form-status'));
     if (!model || !supabase) {
       container.replaceChildren(el('p',
-        '表單暫時無法載入，請來電 03-5237969 或透過 LINE（帳號：gisneyland）聯絡我們。',
+        global.SUPABASE_PREVIEW_DISABLED
+          ? '此測試預覽環境未連接資料服務，表單資料不會載入或送出。'
+          : '表單暫時無法載入，請來電 03-5237969 或透過 LINE（帳號：gisneyland）聯絡我們。',
         'public-form-status'));
       return;
     }
