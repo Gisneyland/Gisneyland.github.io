@@ -51,7 +51,7 @@ test('review Med: drawer flex sheet, sticky primary row, shrinkable labels, no o
   assert.match(css, /max-height: min\(52dvh, calc\(100dvh - 6rem\)\)/);
   assert.doesNotMatch(css, /is-more-open \.admin-tabs/);
   assert.match(css, /admin-tab-label \{[^}]*text-overflow: ellipsis/s);
-  assert.match(css, /@media \(max-width: 380px\) \{[\s\S]*?admin-tab-label \{ font-size: 0\.68rem/);
+  assert.match(css, /@media \(max-width: 380px\) \{[\s\S]*?admin-tab-label \{ font-size: 0\.75rem/);
   assert.doesNotMatch(read('assets/css/admin-nav.css'), /is-more-open \.admin-tab/);
   assert.match(read('assets/js/admin.js'), /availableTabs = \[\.\.\.document\.querySelectorAll\('\.admin-tab'\)\]/);
 });

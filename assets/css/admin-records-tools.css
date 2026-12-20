@@ -257,7 +257,7 @@
   text-wrap: balance;
 }
 
-@media (max-width: 600px) {
+@media (max-width: 640px) {
   .admin-button[type="submit"]:not(.icon-only),
   .admin-pagination .admin-button { flex: 1 1 auto; }
 }
@@ -272,7 +272,7 @@
   padding: 0.35rem 0.5rem;
 }
 
-@media (max-width: 700px) {
+@media (max-width: 640px) {
   .records-table {
     min-width: 0;
     table-layout: fixed;
@@ -447,3 +447,24 @@
   font-weight: 700;
 }
 
+
+/* issue 109 工作包6: card rows label every column (was place only), and the
+   column-filter header compacts to two columns on phones. */
+@media (max-width: 640px) {
+  .admin-body .records-table tbody td[data-label]::before {
+    content: attr(data-label) "：";
+    color: var(--text-muted);
+    font-size: 0.82rem;
+    font-weight: 700;
+  }
+  .admin-body .records-table tbody td:nth-child(2)::before { content: none; }
+  .admin-body .records-table thead tr { gap: 0.4rem; padding: 0.6rem; }
+  .admin-body .records-table thead .records-column-filter {
+    grid-column: auto;
+  }
+  .admin-body .records-table thead tr {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .admin-body .records-table thead th:first-child,
+  .admin-body .records-table thead th:nth-child(2) { align-self: center; }
+}

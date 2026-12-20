@@ -41,8 +41,10 @@
       const width = Math.min(node.offsetWidth || 320, Math.max(0, global.innerWidth - 16));
       node.style.maxWidth = 'calc(100vw - 16px)';
       node.style.left = `${Math.max(8, Math.min(rect.left, global.innerWidth - width - 8))}px`;
+      // Keep the floating panel clear of the fixed bottom nav (#109 工作包6).
+      const navHeight = document.querySelector('.bottom-nav')?.offsetHeight || 0;
       node.style.top = `${Math.max(8, Math.min(below ? rect.bottom + 8 : rect.top - (node.offsetHeight || 44) - 8,
-        global.innerHeight - (node.offsetHeight || 44) - 8))}px`;
+        global.innerHeight - navHeight - (node.offsetHeight || 44) - 8))}px`;
     }
     function floating(node) {
       node.style.position = 'fixed'; node.style.zIndex = '10060'; node.hidden = true;

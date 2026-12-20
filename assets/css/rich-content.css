@@ -49,7 +49,7 @@ pre.rc-mermaid.rc-error::after { content: attr(data-error); display: block; marg
 .rc-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; padding: 0.5rem; border: 1px solid var(--border); background: var(--surface-muted); }
 .rc-toolbar select, .rc-toolbar input[type="color"] { width: auto; height: 2.2rem; min-height: 0; margin: 0; padding: 0 0.4rem; display: inline-block; }
 .rc-toolbar > label { display: inline-flex; align-items: center; gap: 0.3rem; margin: 0; }
-.rc-tool { border: 1px solid var(--border); background: var(--surface); border-radius: 6px; padding: 0.3rem 0.6rem; cursor: pointer; font: inherit; min-height: 2.2rem; }
+.rc-tool { border: 1px solid var(--border); background: var(--surface); border-radius: 6px; padding: 0.3rem 0.6rem; cursor: pointer; font: inherit; min-height: var(--touch-target); }
 .rc-tool:hover:not(:disabled) { border-color: var(--accent); }
 .rc-toolbar :disabled { opacity: 0.5; cursor: not-allowed; }
 .rc-editor-hint { font-size: 0.85rem; color: var(--text-muted); margin: 0.4rem 0; }

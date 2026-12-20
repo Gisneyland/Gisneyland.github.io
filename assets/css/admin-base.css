@@ -145,9 +145,9 @@ html[data-theme="dark"] .admin-body .content-switch-track::after { background: v
 }
 
 .admin-button.icon-only {
-  width: 2.35rem;
-  min-width: 2.35rem;
-  min-height: 2.35rem;
+  width: var(--touch-target);
+  min-width: var(--touch-target);
+  min-height: var(--touch-target);
   padding: 0;
   color: var(--accent-strong);
   border-color: var(--border);

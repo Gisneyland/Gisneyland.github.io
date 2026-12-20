@@ -318,7 +318,7 @@
 }
 
 .active-filter-chip {
-  min-height: 2.25rem;
+  min-height: var(--touch-target);
   padding: 0.2rem 0.7rem;
   color: var(--accent-strong);
   font: inherit;
@@ -337,7 +337,7 @@
 }
 
 .active-filters-clear {
-  min-height: 2.25rem;
+  min-height: var(--touch-target);
   padding: 0.2rem 0.7rem;
 }
 
