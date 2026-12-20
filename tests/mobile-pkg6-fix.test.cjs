@@ -34,6 +34,38 @@ test('1 底欄：Materialize nav 固定高度被重置，token 與內容/安全�
   assert.match(style, /\.bottom-nav > a > span,\n\.bottom-nav > button > span \{\n  line-height: 1\.25;\n  white-space: nowrap;/);
 });
 
+test('1b 底欄圖示高度：Materialize 56px 被 height:auto 重置，幾何不超 token', () => {
+  // Materialize nav i.material-icons { height: 56px } stretched the
+  // bar to ~97px vs the ~69px token; back-to-top sank into the bar.
+  const css = style.replace(/\/\*[\s\S]*?\*\//g, '');
+  const icon = css.match(/\.bottom-nav \.material-icons \{([^}]*)\}/)[1];
+  assert.match(icon, /height: auto;/);
+  const rem = (block, prop) => Number(block.match(new RegExp(`${prop}: ([\\d.]+)rem`))[1]) * 16;
+  const iconFont = rem(icon, 'font-size');
+  const iconLine = Number(icon.match(/line-height: ([\d.]+);/)[1]);
+  const iconMargin = rem(icon, 'margin-bottom');
+  // height:auto -> icon box is font-size * line-height, not 56px.
+  const iconHeight = iconFont * iconLine;
+  assert.ok(iconHeight < 56);
+  const item = css.match(/\.bottom-nav > a,\n\.bottom-nav > button \{([^}]*)\}/)[1];
+  const itemMin = rem(css.match(/--bottom-nav-item-height: ([\d.]+)rem;/)[0].replace('--bottom-nav-item-height', 'x'), 'x');
+  const pad = item.match(/padding: ([\d.]+)rem [\d.]+rem ([\d.]+)rem;/);
+  const itemPad = (Number(pad[1]) + Number(pad[2])) * 16;
+  const labelLine = Number(css.match(/\.bottom-nav > a > span,[\s\S]*?line-height: ([\d.]+);/)[1]);
+  const labelHeight = rem(item, 'font-size') * labelLine;
+  // Icon+label stack fits the item; item stays a >=44px touch target.
+  assert.ok(itemPad + iconHeight + iconMargin + labelHeight <= itemMin,
+    `stack ${itemPad + iconHeight + iconMargin + labelHeight}px > item ${itemMin}px`);
+  assert.ok(itemMin >= 44);
+  // Rendered bar equals the token for each safe-area inset.
+  for (const safe of [0, 20, 34]) {
+    const token = 3 + 0.2 * 16 + itemMin + Math.max(0.35 * 16, safe);
+    const rendered = 3 + 0.2 * 16 + Math.max(itemMin, itemPad + iconHeight + iconMargin + labelHeight)
+      + Math.max(0.35 * 16, safe);
+    assert.equal(rendered, token, `safe-area ${safe}`);
+  }
+});
+
 function fakeElement() {
   const listeners = {};
   return {
@@ -99,20 +131,24 @@ function loadChrome() {
   return { navigation, toggle, menu, backToTop, anchorNav, anchorWrap, scrollTopButtons, windowObj, windowListeners, replaced, scrolled };
 }
 
-test('2 更多選單：hover 開啟後再點可關、導回（pageshow）不殘留', () => {
-  const { toggle, menu, windowListeners } = loadChrome();
-  // Emulated hover opens, then the tap click must toggle closed
-  // (previously it only "pinned" the menu open).
+test('2 更多選單：純 click toggle（hover 不開啟）、導回（pageshow）不殘留', () => {
+  const { navigation, toggle, menu, windowListeners } = loadChrome();
+  // Regression: hover-open fired before the tap's click, so the
+  // click toggled the just-opened menu closed and the first tap
+  // was swallowed. Hover must not open (or close) anything now.
+  const chrome = read('assets/js/site-chrome.js');
+  assert.doesNotMatch(chrome, /pointerenter|pointerleave|openedByHover/);
   toggle.dispatch('pointerenter', { pointerType: 'mouse' });
+  assert.equal(menu.hidden, true);
+  // First click opens, second click closes.
+  toggle.dispatch('click');
+  assert.equal(menu.hidden, false);
+  assert.equal(toggle.attrs['aria-expanded'], 'true');
+  navigation.dispatch('pointerleave', { pointerType: 'mouse' });
   assert.equal(menu.hidden, false);
   toggle.dispatch('click');
   assert.equal(menu.hidden, true);
   assert.equal(toggle.attrs['aria-expanded'], 'false');
-  // Plain tap open / tap close.
-  toggle.dispatch('click');
-  assert.equal(menu.hidden, false);
-  toggle.dispatch('click');
-  assert.equal(menu.hidden, true);
   // bfcache restore: open state must not come back.
   toggle.dispatch('click');
   assert.equal(menu.hidden, false);

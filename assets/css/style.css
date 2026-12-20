@@ -3628,6 +3628,12 @@ iframe.VIpgJd-ZVi9od-xl07Ob-OEVmcd {
 }
 
 .bottom-nav .material-icons {
+  /* Materialize sets nav i.material-icons { height: 56px }; left
+     unreset it stretched each item (and the whole bar) well past
+     --bottom-nav-height, so the back-to-top button (offset by the
+     token) sank into the bar. height:auto sizes the icon to its
+     font-size/line-height instead. */
+  height: auto;
   margin-bottom: 0.15rem;
   font-size: 1.35rem;
   line-height: 1;
