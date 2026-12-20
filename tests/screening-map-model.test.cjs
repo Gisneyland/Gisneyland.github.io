@@ -209,3 +209,40 @@ test('navigation URL carries coordinates', () => {
     'https://www.google.com/maps/dir/?api=1&destination=24.8035879,120.9718535'
   );
 });
+
+
+test('visibility ticker stops while hidden and resumes with one immediate refresh', () => {
+  const listeners = new Map();
+  const documentRef = {
+    hidden: false,
+    addEventListener(name, fn) { listeners.set(name, fn); },
+    removeEventListener(name, fn) { if (listeners.get(name) === fn) listeners.delete(name); }
+  };
+  let nextId = 0;
+  const active = new Map();
+  const timers = {
+    setInterval(fn, delay) { const id = ++nextId; active.set(id, { fn, delay }); return id; },
+    clearInterval(id) { active.delete(id); }
+  };
+  let renders = 0;
+  const ticker = model.createVisibilityTicker(() => { renders += 1; }, 60000, documentRef, timers);
+  assert.equal(active.size, 1, 'one timer while visible');
+  assert.equal(renders, 0, 'no eager render on initialization');
+
+  documentRef.hidden = true;
+  listeners.get('visibilitychange')();
+  assert.equal(active.size, 0, 'timer is cleared while hidden');
+
+  documentRef.hidden = false;
+  listeners.get('visibilitychange')();
+  assert.equal(renders, 1, 'one immediate refresh when visible again');
+  assert.equal(active.size, 1, 'exactly one timer resumes');
+
+  listeners.get('visibilitychange')();
+  assert.equal(renders, 2, 'each visible transition refreshes once');
+  assert.equal(active.size, 1, 'repeated visibility events do not duplicate timers');
+
+  ticker.stop();
+  assert.equal(active.size, 0, 'stop clears timer');
+  assert.equal(listeners.size, 0, 'stop removes visibility listener');
+});
