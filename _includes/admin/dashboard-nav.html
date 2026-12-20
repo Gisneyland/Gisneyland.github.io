@@ -1,0 +1,48 @@
+  <section id="admin-dashboard" hidden>
+    <section id="staff-access-gate" class="admin-panel staff-access-gate" role="status" hidden>
+      <h2 id="staff-gate-title"></h2>
+      <p id="staff-gate-message"></p>
+      <button id="accept-staff-privacy" class="admin-button" type="button" hidden><span class="material-icons notranslate" translate="no" aria-hidden="true">check</span>同意並繼續</button>
+    </section>
+    <nav class="admin-nav" id="admin-nav" aria-label="後台導覽">
+    <button id="admin-nav-toggle" class="admin-nav-toggle" type="button" aria-controls="admin-nav" aria-expanded="true" aria-label="收合導覽列" title="收合導覽列">
+      <span class="material-icons notranslate" translate="no" aria-hidden="true">menu_open</span>
+      <span class="admin-nav-toggle-label">收合</span>
+    </button>
+    <div class="admin-tabs" role="tablist" aria-label="後台功能">
+      <button id="admin-tab-questionnaire" class="admin-tab" data-nav-group="篩檢業務" data-nav-primary type="button" role="tab" aria-label="篩檢分析" aria-selected="true" aria-controls="admin-panel-questionnaire" tabindex="0">
+        <span class="material-icons notranslate" translate="no" aria-hidden="true">assignment</span>
+        <span class="admin-tab-label">篩檢分析</span>
+      </button>
+      <button id="admin-tab-inventory" class="admin-tab" data-nav-group="篩檢業務" type="button" role="tab" aria-label="試劑庫存" aria-selected="false" aria-controls="admin-panel-inventory" tabindex="-1" hidden>
+        <span class="material-icons notranslate" translate="no" aria-hidden="true">inventory_2</span>
+        <span class="admin-tab-label">試劑庫存</span>
+      </button>
+      <button id="admin-tab-attendance" class="admin-tab" data-nav-group="篩檢業務" data-nav-primary type="button" role="tab" aria-label="簽到與文件" aria-selected="false" aria-controls="admin-panel-attendance" tabindex="-1" hidden>
+        <span class="material-icons notranslate" translate="no" aria-hidden="true">how_to_reg</span>
+        <span class="admin-tab-label"><span class="admin-tab-label-full">簽到與文件</span><span class="admin-tab-label-short" aria-hidden="true">簽到文件</span></span>
+      </button>
+      <button id="admin-tab-content" class="admin-tab" data-nav-group="內容活動" data-nav-primary type="button" role="tab" aria-label="新聞與活動" aria-selected="false" aria-controls="admin-panel-content" tabindex="-1" hidden>
+        <span class="material-icons notranslate" translate="no" aria-hidden="true">campaign</span>
+        <span class="admin-tab-label"><span class="admin-tab-label-full">新聞與活動</span><span class="admin-tab-label-short" aria-hidden="true">新聞活動</span></span>
+      </button>
+      <button id="admin-tab-forms" class="admin-tab" data-nav-group="內容活動" type="button" role="tab" aria-label="表單管理" aria-selected="false" aria-controls="admin-panel-forms" tabindex="-1" hidden>
+        <span class="material-icons notranslate" translate="no" aria-hidden="true">dynamic_form</span>
+        <span class="admin-tab-label">表單管理</span>
+      </button>
+      <button id="admin-tab-finance" class="admin-tab" data-nav-group="財務總務" type="button" role="tab" aria-label="財務總務" aria-selected="false" aria-controls="admin-panel-finance" tabindex="-1" hidden>
+        <span class="material-icons notranslate" translate="no" aria-hidden="true">payments</span>
+        <span class="admin-tab-label">財務總務</span>
+      </button>
+      <button id="admin-tab-volunteer" class="admin-tab" data-nav-group="人員志工" type="button" role="tab" aria-label="志工" aria-selected="false" aria-controls="admin-panel-volunteer" tabindex="-1" hidden>
+        <span class="material-icons notranslate" translate="no" aria-hidden="true">volunteer_activism</span>
+        <span class="admin-tab-label">志工</span>
+      </button>
+      <button id="admin-tab-settings" class="admin-tab" data-nav-group="系統設定" data-nav-primary type="button" role="tab" aria-label="設定" aria-selected="false" aria-controls="admin-panel-settings" tabindex="-1">
+        <span class="material-icons notranslate" translate="no" aria-hidden="true">settings</span>
+        <span class="admin-tab-label">設定</span>
+      </button>
+</div>
+    </nav>
+    <div id="admin-onboarding" hidden></div>
+    <section id="admin-todos" class="admin-todos" aria-label="待辦提醒" hidden></section>

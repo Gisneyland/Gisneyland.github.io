@@ -2,11 +2,12 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { readAdminHtml } = require('./admin-html.cjs');
 const root = path.join(__dirname, '..');
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 
 test('phase1: mobile nav has 4 primary tabs and a more drawer', () => {
-  const html = read('pages/admin/index.html');
+  const html = readAdminHtml();
   assert.equal((html.match(/data-nav-primary/g) || []).length, 4);
   assert.equal((html.match(/class="admin-tab"/g) || []).length, 8); // merged entries + 表單管理 (2026-12-19)
   const navCss = read('assets/css/admin-nav.css');

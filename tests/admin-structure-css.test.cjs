@@ -7,6 +7,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { readAdminHtml } = require('./admin-html.cjs');
 
 const root = path.join(__dirname, '..');
 const read = rel => fs.readFileSync(path.join(root, rel), 'utf8');
@@ -102,19 +103,19 @@ test('card tables: AdminUI.labelCells stamps labels, skips action cells', () => 
 test('card tables: JS table sites carry data-labels; generic vs bespoke opt-in', () => {
   assert.match(read('assets/js/admin-staff.js'),
     /labelCells\(row, \['帳號', '申請狀態', '角色', '權限', '篩檢員編號'\]\)/);
-  assert.match(read('pages/admin/index.html'), /class="staff-table admin-card-table"/);
+  assert.match(readAdminHtml(), /class="staff-table admin-card-table"/);
   assert.match(read('assets/js/admin-environment.js'),
     /calendar-sky-table admin-card-table/);
   assert.match(read('assets/js/admin-environment.js'), /labelCells\(row, skyLabels\)/);
   // Bespoke card layouts keep their grid; they only gained data-labels.
   assert.match(read('assets/js/admin-content.js'),
     /labelCells\(item, \[null, '日期', '內容', '發布狀態'\]\)/);
-  assert.doesNotMatch(read('pages/admin/index.html'), /site-content-table admin-card-table/);
+  assert.doesNotMatch(readAdminHtml(), /site-content-table admin-card-table/);
   const records = read('assets/js/admin-records.js');
   for (const label of ['送出時間', '諮詢代碼', '下一步／串接狀態', '篩檢員', '地點', '國籍']) {
     assert.ok(records.includes(`data-label="${label}"`), `records label: ${label}`);
   }
-  assert.doesNotMatch(read('pages/admin/index.html'), /records-table admin-card-table/);
+  assert.doesNotMatch(readAdminHtml(), /records-table admin-card-table/);
   assert.match(read('assets/css/admin-records-tools.css'),
     /content: attr\(data-label\) "：";/);
 });

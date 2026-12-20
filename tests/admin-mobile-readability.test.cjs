@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { readAdminHtml } = require('./admin-html.cjs');
 const read = p => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
 
 const mobile = read('assets/css/admin-mobile.css');
@@ -65,7 +66,7 @@ test('nested padding reduced on mobile', () => {
 });
 
 test('round 3: nav labels single line, drawer keeps primaries visible, toggle row hidden', () => {
-  const html = read('pages/admin/index.html');
+  const html = readAdminHtml();
   assert.match(html, /admin-tab-label-full">新聞與活動<\/span><span class="admin-tab-label-short" aria-hidden="true">新聞活動</);
   assert.match(html, /admin-tab-label-full">簽到與文件<\/span><span class="admin-tab-label-short" aria-hidden="true">簽到文件</);
   assert.match(html, /aria-label="新聞與活動"/);

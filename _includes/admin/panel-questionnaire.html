@@ -1,0 +1,221 @@
+    <section id="admin-panel-questionnaire" class="admin-tab-panel" role="tabpanel" aria-labelledby="admin-tab-questionnaire" tabindex="0">
+      <div class="admin-panel-header"><div class="admin-panel-header-text"><h2>篩檢分析</h2><p class="admin-panel-description">查看篩檢紀錄、熱區與諮詢回填狀況。</p></div></div>
+      <div class="admin-stats" aria-label="篩檢紀錄統計">
+        <div class="stat-card"><span>HIV 陽性 / 篩檢</span><strong id="hiv-screening-ratio">0 / 0</strong></div>
+        <div class="stat-card"><span>梅毒陽性 / 篩檢</span><strong id="syphilis-screening-ratio">0 / 0</strong></div>
+        <div class="stat-card"><span>諮詢回填 / 問卷</span><strong id="consultation-fill-ratio">0 / 0</strong></div>
+        <div class="stat-card"><span>外部待辦 完成 / 應完成</span><strong id="task-progress-ratio">0 / 0</strong></div>
+      </div>
+      <div class="screening-analytics-grid">
+        <section class="analytics-panel screening-map-panel" aria-labelledby="screening-map-title">
+          <div class="analytics-panel-heading">
+            <div>
+              <h2 id="screening-map-title">篩檢地點熱區</h2>
+              <p>依篩檢類型與送出時間範圍彙總；時間使用台北時區。</p>
+            </div>
+            <button id="screening-map-toggle" class="admin-button secondary" type="button" aria-expanded="true">收合地圖</button>
+          </div>
+          <p class="admin-muted map-filter-note" data-info-note data-info-target="#screening-map-title">時間範圍與篩檢類型（總篩檢／HIV／梅毒）與下方紀錄共用。紀錄可另外依日期縮小範圍；點選地圖上的據點可只看該地點的紀錄。</p>
+          <div class="screening-map-controls">
+            <fieldset class="map-mode-control">
+              <legend class="sr-only">地圖篩檢類型</legend>
+              <label><input type="radio" name="screening-map-mode" value="all" checked><span>總篩檢</span></label>
+              <label><input type="radio" name="screening-map-mode" value="hiv"><span>HIV</span></label>
+              <label><input type="radio" name="screening-map-mode" value="syphilis"><span>梅毒</span></label>
+            </fieldset>
+            <div class="map-range-controls">
+              <div class="filter-field">
+                <label for="screening-range-start">共用開始時間</label>
+                <input id="screening-range-start" type="datetime-local" step="60">
+              </div>
+              <span class="map-range-separator" aria-hidden="true">至</span>
+              <div class="filter-field">
+                <label for="screening-range-end">共用結束時間</label>
+                <input id="screening-range-end" type="datetime-local" step="60">
+              </div>
+              <button id="reset-screening-range" class="admin-button secondary icon-only" type="button" aria-label="重設共用時間範圍" title="重設共用時間範圍">
+                <span class="material-icons notranslate" translate="no" aria-hidden="true">restart_alt</span>
+              </button>
+            </div>
+          </div>
+          <p id="screening-map-summary" class="map-summary" role="status"></p>
+          <div id="screening-place-review" class="screening-place-review" hidden></div>
+          <div id="screening-map" class="screening-map" role="region" aria-label="篩檢地點熱區地圖"></div>
+          <div class="screening-map-legend" aria-label="地圖比例圖例">
+            <div class="map-legend-row">
+              <span class="map-legend-key">陽性占比</span>
+              <div class="map-legend-color-scale" aria-label="低至高">
+                <span>低</span>
+                <span class="map-legend-gradient" aria-hidden="true"></span>
+                <span>高</span>
+              </div>
+            </div>
+            <div class="map-legend-row">
+              <span class="map-legend-key">篩檢占比</span>
+              <div class="map-legend-size-scale" aria-label="圓面積從 0% 線性增加至 100%">
+                <span>0%</span>
+                <div id="screening-volume-scale" class="map-size-examples" aria-hidden="true"></div>
+                <span>100%</span>
+              </div>
+            </div>
+          </div>
+          <p id="screening-map-empty" class="analytics-empty" hidden>目前範圍內沒有可對應的據點紀錄。</p>
+          <script id="admin-screening-place-data" type="application/json">{{ site.data.screening_places | jsonify }}</script>
+        </section>
+      </div>
+    <section class="questionnaire-workspace" aria-labelledby="questionnaire-title">
+      <div class="questionnaire-heading">
+        <div>
+          <p class="eyebrow">回覆管理</p>
+            <h2 id="questionnaire-title">篩檢紀錄</h2>
+            <p class="admin-muted">搜尋、篩選並檢視已提交的篩檢紀錄。</p>
+          </div>
+          <div class="admin-actions">
+            <button id="refresh-button" class="admin-button secondary icon-only" type="button" aria-label="重新整理紀錄" title="重新整理紀錄">
+              <span class="material-icons notranslate" translate="no" aria-hidden="true">refresh</span>
+            </button>
+            <button id="import-responses-button" class="admin-button secondary icon-only" type="button" aria-label="批次匯入紀錄" title="批次匯入紀錄" hidden>
+              <span class="material-icons notranslate" translate="no" aria-hidden="true">playlist_add</span>
+            </button>
+            <button id="delete-responses-button" class="admin-button secondary icon-only" type="button" aria-label="刪除已選取的紀錄" title="刪除已選取的紀錄" hidden disabled>
+              <span class="material-icons notranslate" translate="no" aria-hidden="true">delete</span>
+            </button>
+            <button id="cdc-export-button" class="admin-button secondary icon-only" type="button" aria-label="產生串接上傳檔" title="產生串接上傳檔">
+              <span class="material-icons notranslate" translate="no" aria-hidden="true">upload_file</span>
+            </button>
+            <button id="export-button" class="admin-button secondary icon-only" type="button" aria-label="匯出目前結果" title="匯出目前結果">
+              <span class="material-icons notranslate" translate="no" aria-hidden="true">download</span>
+            </button>
+        </div>
+      </div>
+      <div class="admin-filters">
+        <div id="place-filter-chip" class="filter-field place-filter-chip" hidden>
+          <span>地點：<strong id="place-filter-name"></strong></span>
+          <button id="place-filter-clear" class="admin-button secondary" type="button"><span class="material-icons notranslate" translate="no" aria-hidden="true">location_off</span>清除地點</button>
+        </div>
+        <div class="filter-field filter-search">
+          <label for="search-responses">搜尋篩檢員、地點或諮詢代碼</label>
+          <input id="search-responses" type="search" placeholder="輸入關鍵字">
+        </div>
+        <div class="filter-field">
+          <label for="status-filter">處理狀態</label>
+          <select id="status-filter">
+            <option value="all">全部</option>
+            <option value="draft">草稿（待篩檢員完成）</option>
+            <option value="submitted">已完成</option>
+          </select>
+        </div>
+        <details id="filter-more" class="filter-more">
+          <summary>更多篩選<span id="filter-more-count" class="filter-count" hidden></span></summary>
+          <div class="filter-more-grid">
+        <fieldset class="records-date-filter">
+          <legend>僅篩選紀錄日期（台北時間）</legend>
+          <div class="records-date-controls">
+            <div class="filter-field">
+              <label for="records-date-start">開始日期</label>
+              <input id="records-date-start" type="date" aria-describedby="records-date-error">
+            </div>
+            <div class="filter-field">
+              <label for="records-date-end">結束日期</label>
+              <input id="records-date-end" type="date" aria-describedby="records-date-error">
+            </div>
+            <button id="reset-records-date" class="admin-button secondary" type="button"><span class="material-icons notranslate" translate="no" aria-hidden="true">event_busy</span>清除日期</button>
+          </div>
+          <p id="records-date-error" class="records-date-error" role="status" hidden>結束日期不可早於開始日期。</p>
+        </fieldset>
+        <div class="filter-field nationality-filter-field">
+          <label for="nationality-filter-search">國籍篩選</label>
+          <input id="nationality-filter-search" type="search" autocomplete="off" placeholder="搜尋國家或地區">
+          <div id="nationality-filter-selected" class="selected-values admin-nationality-selected" aria-live="polite"></div>
+          <div id="nationality-filter-options" class="admin-nationality-options" role="group" aria-label="國籍選項"></div>
+        </div>
+        <div class="filter-field">
+          <label for="consultation-filter">匿名諮詢</label>
+          <select id="consultation-filter">
+            <option value="all">全部</option>
+            <option value="pending">待處理</option>
+            <option value="completed">已完成</option>
+          </select>
+        </div>
+        <div class="filter-field">
+          <label for="task-filter">外部待辦</label>
+          <select id="task-filter">
+            <option value="all">全部</option>
+            <option value="pending">有未完成待辦</option>
+            <option value="done">待辦已全部完成</option>
+          </select>
+        </div>
+          </div>
+        </details>
+        <details id="records-columns" class="filter-more records-columns">
+          <summary>顯示欄位</summary>
+          <div class="filter-more-grid records-columns-options" role="group" aria-label="選擇紀錄表格顯示的欄位">
+            <label><input type="checkbox" data-records-column="code" checked> 諮詢代碼</label>
+            <label><input type="checkbox" data-records-column="status" checked> 下一步／串接狀態</label>
+            <label><input type="checkbox" data-records-column="screener" checked> 篩檢員</label>
+            <label><input type="checkbox" data-records-column="place" checked> 地點</label>
+            <label><input type="checkbox" data-records-column="nationality" checked> 國籍</label>
+          </div>
+        </details>
+      </div>
+      <div class="records-quick-filters" role="group" aria-label="待辦快捷篩選" aria-describedby="records-quick-filter-help">
+        <button type="button" class="admin-button secondary" data-records-quick-filter="needs-code" aria-pressed="false"><span class="material-icons notranslate" translate="no" aria-hidden="true">edit_note</span>待填諮詢代碼 <span class="filter-count-badge">0</span></button>
+        <button type="button" class="admin-button secondary" data-records-quick-filter="needs-upload" aria-pressed="false"><span class="material-icons notranslate" translate="no" aria-hidden="true">cloud_upload</span>待上傳 <span class="filter-count-badge">0</span></button>
+        <button type="button" class="admin-button secondary" data-records-quick-filter="draft" aria-pressed="false"><span class="material-icons notranslate" translate="no" aria-hidden="true">drafts</span>草稿 <span class="filter-count-badge">0</span></button>
+      </div>
+      <p id="records-quick-filter-help" class="records-next-step" aria-live="polite"><span class="material-icons notranslate" translate="no" aria-hidden="true">arrow_forward</span><span id="records-next-step-text"></span><span data-info-note data-info-label="筆數計算說明">筆數依目前日期及其他條件計算，不受處理狀態及串接狀態篩選影響。</span></p>
+      <div id="active-filters" class="active-filters" aria-live="polite" hidden></div>
+      <p id="dashboard-status" class="admin-status" role="status" hidden></p>
+      <div id="response-photo-cleanup" hidden>
+        <p>以下照片尚未刪除。請重試；若瀏覽器無法儲存，請先複製路徑以便手動清理。</p>
+        <textarea id="response-photo-cleanup-paths" aria-label="待刪除照片路徑" readonly></textarea>
+        <button id="response-photo-cleanup-retry" class="admin-button secondary" type="button"><span class="material-icons notranslate" translate="no" aria-hidden="true">replay</span>重試刪除照片</button>
+      </div>
+      <div class="admin-table-wrap" role="region" aria-label="篩檢紀錄表格，可左右捲動" tabindex="0">
+        <table class="admin-table records-table">
+          <caption class="sr-only">篩檢紀錄；每筆皆可按「查看詳情」開啟</caption>
+          <thead>
+            <tr>
+              <th scope="col" class="admin-select-cell"><label class="admin-check-label"><input id="select-all-responses" type="checkbox" aria-label="選取目前篩選結果的所有資料"></label></th>
+              <th scope="col"><a class="records-date-link" href="#records-date-start" aria-label="依送出日期篩選">送出時間 <span class="material-icons notranslate" translate="no" aria-hidden="true">filter_alt</span></a></th>
+              <th scope="col" class="records-column-filter records-wide-column">
+                <label for="records-filter-code">諮詢代碼</label>
+                <input id="records-filter-code" type="search" size="8" data-records-column-filter="code" placeholder="篩選">
+              </th>
+              <th scope="col" class="records-column-filter">
+                <label for="upload-filter">下一步／串接狀態</label>
+                <select id="upload-filter">
+                  <option value="all">全部</option>
+                  <option value="needs-code">待填諮詢代碼</option>
+                  <option value="needs-upload">待上傳串接</option>
+                  <option value="needs-upload-cdc">待上傳：疾管署</option>
+                  <option value="needs-upload-local">待上傳：地方衛生局</option>
+                  <option value="uploaded">已上傳串接</option>
+                </select>
+              </th>
+              <th scope="col" class="records-column-filter records-wide-column">
+                <label for="records-filter-screener">篩檢員</label>
+                <input id="records-filter-screener" type="search" size="8" data-records-column-filter="screener" placeholder="篩選">
+              </th>
+              <th scope="col" class="records-column-filter">
+                <label for="records-filter-place">地點</label>
+                <input id="records-filter-place" type="search" size="8" data-records-column-filter="place" placeholder="篩選">
+              </th>
+              <th scope="col" class="records-column-filter records-wide-column">
+                <label for="records-filter-nationality">國籍</label>
+                <input id="records-filter-nationality" type="search" size="8" data-records-column-filter="nationality" placeholder="篩選">
+              </th>
+            </tr>
+          </thead>
+          <tbody id="responses-body"></tbody>
+        </table>
+      </div>
+      <p id="empty-state" class="admin-empty" hidden>目前沒有符合條件的資料。可放寬日期或清除篩選條件再試；新紀錄送出後會出現在這裡。</p>
+      <div class="admin-pagination" aria-label="問卷分頁">
+        <button id="previous-page" class="admin-button secondary" type="button"><span class="material-icons notranslate" translate="no" aria-hidden="true">chevron_left</span>上一頁</button>
+        <span id="page-status">第 1 頁</span>
+        <button id="next-page" class="admin-button secondary" type="button">下一頁<span class="material-icons notranslate" translate="no" aria-hidden="true">chevron_right</span></button>
+        <button id="records-load-more" class="admin-button secondary" type="button" hidden>載入更多待處理</button>
+      </div>
+    </section>
+    </section>

@@ -3,9 +3,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const test = require('node:test');
+const { readAdminHtml } = require('./admin-html.cjs');
 
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
-const html = read('pages/admin/index.html');
+const html = readAdminHtml();
 const onboarding = read('assets/js/admin-onboarding.js');
 
 test('phase3: guide mounts, reopen entries and script order', () => {

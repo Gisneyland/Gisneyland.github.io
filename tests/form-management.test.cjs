@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
+const { readAdminHtml } = require('./admin-html.cjs');
 
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 const migration = read('supabase/migrations/202612190002_form_management.sql');
@@ -9,7 +10,7 @@ const schema = read('supabase/schema.sql');
 const edgeFunction = read('supabase/functions/submit-form/index.ts');
 const adminForms = read('assets/js/admin-forms.js');
 const publicForm = read('assets/js/public-form.js');
-const adminPage = read('pages/admin/index.html');
+const adminPage = readAdminHtml();
 const adminJs = read('assets/js/admin.js');
 const adminLayout = read('_layouts/admin.html');
 const defaultLayout = read('_layouts/default.html');

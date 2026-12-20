@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
 const model = require('../assets/js/commerce-model.js');
+const { readAdminHtml } = require('./admin-html.cjs');
 
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 const sql = read('supabase/migrations/202612190001_commerce_settings.sql');
@@ -68,7 +69,7 @@ test('admin shell exposes the commerce subtab and loads model first', () => {
   const layout = read('_layouts/admin.html');
   assert.ok(layout.indexOf('commerce-model.js') < layout.indexOf('admin-commerce.js'));
   assert.match(layout, /admin-commerce\.css/);
-  const page = read('pages/admin/index.html');
+  const page = readAdminHtml();
   assert.match(page, /id="admin-subtab-commerce"[^>]*aria-controls="admin-panel-commerce"/);
   assert.match(page, /id="admin-panel-commerce"/);
   assert.match(read('assets/js/admin.js'), /\['admin-subtab-commerce', isApproved && hasConsent/);

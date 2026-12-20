@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
+const { readAdminHtml } = require('./admin-html.cjs');
 
 const read = rel => fs.readFileSync(path.join(__dirname, '..', rel), 'utf8');
 
@@ -77,7 +78,7 @@ test('upcoming outreach selection keeps future sessions sorted and capped', () =
 });
 
 test('login status sits by the buttons and signup submit is sticky on phones', () => {
-  const page = read('pages/admin/index.html');
+  const page = readAdminHtml();
   const admin = read('assets/js/admin.js');
   const mobile = read('assets/css/admin-panels.css');
   assert.ok(page.indexOf('id="login-status"') < page.indexOf('class="admin-auth-links"'));
@@ -87,7 +88,7 @@ test('login status sits by the buttons and signup submit is sticky on phones', (
 });
 
 test('volunteer copy matches behaviour: button opens the volunteer form', () => {
-  const page = read('pages/admin/index.html');
+  const page = readAdminHtml();
   const admin = read('assets/js/admin.js');
   assert.match(page, /我是志工，前往註冊/);
   assert.match(page, /id="volunteer-signup-form"/);

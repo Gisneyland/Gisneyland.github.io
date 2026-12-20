@@ -1,0 +1,13 @@
+    <section id="admin-panel-volunteer" class="admin-tab-panel" role="tabpanel" aria-labelledby="admin-tab-volunteer" tabindex="0" hidden>
+      <div class="admin-panel-header"><div class="admin-panel-header-text"><h2>志工</h2><p class="admin-panel-description">「管理」處理組別、排班與邀請；「我的」看自己的排班與服務紀錄。</p></div></div>
+      <div class="admin-subtabs" role="tablist" aria-label="志工子功能">
+        <button id="admin-subtab-volunteers" class="admin-subtab" data-subtab-group="volunteer" data-subtab="volunteers" type="button" role="tab" aria-label="志工管理" aria-selected="true" aria-controls="admin-panel-volunteers" tabindex="0" hidden>管理</button>
+        <button id="admin-subtab-my-volunteer" class="admin-subtab" data-subtab-group="volunteer" data-subtab="my-volunteer" type="button" role="tab" aria-label="我的志工" aria-selected="false" aria-controls="admin-panel-my-volunteer" tabindex="-1" hidden>我的</button>
+      </div>
+      <section id="admin-panel-volunteers" class="admin-subpanel" role="tabpanel" aria-labelledby="admin-subtab-volunteers" tabindex="0" hidden>
+        <section id="volunteers" class="admin-panel"></section>
+      </section>
+      <section id="admin-panel-my-volunteer" class="admin-subpanel" role="tabpanel" aria-labelledby="admin-subtab-my-volunteer" tabindex="0" hidden>
+        <section id="my-volunteer" class="admin-panel"></section>
+      </section>
+    </section>

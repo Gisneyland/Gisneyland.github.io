@@ -1,0 +1,29 @@
+<section class="admin-shell" aria-labelledby="admin-title">
+  <div class="admin-header">
+    <div>
+      <p class="eyebrow">GisneyLand 內部使用</p>
+      <h1 id="admin-title">後台管理</h1>
+      <p class="admin-subtitle">工作人員後台與志工專區共用入口，登入後依帳號自動分流。</p>
+    </div>
+    <div class="admin-header-actions">
+      <button id="global-search-button" class="admin-button secondary" type="button" aria-label="全域搜尋（Ctrl+K）" title="全域搜尋（Ctrl+K）" hidden>
+        <span class="material-icons notranslate" translate="no" aria-hidden="true">search</span>
+        <span class="admin-search-label">搜尋</span>
+      </button>
+      <button id="theme-toggle-button" class="admin-button secondary icon-only" type="button" aria-label="切換主題" title="切換主題">
+        <span class="material-icons notranslate" translate="no" aria-hidden="true">brightness_auto</span>
+      </button>
+      <a id="admin-home-button" class="admin-button secondary icon-only" href="{{ '/' | relative_url }}" aria-label="回到首頁" title="回到首頁">
+        <span class="material-icons notranslate" translate="no" aria-hidden="true">home</span>
+      </a>
+      <a id="open-questionnaire-button" class="admin-button secondary icon-only" href="{{ '/hiva/' | relative_url }}" target="_blank" rel="noopener" aria-label="回到問卷（在新分頁開啟）" title="回到問卷（在新分頁開啟）" hidden>
+        <span class="material-icons notranslate" translate="no" aria-hidden="true">assignment</span>
+      </a>
+      <button id="admin-guide-open" class="admin-button secondary icon-only" type="button" aria-label="開啟首次使用引導" title="首次使用引導" hidden>
+        <span class="material-icons notranslate" translate="no" aria-hidden="true">help_outline</span>
+      </button>
+      <button id="sign-out-button" class="admin-button secondary icon-only" type="button" aria-label="登出" title="登出" hidden>
+        <span class="material-icons notranslate" translate="no" aria-hidden="true">logout</span>
+      </button>
+    </div>
+  </div>

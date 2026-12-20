@@ -4,6 +4,7 @@ const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
 const model = require('../assets/js/reconciliation-model.js');
+const { readAdminHtml } = require('./admin-html.cjs');
 
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 const sql = read('supabase/migrations/202612130001_reconciliation_layer.sql');
@@ -143,7 +144,7 @@ test('admin UI calls only defined RPCs and loads its model first', () => {
   const layout = read('_layouts/admin.html');
   assert.ok(layout.indexOf('reconciliation-model.js') < layout.indexOf('admin-reconciliation.js'));
   assert.match(read('assets/js/admin.js'), /'admin-subtab-reconciliation', isApproved && hasConsent && \(profile\.account_role === 'administrator'/);
-  assert.match(read('pages/admin/index.html'), /id="reconciliation"/);
+  assert.match(readAdminHtml(), /id="reconciliation"/);
 });
 
 const hardening = read('supabase/migrations/202612140001_reconciliation_hardening.sql');
