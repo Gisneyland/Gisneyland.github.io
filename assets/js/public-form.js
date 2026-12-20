@@ -111,7 +111,9 @@
     container.replaceChildren(el('p', '表單載入中…', 'public-form-status'));
     if (!model || !supabase) {
       container.replaceChildren(el('p',
-        '表單暫時無法載入，請來電 03-5237969 或透過 LINE（帳號：gisneyland）聯絡我們。',
+        global.SUPABASE_PREVIEW_DISABLED
+          ? '此測試預覽環境未連接資料服務，表單資料不會載入或送出。'
+          : '表單暫時無法載入，請來電 03-5237969 或透過 LINE（帳號：gisneyland）聯絡我們。',
         'public-form-status'));
       return;
     }
@@ -189,7 +191,10 @@
     const supabase = global.questionnaireSupabase;
     container.replaceChildren(el('p', '載入中…', 'public-form-status'));
     if (!supabase) {
-      container.replaceChildren(el('p', '目前無法載入表單清單，請來電 03-5237969 聯絡我們。'));
+      container.replaceChildren(el('p',
+        global.SUPABASE_PREVIEW_DISABLED
+          ? '此測試預覽環境未連接資料服務，表單清單不會載入。'
+          : '目前無法載入表單清單，請來電 03-5237969 聯絡我們。'));
       return;
     }
     const { data, error } = await supabase.from('forms')
