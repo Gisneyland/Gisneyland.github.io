@@ -186,8 +186,8 @@ test('public layout no longer preloads Leaflet; step 4 and near-viewport load it
   assert.match(screening, /new IntersectionObserver/);
   assert.match(screening, /rootMargin: '400px 0px'/);
   assert.match(screening, /screeningMapOnly: true/);
-  assert.match(screening, /if \(!document\.hidden\) render\(\);/);
-  assert.match(screening, /addEventListener\('visibilitychange'/);
+  assert.match(screening, /model\.createVisibilityTicker\(render, 60000, document, window\)/);
+  assert.doesNotMatch(screening, /setInterval\(/, 'ticker lifecycle is delegated to the visibility-aware model helper');
 });
 
 // --- Calendar feeds -----------------------------------------------------
