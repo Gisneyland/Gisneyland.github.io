@@ -31,31 +31,27 @@
     const menu = document.getElementById('navigation-more-menu');
     if (!navigation || !toggle || !menu) return;
     let openedByHover = false;
-    let pinnedOpen = false;
+    const editing = () => document.body.classList.contains('site-editor-editing');
 
     const closeMenu = () => {
       menu.hidden = true;
       toggle.setAttribute('aria-expanded', 'false');
       openedByHover = false;
-      pinnedOpen = false;
     };
 
     const openMenu = byHover => {
       menu.hidden = false;
       toggle.setAttribute('aria-expanded', 'true');
       openedByHover = byHover;
-      pinnedOpen = !byHover;
     };
 
+    // A tap/click always toggles. Previously a hover-opened menu (real
+    // mouse hover, or the emulated hover mobile browsers fire before
+    // the tap's click) treated the first click as "pin open", so
+    // tapping 更多 again appeared to do nothing.
     toggle.addEventListener('click', () => {
-      if (menu.hidden) {
-        openMenu(false);
-      } else if (openedByHover) {
-        openedByHover = false;
-        pinnedOpen = true;
-      } else {
-        closeMenu();
-      }
+      if (menu.hidden) openMenu(false);
+      else closeMenu();
     });
 
     toggle.addEventListener('pointerenter', event => {
@@ -63,11 +59,11 @@
     });
 
     navigation.addEventListener('pointerleave', event => {
-      if (event.pointerType === 'mouse' && openedByHover && !pinnedOpen) closeMenu();
+      if (event.pointerType === 'mouse' && openedByHover) closeMenu();
     });
 
     navigation.addEventListener('click', event => {
-      if (event.target.closest('#navigation-more-menu a')) closeMenu();
+      if (!editing() && event.target.closest('#navigation-more-menu a')) closeMenu();
     });
 
     document.addEventListener('click', event => {
@@ -81,12 +77,23 @@
       }
     });
 
+    // Back/forward-cache restores the DOM as it was left; never bring
+    // the menu (or a stale aria-expanded) back with it.
+    window.addEventListener('pagehide', () => { if (!editing()) closeMenu(); });
+    window.addEventListener('pageshow', () => { if (!editing()) closeMenu(); });
+
     // Both the more-menu entry and the floating button scroll to top;
-    // the floating one is the easy-reach path (#109 工作包6).
+    // the floating one is the easy-reach path (#109 工作包6). Clear
+    // the anchor hash so reload/back does not jump back down, and
+    // honour reduced-motion instead of always smooth-scrolling.
     document.querySelectorAll('[data-scroll-to-top]').forEach(button => {
       button.addEventListener('click', () => {
         closeMenu();
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        if (window.location.hash) {
+          window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+        }
+        const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
       });
     });
   }
@@ -95,6 +102,7 @@
     const navigation = document.querySelector('.bottom-nav');
     if (!navigation) return;
     const backToTop = document.querySelector('.back-to-top');
+    const moreMenu = document.getElementById('navigation-more-menu');
 
     let updateScheduled = false;
     const update = () => {
@@ -102,7 +110,14 @@
       const maximumScroll = Math.max(0, documentHeight - window.innerHeight);
       const progress = maximumScroll > 0 ? Math.min(1, Math.max(0, window.scrollY / maximumScroll)) : 0;
       navigation.style.setProperty('--reading-progress', String(progress));
-      if (backToTop) backToTop.hidden = window.scrollY < 600;
+      if (backToTop) {
+        // Hide near the page bottom and while the more-menu is open:
+        // in both spots the floating button covered bottom-anchored
+        // content / the menu's last rows on phones.
+        const remaining = maximumScroll - window.scrollY;
+        backToTop.hidden = window.scrollY < 600 || remaining <= 80
+          || Boolean(moreMenu && !moreMenu.hidden);
+      }
       updateScheduled = false;
     };
     const scheduleUpdate = () => {
@@ -114,6 +129,30 @@
     update();
     window.addEventListener('scroll', scheduleUpdate, { passive: true });
     window.addEventListener('resize', scheduleUpdate);
+    // Menu open/close changes back-to-top visibility without scrolling.
+    if (moreMenu && window.MutationObserver) {
+      new window.MutationObserver(scheduleUpdate)
+        .observe(moreMenu, { attributes: true, attributeFilter: ['hidden'] });
+    }
+  }
+
+  // Anchor-chip scroll hint: mark wrappers that can scroll and whether
+  // they are at the end, so CSS only shows the fade/chevron while
+  // chips remain off-screen.
+  function initializeAnchorNavHints() {
+    document.querySelectorAll('.page-anchor-wrap').forEach(wrap => {
+      const nav = wrap.querySelector('.page-anchor-nav');
+      if (!nav) return;
+      const update = () => {
+        const scrollable = nav.scrollWidth > nav.clientWidth + 1;
+        wrap.dataset.scrollable = String(scrollable);
+        wrap.dataset.atEnd = String(!scrollable
+          || nav.scrollLeft + nav.clientWidth >= nav.scrollWidth - 1);
+      };
+      update();
+      nav.addEventListener('scroll', update, { passive: true });
+      window.addEventListener('resize', update);
+    });
   }
 
   function setMode(mode) {
@@ -159,6 +198,7 @@
     initializeAmbientRainbow();
     initializeSiteNavigation();
     initializeBottomNavProgress();
+    initializeAnchorNavHints();
     initializeThemeToggle();
   });
 })();

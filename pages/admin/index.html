@@ -9,7 +9,7 @@ permalink: /admin/
     <div>
       <p class="eyebrow">GisneyLand 內部使用</p>
       <h1 id="admin-title">後台管理</h1>
-      <p class="admin-subtitle">管理篩檢分析、回覆紀錄與網站內容；僅供授權工作人員使用。</p>
+      <p class="admin-subtitle">工作人員後台與志工專區共用入口，登入後依帳號自動分流。</p>
     </div>
     <div class="admin-header-actions">
       <button id="global-search-button" class="admin-button secondary" type="button" aria-label="全域搜尋（Ctrl+K）" title="全域搜尋（Ctrl+K）" hidden>
@@ -39,8 +39,8 @@ permalink: /admin/
   </section>
 
   <section id="admin-login" class="admin-panel" aria-labelledby="login-title">
-    <h2 id="login-title">管理員登入</h2>
-    <p>已核准的工作人員可登入；新帳號申請需由管理員審核後才能查看資料。</p>
+    <h2 id="login-title">工作人員／志工登入</h2>
+    <p>工作人員與志工共用此入口，登入後系統依帳號自動分流：已核准的工作人員進入後台，志工帳號只進入志工專區、不取得後台管理權限。還沒有志工帳號，請點下方「我是志工，前往註冊」；新工作人員帳號申請需由管理員審核後才能查看資料。</p>
     <form id="login-form" class="admin-form">
       <label for="admin-email">電子郵件</label>
       <input id="admin-email" name="email" type="email" autocomplete="username" required>
@@ -59,7 +59,7 @@ permalink: /admin/
       </div>
       <button class="admin-button" type="submit">
         <span class="material-icons notranslate" translate="no" aria-hidden="true">login</span>
-        <span id="admin-login-submit-label" data-button-label>登入後台</span>
+        <span id="admin-login-submit-label" data-button-label>登入</span>
       </button>
     </form>
     <p id="login-status" class="admin-status" role="status" aria-live="polite" hidden></p>

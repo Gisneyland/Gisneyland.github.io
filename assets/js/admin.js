@@ -340,7 +340,7 @@ document.addEventListener('DOMContentLoaded', () => {
     loginOtpInput.required = otpReady;
     loginOtpResendButton.hidden = !otpReady;
     loginModeButtons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.adminLoginMode === ctx.loginMode)));
-    loginSubmitLabel.textContent = ctx.loginMode === 'password' ? '登入後台' : otpReady ? '驗證並登入' : '寄送驗證碼';
+    loginSubmitLabel.textContent = ctx.loginMode === 'password' ? '登入' : otpReady ? '驗證並登入' : '寄送驗證碼';
   }
 
   loginModeButtons.forEach(button => button.addEventListener('click', () => {
@@ -401,7 +401,7 @@ document.addEventListener('DOMContentLoaded', () => {
       } catch {
         showStatus(loginStatus, '目前無法寄送驗證碼，請稍後重試。', true);
       } finally {
-        setButtonBusy(loginSubmitButton, false, ctx.loginMode === 'otp' ? '寄送驗證碼' : '登入後台');
+        setButtonBusy(loginSubmitButton, false, ctx.loginMode === 'otp' ? '寄送驗證碼' : '登入');
         updateLoginMode();
       }
       return;
@@ -416,7 +416,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }));
     }
 
-    setButtonBusy(loginSubmitButton, false, ctx.loginMode === 'otp' ? '驗證並登入' : '登入後台');
+    setButtonBusy(loginSubmitButton, false, ctx.loginMode === 'otp' ? '驗證並登入' : '登入');
     if (error) {
       showStatus(loginStatus, ctx.loginMode === 'otp'
         ? window.StaffAccess.otpErrorMessage(error, true)
