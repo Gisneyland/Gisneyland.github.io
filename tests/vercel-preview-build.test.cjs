@@ -41,6 +41,7 @@ test('production Supabase settings are extracted and validated before replacemen
 test('Preview stub cannot initialize or expose the production Supabase client', () => {
   const stub = createPreviewStub();
   assert.match(stub, /SUPABASE_PREVIEW_DISABLED = true/);
+  assert.match(stub, /delete window\.SUPABASE_URL/);
   assert.match(stub, /delete window\.questionnaireSupabase/);
   assert.match(stub, /SUPABASE_FUNCTION_NAME = ""/);
   assert.match(stub, /preview-safety-banner/);
