@@ -22,7 +22,9 @@ function readProductionConfig(source) {
   const url = extractLiteral(source, 'SUPABASE_URL');
   const key = extractLiteral(source, 'SUPABASE_ANON_KEY');
   const parsed = new URL(url);
-  if (parsed.protocol !== 'https:' || !parsed.hostname.endsWith('.supabase.co')) {
+  if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.port
+      || parsed.pathname !== '/' || parsed.search || parsed.hash
+      || !/^[a-z0-9-]+\.supabase\.co$/i.test(parsed.hostname)) {
     throw new Error('SUPABASE_URL is not a valid hosted Supabase project URL.');
   }
   if (!key || key.startsWith('YOUR_')) {
@@ -36,6 +38,23 @@ function createPreviewStub() {
     '// Preview-only stub: never initialize a Supabase client or contact production.',
     'window.VOLUNTEER_VAPID_PUBLIC_KEY = "";',
     'window.SUPABASE_PREVIEW_DISABLED = true;',
+    'window.SUPABASE_FUNCTION_NAME = "";',
+    'delete window.SUPABASE_URL;',
+    'delete window.questionnaireSupabase;',
+    '(function () {',
+    '  var show = function () {',
+    '    if (!document.body || document.getElementById("preview-safety-banner")) return;',
+    '    var banner = document.createElement("aside");',
+    '    banner.id = "preview-safety-banner";',
+    '    banner.setAttribute("role", "status");',
+    '    banner.setAttribute("aria-live", "polite");',
+    '    banner.textContent = "測試預覽環境：資料庫、工作人員登入、問卷送出與付款功能均已停用；不會連接正式資料。";',
+    '    banner.style.cssText = "position:relative;z-index:2147483647;padding:12px 16px;background:#fff3cd;color:#664d03;border-bottom:1px solid #ffecb5;font:600 14px/1.5 sans-serif;text-align:center";',
+    '    document.body.prepend(banner);',
+    '  };',
+    '  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", show, { once: true });',
+    '  else show();',
+    '})();',
     ''
   ].join('\n');
 }
