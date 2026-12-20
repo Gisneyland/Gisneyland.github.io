@@ -7,13 +7,14 @@ const { spawnSync } = require('node:child_process');
 
 function assertPreviewEnvironment(env = process.env) {
   if (env.VERCEL_ENV !== 'preview') {
-    throw new Error(\`Refusing to build: VERCEL_ENV must be "preview" (received \${env.VERCEL_ENV || 'unset'}).\`);
+    throw new Error('Refusing to build: VERCEL_ENV must be "preview" (received ' + (env.VERCEL_ENV || 'unset') + ').');
   }
 }
 
 function extractLiteral(source, name) {
-  const match = source.match(new RegExp(\`(?:const|let|var)\\s+\${name}\\s*=\\s*(['"])(.*?)\\1\\s*;\`));
-  if (!match) throw new Error(\`Could not read \${name} from the production Supabase config.\`);
+  const pattern = new RegExp("(?:const|let|var)\\s+" + name + "\\s*=\\s*(['\"])(.*?)\\1\\s*;");
+  const match = source.match(pattern);
+  if (!match) throw new Error('Could not read ' + name + ' from the production Supabase config.');
   return match[2];
 }
 
@@ -60,8 +61,8 @@ async function scanOutputDirectory(outputDir, productionConfig) {
   }
   await walk(outputDir);
   if (findings.length) {
-    const detail = findings.map(item => \`\${item.file}: \${item.reasons.join(', ')}\`).join('\n');
-    throw new Error(\`Preview artifact contains production Supabase configuration:\n\${detail}\`);
+    const detail = findings.map(item => item.file + ': ' + item.reasons.join(', ')).join('\n');
+    throw new Error('Preview artifact contains production Supabase configuration:\n' + detail);
   }
   return findings;
 }
@@ -82,7 +83,7 @@ async function main() {
       stdio: 'inherit'
     });
     if (result.error) throw result.error;
-    if (result.status !== 0) throw new Error(\`Jekyll build failed with status \${result.status}.\`);
+    if (result.status !== 0) throw new Error('Jekyll build failed with status ' + result.status + '.');
   } finally {
     await fs.writeFile(configPath, original, 'utf8');
   }
@@ -93,7 +94,7 @@ async function main() {
 
 if (require.main === module) {
   main().catch(error => {
-    process.stderr.write(\`\${error.stack || error}\n\`);
+    process.stderr.write(String(error.stack || error) + '\n');
     process.exitCode = 1;
   });
 }
