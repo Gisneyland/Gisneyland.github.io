@@ -10,6 +10,8 @@ const sources = new Map(files.map((file) => [file, fs.readFileSync(path.join(jsD
 
 const SHARED = [
   'SiteEditorModel', 'SiteEditorRich', 'SiteEditorDOM', 'SiteEditorInline',
+  'SiteEditorDialogs', 'PageLanguage', 'StaffSession', 'Questionnaire',
+  'QuestionnairePlace', 'QuestionnaireContacts', 'QuestionnaireScreening',
   'RichContentModel', 'RichContent', 'AdminRichEditor', 'SocialDiscussion',
   'StaffAccess', 'SiteData', 'SiteCalendarModel'
 ];
@@ -25,7 +27,10 @@ context.globalThis = context;
 context.window = context;
 vm.createContext(context);
 for (const file of [
-  'site-editor-model.js', 'site-editor-rich.js', 'site-editor-dom.js', 'site-editor-inline.js',
+  'site-editor-model.js', 'site-editor-rich.js', 'site-editor-dom.js',
+  'site-editor-dialogs.js', 'site-editor-inline.js',
+  'page-language.js', 'staff-session.js', 'questionnaire-place.js',
+  'questionnaire-contacts.js', 'questionnaire-screening.js', 'questionnaire.js',
   'rich-content-model.js', 'rich-content.js', 'admin-rich-editor.js', 'social-discussion.js',
   'staff-access.js', 'supabase-data.js', 'calendar-model.js'
 ]) vm.runInContext(sources.get(file), context, { filename: file });

@@ -86,7 +86,7 @@ test('screening places data uses aliases and list sources', () => {
 });
 
 test('place search tolerates scalar sources and aliases', () => {
-  const main = read('assets/js/main.js');
+  const main = read('assets/js/questionnaire-place.js');
   assert.match(main, /Array\.isArray\(place\.sources\) \? place\.sources : \[place\.sources \|\| '在地地標'\]/);
   assert.match(main, /Array\.isArray\(place\.aliases\) \? place\.aliases : \[\]/);
 });

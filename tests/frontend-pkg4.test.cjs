@@ -177,9 +177,10 @@ test('public layout no longer preloads Leaflet; step 4 and near-viewport load it
   assert.doesNotMatch(layout, /leaflet\/1\.9\.4/);
   assert.match(layout, /page\.url == '\/hiva\/' or page\.url == '\/screening\/'[\s\S]*?lazy-libs\.js/);
 
-  const main = read('assets/js/main.js');
+  const main = read('assets/js/questionnaire.js');
   assert.match(main, /sectionIndexForStep\(steps\[index\]\) === 3[\s\S]*?LazyLibs\?\.ensure\('leaflet'\)/);
-  assert.match(main, /window\.LazyLibs\?\.ensure\('leaflet'\)\s*\.then\(\(\) => \{ if \(!map\.hidden\) showMap\(coordinates\); \}\)/);
+  assert.match(read('assets/js/questionnaire-place.js'),
+    /window\.LazyLibs\?\.ensure\('leaflet'\)\s*\.then\(\(\) => \{ if \(!map\.hidden\) showMap\(coordinates\); \}\)/);
 
   const screening = read('assets/js/screening-map.js');
   assert.match(screening, /new IntersectionObserver/);

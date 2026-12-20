@@ -37,6 +37,7 @@ test('inline browser editing preserves nodes, sanitizes input and supports compo
     <script src="/assets/js/site-editor-model.js"></script>
     <script src="/assets/js/site-editor-rich.js"></script>
     <script src="/assets/js/site-editor-dom.js"></script>
+    <script src="/assets/js/site-editor-dialogs.js"></script>
     <script src="/assets/js/site-editor-inline.js"></script>
     <script>
       window.confirm=()=>true;window.prompt=()=> 'javascript:alert(1)';

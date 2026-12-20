@@ -5,6 +5,7 @@
 - /assets/js/site-editor-model.js
 - /assets/js/site-editor-rich.js
 - /assets/js/site-editor-dom.js
+- /assets/js/site-editor-dialogs.js
 - /assets/js/site-editor-inline.js
 - /assets/js/site-editor.js
 - /assets/js/supabase-config.js
@@ -15,5 +16,7 @@
 - /assets/js/i18n/zh-TW.js
 - /assets/js/site-chrome.js
 - /assets/js/staff-access.js
+- /assets/js/page-language.js
+- /assets/js/staff-session.js
 - /assets/js/main.js
 - /assets/js/pwa.js

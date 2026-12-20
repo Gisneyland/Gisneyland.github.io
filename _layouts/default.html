@@ -56,6 +56,7 @@
   <script defer src="{% include asset-url.html path='/assets/js/site-editor-model.js' %}"></script>
   <script defer src="{% include asset-url.html path='/assets/js/site-editor-rich.js' %}"></script>
   <script defer src="{% include asset-url.html path='/assets/js/site-editor-dom.js' %}"></script>
+  <script defer src="{% include asset-url.html path='/assets/js/site-editor-dialogs.js' %}"></script>
   <script defer src="{% include asset-url.html path='/assets/js/site-editor-inline.js' %}"></script>
   <script defer src="{% include asset-url.html path='/assets/js/site-editor.js' %}"></script>
 
@@ -101,13 +102,19 @@
   <script defer src="{% include asset-url.html path='/assets/js/screening-map.js' %}"></script>
   {% endif %}
   <!-- Page-scoped JS: questionnaire helpers only on /hiva/, signature
-       pad + check-in only on /checkin/. main.js stays on every page: it
-       owns the language menu and staff session indicator, and its
-       questionnaire logic is guarded by #questionnaire-form. -->
+       pad + check-in only on /checkin/. main.js stays on every page as
+       the slim shell bootstrap (language menu); questionnaire logic
+       moved to questionnaire*.js, loaded only on /hiva/ (#109 工作包7). -->
   {% if page.url == '/hiva/' %}
   <script defer src="{% include asset-url.html path='/assets/js/screening-photo.js' %}"></script>
   <script defer src="{% include asset-url.html path='/assets/js/payment-methods.js' %}"></script>
   <script defer src="{% include asset-url.html path='/assets/js/screening-kits.js' %}"></script>
+  <!-- Questionnaire modules (#109 工作包7): split out of main.js and
+       loaded only here; main.js bootstraps them when the form exists. -->
+  <script defer src="{% include asset-url.html path='/assets/js/questionnaire-place.js' %}"></script>
+  <script defer src="{% include asset-url.html path='/assets/js/questionnaire-contacts.js' %}"></script>
+  <script defer src="{% include asset-url.html path='/assets/js/questionnaire-screening.js' %}"></script>
+  <script defer src="{% include asset-url.html path='/assets/js/questionnaire.js' %}"></script>
   {% endif %}
   {% if page.url == '/checkin/' %}
   <script defer src="{% include asset-url.html path='/assets/js/signature-pad.js' %}"></script>
@@ -117,6 +124,8 @@
   <script defer src="{% include asset-url.html path='/assets/js/commerce-model.js' %}"></script>
   <script defer src="{% include asset-url.html path='/assets/js/public-commerce.js' %}"></script>
   {% endif %}
+  <script defer src="{% include asset-url.html path='/assets/js/page-language.js' %}"></script>
+  <script defer src="{% include asset-url.html path='/assets/js/staff-session.js' %}"></script>
   <script defer src="{% include asset-url.html path='/assets/js/main.js' %}"></script>
   
   <script src="{% include asset-url.html path='/assets/js/pwa.js' %}" data-sw="{{ '/sw.js' | relative_url }}" defer></script>

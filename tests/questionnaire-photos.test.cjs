@@ -6,10 +6,11 @@ const vm = require('node:vm');
 const { stripTypeScriptTypes } = require('node:module');
 
 const root = path.resolve(__dirname, '..');
-const source = fs.readFileSync(path.join(root, 'assets/js/main.js'), 'utf8');
+const source = fs.readFileSync(path.join(root, 'assets/js/questionnaire-screening.js'), 'utf8');
+const coreSource = fs.readFileSync(path.join(root, 'assets/js/questionnaire.js'), 'utf8');
 const compressSource = fs.readFileSync(path.join(root, 'assets/js/screening-photo.js'), 'utf8');
 const photoCode = source.slice(source.indexOf('function initializeScreeningPhotos()'),
-  source.indexOf('async function initializeStaffSessionIndicator('));
+  source.indexOf('global.QuestionnaireScreening'));
 
 function client(overrides = {}) {
   const draws = [];
@@ -273,9 +274,15 @@ test('a lost staff submission response locks the form and retries the original a
   const context = vm.createContext({
     questionnaireForm: form, staffSessionReady: Promise.resolve({ state: 'staff' }),
     screeningPhotos: new Map([['hiv', { blob: photo }]]),
-    screeningPhotoJobs: new Map(), screeningPhotoErrors: new Set(),
-    screeningKitPicker: { validate: () => true, collect() {} },
-    referralContactState: { validate: () => null, collect: () => [] },
+    global: {
+      QuestionnaireScreening: {
+        kitPicker: { validate: () => true, collect() {} },
+        photoJobs: new Map(), photoErrors: new Set(),
+        photos: null // wired below to the same Map the test mutates
+      },
+      QuestionnaireContacts: { referralState: { validate: () => null, collect: () => [] } },
+      QuestionnairePlace: { applyPreferred() {} }
+    },
     initializeScreenerNumber: () => Promise.resolve(),
     applyPreferredScreeningPlace() {}, initializeQuestionnaire() {}, initializeAnonymousConsult() {},
     initializeDraftSubmission() {}, validateScreenerNumber: () => true,
@@ -296,9 +303,10 @@ test('a lost staff submission response locks the form and retries the original a
     } },
     crypto, FormData, console: { error() {} }
   });
-  const start = source.indexOf('    let pendingSubmission;');
-  const end = source.indexOf('    const resetSubmitButton =', start);
-  vm.runInContext(source.slice(start, end), context);
+  context.global.QuestionnaireScreening.photos = context.screeningPhotos;
+  const start = coreSource.indexOf('  let pendingSubmission;');
+  const end = coreSource.indexOf('  const resetSubmitButton =', start);
+  vm.runInContext(coreSource.slice(start, end), context);
   const submit = () => listeners.submit({ preventDefault() {} });
   await submit();
   assert.equal(answer.inert, true);
@@ -343,9 +351,9 @@ test('a replayed confirmed order reads refund status before showing confirmation
       return statusFails ? { error: new Error('offline') } : { data: { status: 'confirmed', refunded_amount: 80 } };
     } } } }
   });
-  const start = source.indexOf('function renderQuestionnairePaymentOrders(');
-  const end = source.indexOf('/* 匿名諮詢網', start);
-  vm.runInContext(source.slice(start, end), context);
+  const start = coreSource.indexOf('function renderQuestionnairePaymentOrders(');
+  const end = coreSource.indexOf('/* 匿名諮詢網', start);
+  vm.runInContext(coreSource.slice(start, end), context);
   context.renderQuestionnairePaymentOrders([{ id: 'order', kind: 'hiv', method_label: 'LINE Pay', amount: 200 }]);
   const [, button, , link, status] = list.children[0].children;
   await button.listeners.click();
