@@ -184,7 +184,7 @@ function frontend() {
     fetch: () => { const request = deferred(); requests.push(request); return request.promise; },
     URLSearchParams, AbortController, setTimeout, clearTimeout
   });
-  const source = read('assets/js/main.js');
+  const source = read('assets/js/questionnaire-place.js');
   vm.runInContext(source.slice(source.indexOf('function initializeScreeningPlace('), source.indexOf('function initializeLocationPickers(')), context);
   const reset = context.initializeScreeningPlace();
   return { elements, requests, gps, mapHandlers, form, reset };
@@ -195,7 +195,7 @@ const flush = () => new Promise(resolve => setImmediate(resolve));
 
 test('scheduled place defaults include coordinates without overriding existing input', async () => {
   const { elements: e } = frontend();
-  const source = read('assets/js/main.js');
+  const source = read('assets/js/questionnaire-place.js');
   const context = vm.createContext({
     document: { getElementById: id => e[id] }, Intl, Date
   });

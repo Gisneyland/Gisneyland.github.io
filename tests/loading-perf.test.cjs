@@ -224,6 +224,9 @@ test('public layout defers shared scripts and scopes questionnaire/checkin helpe
   scoped('screening-photo.js', '/hiva/');
   scoped('payment-methods.js', '/hiva/');
   scoped('screening-kits.js', '/hiva/');
+  // #109 工作包7: questionnaire modules split out of main.js, /hiva/ only.
+  for (const file of ['questionnaire-place.js', 'questionnaire-contacts.js',
+    'questionnaire-screening.js', 'questionnaire.js']) scoped(file, '/hiva/');
   scoped('signature-pad.js', '/checkin/');
   scoped('attendance-checkin.js', '/checkin/');
   // main.js stays global (language menu / staff session).
@@ -234,7 +237,7 @@ test('public layout defers shared scripts and scopes questionnaire/checkin helpe
 });
 
 test('google translate loads only for a non-zh-TW selection', () => {
-  const main = read('assets/js/main.js');
+  const main = read('assets/js/page-language.js');
   assert.ok(main.includes('function ensureGoogleTranslate()'));
   assert.ok(main.includes("script.src = 'https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit'"));
   const apply = main.slice(main.indexOf('function applyGoogleTranslation'));

@@ -4,7 +4,7 @@ const path = require('node:path');
 const test = require('node:test');
 
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
-const main = read('assets/js/main.js');
+const main = read('assets/js/questionnaire.js');
 const css = read('assets/css/style.css');
 
 test('confirmation page is the editor: all questions expanded in place', () => {
