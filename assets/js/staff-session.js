@@ -169,6 +169,10 @@ async function initializeStaffSessionIndicator() {
   }
 
   if (!window.questionnaireSupabase) {
+    if (window.SUPABASE_PREVIEW_DISABLED) {
+      setState('preview-disabled', 'staff_status_error', '測試預覽環境：工作人員登入已停用');
+      return { state: 'preview-disabled' };
+    }
     setState('error', 'staff_status_error', '無法確認登入狀態');
     return { state: 'error' };
   }
