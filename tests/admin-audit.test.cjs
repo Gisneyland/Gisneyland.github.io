@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 
 const audit = require('../assets/js/admin-audit.js');
+const { readAdminHtml } = require('./admin-html.cjs');
 const read = path => fs.readFileSync(path, 'utf8');
 const migration = read('supabase/migrations/202612190003_audit_log.sql');
 
@@ -94,7 +95,7 @@ test('migration: personal data and free text are never audited, account masked',
 });
 
 test('wiring: settings subtab, layout assets, timeline buttons', () => {
-  const html = read('pages/admin/index.html');
+  const html = readAdminHtml();
   assert.match(html, /id="admin-subtab-settings-audit"[^>]*aria-controls="settings-group-audit"/);
   assert.match(html, /id="settings-group-audit" class="settings-group" role="tabpanel"/);
   assert.match(html, /id="audit-log" class="admin-panel"[^>]*hidden/);

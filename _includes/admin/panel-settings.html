@@ -1,0 +1,293 @@
+    <section id="admin-panel-settings" class="admin-tab-panel settings-panel" role="tabpanel" aria-labelledby="admin-tab-settings" tabindex="0" hidden>
+      <div class="admin-panel-header"><div class="admin-panel-header-text"><h2>設定</h2><p class="admin-panel-description">依主題分子分頁：「帳號」是自己的資料；篩檢排程、外部串接、付款方式、人員權限與稽核紀錄依你的權限顯示。</p></div><div class="admin-panel-header-actions"><button id="admin-guide-open-settings" class="admin-button secondary" type="button">重新開啟首次使用引導</button></div></div>
+      <div class="admin-subtabs" role="tablist" aria-label="設定主題">
+        <button id="admin-subtab-settings-account" class="admin-subtab" data-subtab-group="settings" data-subtab="account" type="button" role="tab" aria-label="帳號設定" aria-selected="true" aria-controls="settings-group-account" tabindex="0">帳號</button>
+        <button id="admin-subtab-settings-screening" class="admin-subtab" data-subtab-group="settings" data-subtab="screening" type="button" role="tab" aria-label="篩檢與排程設定" aria-selected="false" aria-controls="settings-group-screening" tabindex="-1">篩檢排程</button>
+        <button id="admin-subtab-settings-integration" class="admin-subtab" data-subtab-group="settings" data-subtab="integration" type="button" role="tab" aria-label="外部連結與串接設定" aria-selected="false" aria-controls="settings-group-integration" tabindex="-1" hidden>外部串接</button>
+        <button id="admin-subtab-settings-payment" class="admin-subtab" data-subtab-group="settings" data-subtab="payment" type="button" role="tab" aria-label="付款方式設定" aria-selected="false" aria-controls="settings-group-payment" tabindex="-1" hidden>付款方式</button>
+        <button id="admin-subtab-settings-staff" class="admin-subtab" data-subtab-group="settings" data-subtab="staff" type="button" role="tab" aria-label="人員與權限設定" aria-selected="false" aria-controls="settings-group-staff" tabindex="-1" hidden>人員權限</button>
+        <button id="admin-subtab-settings-audit" class="admin-subtab" data-subtab-group="settings" data-subtab="audit" type="button" role="tab" aria-label="稽核紀錄（僅管理員）" aria-selected="false" aria-controls="settings-group-audit" tabindex="-1" hidden>稽核紀錄</button>
+      </div>
+      {{ account_settings }}
+      {% capture integration_settings %}
+      <section id="settings-group-integration" class="settings-group" role="tabpanel" aria-labelledby="admin-subtab-settings-integration" tabindex="0" hidden>
+      <h2 id="settings-integration-title" class="settings-group-title">外部連結與串接</h2>
+      <details id="external-links-card" class="admin-panel admin-disclosure" aria-labelledby="external-links-title" hidden>
+        <summary class="admin-disclosure-summary"><div><p class="eyebrow">待辦連結</p><h2 id="external-links-title">外國問卷與衛生局／疾管署網站</h2></div><span class="material-icons notranslate disclosure-chevron" translate="no" aria-hidden="true">expand_more</span></summary>
+        <div class="admin-disclosure-body">
+        <p class="admin-muted" data-info-note>每筆連結數量不限。「外國問卷」依受檢者國籍（可複選）自動出現在該筆紀錄的待辦；同一國籍可新增多份。「衛生局／疾管署網站」可填縣市關鍵字，篩檢地點包含關鍵字才會列入，留空代表全部適用。網址每年變動時直接編輯即可。</p>
+        <ul id="external-link-list" class="screening-institution-list"></ul>
+        <form id="external-link-form" class="screening-institution-form">
+          <input type="hidden" name="id">
+          <label>類型
+            <select name="kind">
+              <option value="nationality_questionnaire">外國問卷（依國籍）</option>
+              <option value="agency_site">衛生局／疾管署網站</option>
+            </select>
+          </label>
+          <div class="external-link-nationalities" data-kind="nationality_questionnaire">
+            <label for="external-link-nationality-search">適用國籍（可複選，同一份問卷可對應多個國家）</label>
+            <input id="external-link-nationality-search" type="search" autocomplete="off" placeholder="搜尋國家或地區">
+            <div id="external-link-nationality-selected" class="selected-values admin-nationality-selected" aria-live="polite"></div>
+            <div id="external-link-nationality-options" class="admin-nationality-options" role="group" aria-label="適用國籍選項"></div>
+          </div>
+          <label data-kind="agency_site" hidden>適用地點關鍵字（以逗號分隔，如 新竹市、新竹縣；留空代表全部）
+            <input name="keywords" maxlength="300" autocomplete="off">
+          </label>
+          <label>名稱<input name="label" maxlength="120" required autocomplete="off" placeholder="例：泰國問卷 2026"></label>
+          <label>網址<input name="url" type="url" maxlength="2000" required autocomplete="off" placeholder="https://"></label>
+          <div class="cdc-export-actions">
+            <button class="admin-button" type="submit"><span class="material-icons notranslate" translate="no" aria-hidden="true">save</span>儲存連結</button>
+            <button id="external-link-cancel" class="admin-button secondary" type="button" hidden><span class="material-icons notranslate" translate="no" aria-hidden="true">close</span>取消編輯</button>
+          </div>
+        </form>
+        <p id="external-link-status" class="admin-status" role="status" hidden></p>
+        </div>
+      </details>
+      <details id="screening-institutions-card" class="admin-panel admin-disclosure" aria-labelledby="screening-institutions-title" hidden>
+        <summary class="admin-disclosure-summary"><div><p class="eyebrow">串接上傳</p><h2 id="screening-institutions-title">機構內篩檢地點</h2></div><span class="material-icons notranslate disclosure-chevron" translate="no" aria-hidden="true">expand_more</span></summary>
+        <div class="admin-disclosure-body">
+        <p class="admin-muted" data-info-note>問卷的篩檢地點包含下列名稱、別名或地址時，串接上傳檔的「篩檢地點類別」填 1（機構內），其餘填 7（外展）。機構搬遷或新增分點時在此更新。</p>
+        <ul id="screening-institution-list" class="screening-institution-list"></ul>
+        <form id="screening-institution-form" class="screening-institution-form">
+          <input type="hidden" name="id">
+          <label>機構名稱<input name="name" maxlength="80" required autocomplete="off"></label>
+          <div class="screening-institution-place">
+            <span id="response-edit-label-institution_address">地址／位置（選填，問卷地點符合此地址或座標約 150 公尺內時也視為機構內）</span>
+            <div id="screening-institution-place"></div>
+          </div>
+          <label>聯絡方式（選填）<input name="contact" maxlength="200" autocomplete="off"></label>
+          <label>工作人員（選填，以逗號分隔，可直接輸入或從帳號加入）<input name="staff" maxlength="500" autocomplete="off"></label>
+          <label hidden id="screening-institution-staff-pick-label">從工作人員帳號加入
+            <select id="screening-institution-staff-pick"><option value="">選擇帳號…</option></select>
+          </label>
+          <div class="screening-institution-place">
+            <label for="screening-institution-alias-input">別名（用於比對問卷地點；按 Enter 或離開欄位後加入，別名可含逗號）</label>
+            <div id="screening-institution-aliases" class="consultation-code-tags" hidden></div>
+            <input id="screening-institution-alias-input" maxlength="80" autocomplete="off" placeholder="輸入別名後按 Enter">
+          </div>
+          <div class="cdc-export-actions">
+            <button class="admin-button" type="submit"><span class="material-icons notranslate" translate="no" aria-hidden="true">save</span>儲存機構</button>
+            <button id="screening-institution-cancel" class="admin-button secondary" type="button" hidden><span class="material-icons notranslate" translate="no" aria-hidden="true">close</span>取消編輯</button>
+          </div>
+        </form>
+        <p id="screening-institution-status" class="admin-status" role="status" hidden></p>
+        </div>
+      </details>
+      <details id="local-bureaus-card" class="admin-panel admin-disclosure" aria-labelledby="local-bureaus-title" hidden>
+        <summary class="admin-disclosure-summary"><div><p class="eyebrow">串接上傳</p><h2 id="local-bureaus-title">地方衛生局</h2></div><span class="material-icons notranslate disclosure-chevron" translate="no" aria-hidden="true">expand_more</span></summary>
+        <div class="admin-disclosure-body">
+        <p class="admin-muted" data-info-note>輸入組織合作的地方衛生局名稱（數量不限）。諮詢代碼選擇「地方衛生局」為上傳單位時，可在此清單中指定要上傳到哪一個衛生局。</p>
+        <ul id="local-bureau-list" class="screening-institution-list"></ul>
+        <form id="local-bureau-form" class="screening-institution-form">
+          <input type="hidden" name="id">
+          <label>衛生局名稱<input name="name" maxlength="80" required autocomplete="off" placeholder="例：新竹市衛生局"></label>
+          <div class="cdc-export-actions">
+            <button class="admin-button" type="submit"><span class="material-icons notranslate" translate="no" aria-hidden="true">save</span>儲存衛生局</button>
+            <button id="local-bureau-cancel" class="admin-button secondary" type="button" hidden><span class="material-icons notranslate" translate="no" aria-hidden="true">close</span>取消編輯</button>
+          </div>
+        </form>
+        <p id="local-bureau-status" class="admin-status" role="status" hidden></p>
+        </div>
+      </details>
+      </section>
+      {% endcapture %}
+      <section id="settings-group-screening" class="settings-group" role="tabpanel" aria-labelledby="admin-subtab-settings-screening" tabindex="0" hidden>
+      <h2 id="settings-screening-title" class="settings-group-title">篩檢與排程</h2>
+      <details id="screening-plan-card" class="admin-panel admin-disclosure screening-plan-card" aria-labelledby="screening-plan-title">
+        <summary class="admin-disclosure-summary"><div><p class="eyebrow">篩檢規劃</p><h2 id="screening-plan-title">常用地點與時段</h2></div><span class="material-icons notranslate disclosure-chevron" translate="no" aria-hidden="true">expand_more</span></summary>
+        <div class="admin-disclosure-body">
+        <div class="screening-plan-card-heading">
+          <button id="screening-plan-info-button" class="admin-button secondary icon-only" type="button" aria-label="排程與資料說明" title="排程與資料說明">
+            <span class="material-icons notranslate" translate="no" aria-hidden="true">info</span>
+          </button>
+        </div>
+        <p class="admin-muted screening-plan-hint">每筆安排各自設定週期、時段與地點。沒有固定排程或休假時，可刪除全部安排後儲存。</p>
+        <button id="screening-calendar-subscribe" class="admin-button secondary" type="button"><span class="material-icons notranslate" translate="no" aria-hidden="true">event_repeat</span>管理我的行事曆訂閱</button>
+        <form id="screening-plan-form" class="screening-plan-form">
+          <div id="screening-plan-rules" class="screening-plan-rules"></div>
+          <button id="add-screening-plan-rule" class="admin-button secondary" type="button" disabled>
+            <span class="material-icons notranslate" translate="no" aria-hidden="true">add</span>
+            新增篩檢安排
+          </button>
+          <template id="screening-plan-rule-template">
+            <fieldset class="screening-plan-rule">
+              <div class="screening-plan-rule-heading">
+                <h3><input class="screening-plan-rule-name" type="text" maxlength="40" placeholder="自訂名稱（選填）" aria-label="安排名稱"></h3>
+                <button class="admin-button secondary icon-only screening-plan-rule-move-up" type="button" aria-label="將此安排上移" title="上移">
+                  <span class="material-icons notranslate" translate="no" aria-hidden="true">arrow_upward</span>
+                </button>
+                <button class="admin-button secondary icon-only screening-plan-rule-move-down" type="button" aria-label="將此安排下移" title="下移">
+                  <span class="material-icons notranslate" translate="no" aria-hidden="true">arrow_downward</span>
+                </button>
+                <button class="admin-button secondary icon-only screening-plan-rule-collapse" type="button" aria-expanded="true" aria-label="收合此安排" title="收合此安排">
+                  <span class="material-icons notranslate" translate="no" aria-hidden="true">expand_less</span>
+                </button>
+                <button class="admin-button secondary icon-only screening-plan-rule-remove" type="button" aria-label="移除此安排" title="移除此安排">
+                  <span class="material-icons notranslate" translate="no" aria-hidden="true">delete</span>
+                </button>
+              </div>
+              <p class="screening-plan-rule-summary" hidden></p>
+              <div class="screening-plan-rule-fields">
+                <label class="screening-plan-rule-frequency-label">週期
+                  <select class="screening-plan-rule-frequency" required>
+                    <option value="weekly">每週</option>
+                    <option value="monthly">每月</option>
+                  </select>
+                </label>
+                <fieldset class="screening-plan-rule-weekly screening-plan-weekdays">
+                  <legend>篩檢日（可複選）</legend>
+                  <div class="screening-weekday-options">
+                    <label><input type="checkbox" value="0">日</label>
+                    <label><input type="checkbox" value="1">一</label>
+                    <label><input type="checkbox" value="2">二</label>
+                    <label><input type="checkbox" value="3">三</label>
+                    <label><input type="checkbox" value="4">四</label>
+                    <label><input type="checkbox" value="5">五</label>
+                    <label><input type="checkbox" value="6">六</label>
+                  </div>
+                </fieldset>
+                <div class="screening-plan-rule-monthly" hidden>
+                  <label>每月第幾個星期
+                    <select class="screening-plan-rule-ordinal">
+                      <option value="1">第一個</option>
+                      <option value="2">第二個</option>
+                      <option value="3">第三個</option>
+                      <option value="4">第四個</option>
+                      <option value="-1">最後一個</option>
+                    </select>
+                  </label>
+                  <label>星期
+                    <select class="screening-plan-rule-monthly-weekday">
+                      <option value="0">星期日</option><option value="1">星期一</option>
+                      <option value="2">星期二</option><option value="3">星期三</option>
+                      <option value="4">星期四</option><option value="5">星期五</option>
+                      <option value="6">星期六</option>
+                    </select>
+                  </label>
+                </div>
+                <div class="screening-plan-times">
+                  <label>開始時間<input class="screening-plan-rule-start" type="time" required></label>
+                  <label>結束時間<input class="screening-plan-rule-end" type="time" required></label>
+                </div>
+                <label>常用篩檢地點</label>
+                <div class="screening-plan-place-controls">
+                  <div class="screening-plan-place-picker">
+                    <input class="screening-plan-rule-place" type="search" maxlength="180" autocomplete="street-address" placeholder="輸入地址或選擇地標" aria-label="常用篩檢地點" role="combobox" aria-autocomplete="list" aria-expanded="false" required>
+                    <div class="screening-plan-place-options" role="listbox" aria-label="地點建議" hidden></div>
+                  </div>
+                  <button class="admin-button secondary icon-only screening-plan-rule-search" type="button" aria-label="搜尋地點並在地圖顯示" title="搜尋地點並在地圖顯示"><span class="material-icons notranslate" translate="no" aria-hidden="true">search</span></button>
+                </div>
+                <div class="screening-plan-place-actions">
+                  <button class="admin-button secondary screening-plan-rule-map-toggle" type="button" aria-expanded="false"><span class="material-icons notranslate" translate="no" aria-hidden="true">map</span>地圖選點</button>
+                  <button class="admin-button secondary screening-plan-rule-geolocate" type="button"><span class="material-icons notranslate" translate="no" aria-hidden="true">my_location</span>目前位置</button>
+                </div>
+                <p class="admin-muted screening-plan-rule-place-status" role="status" aria-live="polite" hidden></p>
+                <div class="screening-plan-rule-map screening-plan-place-map" hidden>
+                  <div class="screening-plan-rule-map-canvas" role="application" aria-label="此安排的常用篩檢地點地圖"></div>
+                </div>
+              </div>
+            </fieldset>
+          </template>
+          <button id="save-screening-plan" class="admin-button" type="submit" disabled>儲存篩檢安排</button>
+          <p id="screening-plan-status" class="admin-status" role="status" hidden></p>
+        </form>
+        <section class="screening-plan-outlook" aria-labelledby="screening-plan-outlook-title">
+          <h3 id="screening-plan-outlook-title">最近預計時段</h3>
+          <div id="screening-plan-next" class="screening-plan-next admin-muted">設定地點與時段後顯示。</div>
+          <h3>降雨資訊</h3>
+          <div id="screening-plan-weather" class="screening-plan-weather admin-muted" role="status" aria-live="polite">尚未查詢</div>
+          <div class="screening-plan-outlook-heading">
+            <h3>附近天災資訊</h3>
+            <button id="refresh-screening-outlook" class="admin-button secondary icon-only" type="button" aria-label="重新整理天氣與災害資訊" title="重新整理天氣與災害資訊" disabled>
+              <span class="material-icons notranslate" translate="no" aria-hidden="true">refresh</span>
+            </button>
+          </div>
+          <div id="screening-plan-disasters" class="screening-plan-disasters" role="status" aria-live="polite">尚未查詢</div>
+          <div id="screening-plan-advice" class="screening-plan-advice" aria-live="polite" hidden></div>
+        </section>
+        </div>
+      </details>
+      <dialog id="screening-plan-info-dialog" class="calendar-small-dialog screening-plan-info-dialog" aria-labelledby="screening-plan-info-title">
+        <div class="dialog-header">
+          <h2 id="screening-plan-info-title">排程與資料說明</h2>
+          <button class="admin-button secondary icon-only" type="button" data-close-screening-plan-info aria-label="關閉說明" title="關閉說明">
+            <span class="material-icons notranslate" translate="no" aria-hidden="true">close</span>
+          </button>
+        </div>
+        <ul>
+          <li>每筆安排都有自己的週期、時間與地點；不同場地請分開新增。</li>
+          <li>問卷只會在日期與時段符合、且地點沒有歧義時預填；仍可自行修改。</li>
+          <li>自訂地址與地圖選點會送至 Photon 定位，無結果或無法連線時改用 OpenStreetMap Nominatim；座標會送至 Open-Meteo 查詢天氣。</li>
+          <li>災害資訊來自 USGS 地震資料與 GDACS／海嘯公告；來源無法連線時會標示「風險未知」，請查看官方公告。</li>
+        </ul>
+        <button class="admin-button secondary" type="button" data-close-screening-plan-info>知道了</button>
+      </dialog>
+      </section>
+      {{ integration_settings }}
+      {{ payment_method_settings }}
+      <section id="settings-group-staff" class="settings-group" role="tabpanel" aria-labelledby="admin-subtab-settings-staff" tabindex="0" hidden>
+      <h2 id="settings-staff-title" class="settings-group-title">人員與權限</h2>
+      <details id="staff-management" class="admin-panel admin-disclosure staff-management" aria-labelledby="staff-management-title" hidden>
+        <summary class="admin-disclosure-summary">
+          <div>
+            <h2 id="staff-management-title">篩檢員帳號與權限管理</h2>
+            <p class="admin-muted">審核申請、設定角色與工作權限。</p>
+          </div>
+          <span class="material-icons notranslate disclosure-chevron" translate="no" aria-hidden="true">expand_more</span>
+        </summary>
+        <div class="admin-disclosure-body staff-management-body">
+        <div class="staff-management-heading">
+          <div>
+            <p class="eyebrow">帳號與存取</p>
+            <p class="admin-muted">核准前須完成員工個資告知同意。</p>
+          </div>
+          <button id="refresh-staff-list" class="admin-button secondary icon-only" type="button" title="重新整理工作人員" aria-label="重新整理工作人員"><span class="material-icons notranslate" translate="no" aria-hidden="true">refresh</span></button>
+        </div>
+        <form id="staff-invite-form" class="staff-invite-form">
+          <label for="staff-invite-email">工作人員電子郵件
+            <input id="staff-invite-email" name="email" type="email" maxlength="254" autocomplete="email" required>
+          </label>
+          <label for="staff-invite-nickname">工作人員暱稱
+            <input id="staff-invite-nickname" name="nickname" type="text" maxlength="40" autocomplete="off" required>
+          </label>
+          <button id="staff-invite-submit" class="admin-button" type="submit">
+            <span class="material-icons notranslate" translate="no" aria-hidden="true">mail</span>
+            寄送邀請
+          </button>
+          <p class="admin-muted">受邀者須先接受員工個資告知；帳號仍需管理員核准後才能使用。</p>
+        </form>
+        <p id="staff-management-status" class="admin-status" role="status" hidden></p>
+        <div class="staff-table-wrap" role="region" aria-label="工作人員帳號列表，可左右捲動" tabindex="0">
+          <table class="staff-table admin-card-table">
+            <thead><tr><th scope="col">帳號</th><th scope="col">申請狀態</th><th scope="col">角色</th><th scope="col">權限</th><th scope="col">篩檢員編號</th><th scope="col">操作</th></tr></thead>
+            <tbody id="staff-list"></tbody>
+          </table>
+        </div>
+        <p id="staff-list-empty" class="admin-empty" hidden>目前沒有工作人員帳號。可用上方邀請表單邀請第一位工作人員。</p>
+        <button id="staff-list-more" class="admin-button secondary" type="button" hidden>載入更多工作人員</button>
+        </div>
+      </details>
+      <details id="permission-matrix" class="admin-panel admin-disclosure">
+        <summary class="admin-disclosure-summary">
+          <div>
+            <h2>權限矩陣總覽</h2>
+            <p class="admin-muted">唯讀對照：各角色能使用哪些功能，實際授權在上方帳號管理調整。</p>
+          </div>
+          <span class="material-icons notranslate disclosure-chevron" translate="no" aria-hidden="true">expand_more</span>
+        </summary>
+        <div class="admin-disclosure-body">
+          <p class="admin-muted">前提：帳號須經核准並完成個資同意；管理員自動擁有全部權限，篩檢員依逐項勾選，未核准或未同意者一律無權限。</p>
+          <div class="rc-matrix-wrap" role="region" aria-label="權限矩陣，可左右捲動" tabindex="0">
+            <table class="rc-matrix">
+              <thead><tr><th scope="col">功能權限</th><th scope="col">管理員</th><th scope="col">篩檢員</th><th scope="col">未核准／未同意</th></tr></thead>
+              <tbody id="permission-matrix-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </details>
+      </section>
+      <section id="settings-group-audit" class="settings-group" role="tabpanel" aria-labelledby="admin-subtab-settings-audit" tabindex="0" hidden>
+      <h2 id="settings-audit-title" class="settings-group-title">稽核紀錄</h2>
+      <section id="audit-log" class="admin-panel" aria-labelledby="settings-audit-title" hidden></section>
+      </section>

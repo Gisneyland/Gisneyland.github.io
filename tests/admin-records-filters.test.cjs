@@ -4,6 +4,7 @@ const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
 const { parseTaipeiDateTime } = require('../assets/js/screening-plan-model.js');
+const { readAdminHtml } = require('./admin-html.cjs');
 
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 const control = (value = '') => ({ value, selectedOptions: [], setAttribute() {}, removeAttribute() {} });
@@ -144,7 +145,7 @@ test('quick task counts match their filters without changing the selected Taipei
 });
 
 test('records date controls are outside the scrollable table and direct filters are labeled in the header', () => {
-  const markup = read('pages/admin/index.html');
+  const markup = readAdminHtml();
   const map = markup.slice(markup.indexOf('id="screening-map-title"'), markup.indexOf('class="questionnaire-workspace"'));
   const records = markup.slice(markup.indexOf('class="questionnaire-workspace"'));
   const header = records.match(/<thead>[\s\S]*?<\/thead>/)[0];

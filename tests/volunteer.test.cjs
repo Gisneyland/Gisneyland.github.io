@@ -4,6 +4,7 @@ const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
 const model = require('../assets/js/volunteer-model.js');
+const { readAdminHtml } = require('./admin-html.cjs');
 
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 const dir = 'supabase/migrations/';
@@ -82,7 +83,7 @@ test('portal and admin wiring load the model before the board and portal', () =>
   assert.ok(admin.indexOf('volunteer-model.js') < admin.indexOf('volunteer-board.js'));
   assert.ok(admin.indexOf('volunteer-board.js') < admin.indexOf('volunteer-portal.js'));
   assert.ok(admin.indexOf('volunteer-portal.js') < admin.indexOf('/assets/js/admin.js'));
-  const page = read('pages/admin/index.html');
+  const page = readAdminHtml();
   assert.match(page, /id="admin-panel-volunteers"/);
   assert.match(page, /id="volunteer-portal"/);
   assert.match(read('assets/js/volunteer-portal.js'), /account_kind: 'volunteer'/);

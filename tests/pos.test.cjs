@@ -5,6 +5,7 @@ const test = require('node:test');
 const vm = require('node:vm');
 const { setImmediate: nextTurn } = require('node:timers/promises');
 const model = require('../assets/js/pos-model.js');
+const { readAdminHtml } = require('./admin-html.cjs');
 
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 const sql = read('supabase/migrations/202612170002_pos.sql');
@@ -53,7 +54,7 @@ test('checkout locks items, blocks overselling and voids need an administrator',
 test('admin shell exposes the register to staff and loads the model first', () => {
   const layout = read('_layouts/admin.html');
   assert.ok(layout.indexOf('pos-model.js') < layout.indexOf('admin-pos.js'));
-  assert.match(read('pages/admin/index.html'), /id="admin-panel-pos"/);
+  assert.match(readAdminHtml(), /id="admin-panel-pos"/);
   assert.match(read('assets/js/admin.js'), /\['admin-subtab-pos', canReceiveCash\]/);
 });
 

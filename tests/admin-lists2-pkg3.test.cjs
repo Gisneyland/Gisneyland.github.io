@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { readAdminHtml } = require('./admin-html.cjs');
 
 const root = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
@@ -109,7 +110,7 @@ test('staff roster pages with range and exact count', async () => {
   const staff = read('assets/js/admin-staff.js');
   assert.match(staff, /listRosterPage\(offset, rosterPageSize\)/);
   assert.match(staff, /載入更多工作人員/);
-  assert.match(read('pages/admin/index.html'), /id="staff-list-more"/);
+  assert.match(readAdminHtml(), /id="staff-list-more"/);
 });
 
 test('reconciliation resolution updates locally without refetching items', () => {

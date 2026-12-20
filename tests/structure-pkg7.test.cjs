@@ -59,3 +59,24 @@ test('site-editor dialogs are decoupled from the inline editor closure', () => {
   assert.ok(layout.indexOf('site-editor-dialogs.js') < layout.indexOf('site-editor-inline.js'),
     'dialogs load before inline');
 });
+
+test('admin panels are Jekyll includes assembled by a slim page (#109 工作包7)', () => {
+  const page = read('pages/admin/index.html');
+  assert.ok(page.length < 2000, 'admin page only assembles includes');
+  const includes = [...page.matchAll(/\{% include (admin\/[\w-]+\.html) %\}/g)].map(m => m[1]);
+  assert.ok(includes.length >= 10, 'panels split into includes');
+  for (const file of includes) {
+    assert.ok(fs.existsSync(path.join(__dirname, '..', '_includes', file)), `${file} exists`);
+  }
+  const { readAdminHtml } = require('./admin-html.cjs');
+  const html = readAdminHtml();
+  // Every tab panel id survives exactly once in the expanded markup.
+  for (const id of ['admin-panel-questionnaire', 'admin-panel-content', 'admin-panel-forms',
+    'admin-panel-finance', 'admin-panel-volunteer', 'admin-panel-inventory',
+    'admin-panel-attendance', 'admin-panel-settings', 'admin-login', 'admin-dashboard']) {
+    assert.equal(html.split(`id="${id}"`).length - 1, 1, `${id} exactly once`);
+  }
+  // Settings captures are defined before the settings panel outputs them.
+  assert.ok(html.indexOf('{% capture account_settings %}') < html.indexOf('{{ account_settings }}'));
+  assert.ok(html.indexOf('{% capture payment_method_settings %}') < html.indexOf('{{ payment_method_settings }}'));
+});

@@ -8,6 +8,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { readAdminHtml } = require('./admin-html.cjs');
 const root = path.join(__dirname, '..');
 const read = p => fs.readFileSync(path.join(root, p), 'utf8');
 const style = read('assets/css/style.css');
@@ -185,7 +186,7 @@ test('3 月曆手機格：色點＋短標籤單行、+N 與詳情點開保留', 
 });
 
 test('6 志工入口文案與登入頁一致（權限不變）', () => {
-  const admin = read('pages/admin/index.html');
+  const admin = readAdminHtml();
   assert.match(admin, /<h2 id="login-title">工作人員／志工登入<\/h2>/);
   assert.match(admin, /志工帳號只進入志工專區、不取得後台管理權限/);
   assert.match(admin, /我是志工，前往註冊/);

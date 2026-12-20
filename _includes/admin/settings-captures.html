@@ -1,0 +1,111 @@
+{%- comment -%} Account/payment settings groups captured here and output inside panel-settings.html; defined before use, produces no output at this position. {%- endcomment -%}
+    {% capture account_settings %}
+      <section id="settings-group-account" class="settings-group" role="tabpanel" aria-labelledby="admin-subtab-settings-account" tabindex="0">
+      <h2 id="settings-account-title" class="settings-group-title">我的帳號</h2>
+      <section class="admin-panel account-settings" aria-labelledby="admin-account-title">
+        <div>
+          <p class="eyebrow">帳號設定</p>
+          <h3 id="admin-account-title">目前登入帳號</h3>
+          <p id="admin-account-email" class="admin-muted"></p>
+        </div>
+        <form id="account-profile-form" class="account-profile-form">
+          <label for="account-nickname">暱稱
+            <input id="account-nickname" name="nickname" type="text" maxlength="40" autocomplete="nickname" required disabled>
+          </label>
+          <label for="account-full-name">姓名（選填，僅本人與帳號管理員可見）
+            <input id="account-full-name" name="full_name" type="text" maxlength="80" autocomplete="name" disabled>
+          </label>
+          <label for="account-phone">電話（選填，僅本人與帳號管理員可見）
+            <input id="account-phone" name="phone" type="tel" maxlength="30" autocomplete="tel" disabled>
+          </label>
+          <label for="account-email">電子郵件
+            <input id="account-email" name="email" type="email" maxlength="254" autocomplete="email" required disabled>
+          </label>
+          <button id="save-account-profile" class="admin-button" type="submit" disabled><span class="material-icons notranslate" translate="no" aria-hidden="true">save</span>儲存帳號資料</button>
+          <p id="account-profile-status" class="admin-status" role="status" hidden></p>
+        </form>
+        <section class="account-screener" aria-labelledby="screener-binding-title">
+          <div>
+            <h3 id="screener-binding-title">篩檢員編號</h3>
+            <p class="admin-muted" data-info-note>設定後，登入此帳號回到問卷時會自動帶入。每個編號只能綁定一個帳號。</p>
+          </div>
+          <form id="screener-number-form" class="screener-number-form">
+            <label for="screener-number-input">篩檢員編號</label>
+            <div class="screener-number-controls">
+              <input id="screener-number-input" name="screener_number" type="text" maxlength="80" autocomplete="off" required disabled>
+              <button id="save-screener-number" class="admin-button" type="submit" disabled><span class="material-icons notranslate" translate="no" aria-hidden="true">save</span>儲存編號</button>
+            </div>
+          </form>
+          <p id="screener-number-status" class="admin-status" role="status" hidden></p>
+        </section>
+      </section>
+      </section>
+    {% endcapture %}
+    {% capture payment_method_settings %}
+      <section id="settings-group-payment" class="settings-group" role="tabpanel" aria-labelledby="admin-subtab-settings-payment" tabindex="0" hidden>
+      <h2 id="settings-payment-title" class="settings-group-title">付款方式</h2>
+      <details id="payment-method-settings" class="admin-panel admin-disclosure" aria-labelledby="payment-method-settings-title" hidden>
+        <summary class="admin-disclosure-summary">
+          <div><p class="eyebrow">付款設定</p><h3 id="payment-method-settings-title">新增或編輯付款方式</h3></div>
+          <span class="material-icons notranslate disclosure-chevron" translate="no" aria-hidden="true">expand_more</span>
+        </summary>
+        <div class="admin-disclosure-body">
+          <p class="admin-muted">啟用的方式會出現在工作人員使用的問卷中。修改或停用不會變更既有紀錄。</p>
+          <form id="payment-method-settings-form">
+            <fieldset id="payment-method-settings-fields" class="screening-institution-form" disabled>
+              <legend>新增或編輯付款方式</legend>
+              <label>選擇付款方式
+                <select name="method"><option value="">新增付款方式</option></select>
+              </label>
+              <label>顯示名稱
+                <input name="label" type="text" maxlength="80" autocomplete="off" required>
+              </label>
+              <label>補充欄位類型
+                <select name="follow_up_type">
+                  <option value="">不顯示補充欄位</option>
+                  <option value="text">文字</option>
+                  <option value="last_five">末五碼（五位數字）</option>
+                </select>
+              </label>
+              <label id="payment-method-follow-up-label" hidden>補充欄位名稱
+                <input name="follow_up_label" type="text" maxlength="80" autocomplete="off">
+              </label>
+              <label>收款資訊或說明（選填）
+                <input name="account_display" type="text" maxlength="300" autocomplete="off" aria-describedby="payment-method-display-help">
+              </label>
+              <p id="payment-method-display-help" class="admin-muted">只填寫可向工作人員顯示的收款資訊，例如收款名稱或銀行代碼；請勿填寫密碼、PIN、驗證碼、API 金鑰等機密資料。</p>
+              <label>可驗證的付款服務（選填）
+                <select name="checkout_provider" aria-describedby="payment-method-url-help">
+                  <option value="">不使用驗證</option>
+                  <option value="line_pay">LINE Pay</option>
+                </select>
+              </label>
+              <label>款項實際入帳方式
+                <select name="settlement" required aria-describedby="payment-method-settlement-help">
+                  <option value="">請選擇</option>
+                  <option value="cash">現金（由現金帳冊收款）</option>
+                  <option value="bank_transfer">銀行轉帳</option>
+                  <option value="other">其他（不納入現金對帳）</option>
+                </select>
+              </label>
+              <p id="payment-method-settlement-help" class="admin-muted">對帳層只會把「現金」付款方式的捐款與現金收據比對；使用可驗證的付款服務時固定為 LINE Pay。</p>
+              <label>收款帳戶
+                <select name="account_id"><option value="">未指定</option></select>
+              </label>
+              <label>固定付款連結（選填）
+                <input name="payment_url" type="url" maxlength="2048" autocomplete="off" placeholder="https://" aria-describedby="payment-method-url-help">
+              </label>
+              <p id="payment-method-url-help" class="admin-muted">使用可驗證的付款服務時，會忽略固定連結。未使用驗證時，可填入付款服務提供的 HTTPS 收款連結；留白就不顯示連結。請勿填寫管理後台網址或機密資料。</p>
+              <label>顯示順序（數字越小越前面）
+                <input name="sort_order" type="number" min="0" max="9999" step="1" value="100" required>
+              </label>
+              <label><input name="enabled" type="checkbox" checked> 在問卷中啟用</label>
+              <div class="cdc-export-actions"><button class="admin-button" type="submit"><span class="material-icons notranslate" translate="no" aria-hidden="true">save</span>儲存付款方式</button></div>
+            </fieldset>
+          </form>
+          <button id="payment-method-settings-reload" class="admin-button secondary" type="button"><span class="material-icons notranslate" translate="no" aria-hidden="true">refresh</span>重新載入</button>
+          <p id="payment-method-settings-status" class="admin-status" role="status" hidden></p>
+        </div>
+      </details>
+      </section>
+    {% endcapture %}

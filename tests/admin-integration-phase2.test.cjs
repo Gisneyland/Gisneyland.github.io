@@ -3,9 +3,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const test = require('node:test');
+const { readAdminHtml } = require('./admin-html.cjs');
 
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
-const html = read('pages/admin/index.html');
+const html = readAdminHtml();
 
 test('phase2: nav grouped and renamed, ids and permission hooks unchanged', () => {
   const tabs = [...html.matchAll(/<button id="(admin-tab-[\w-]+)" class="admin-tab" data-nav-group="([^"]+)"[^>]*aria-label="([^"]+)"[^>]*>\s*<span[^>]*>[^<]*<\/span>\s*<span class="admin-tab-label">(?:<span class="admin-tab-label-full">)?([^<]*)/g)]

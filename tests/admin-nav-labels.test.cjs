@@ -2,10 +2,11 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
+const { readAdminHtml } = require('./admin-html.cjs');
 const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 
 test('mobile bottom nav uses short labels, full names kept for aria/desktop', () => {
-  const html = read('pages/admin/index.html');
+  const html = readAdminHtml();
   // Primary tabs: short label aria-hidden, full label + aria-label intact.
   assert.match(html, /id="admin-tab-attendance"[^>]*aria-label="簽到與文件"/);
   assert.match(html, /id="admin-tab-content"[^>]*aria-label="新聞與活動"/);

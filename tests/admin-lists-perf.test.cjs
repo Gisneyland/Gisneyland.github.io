@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { readAdminHtml } = require('./admin-html.cjs');
 
 const root = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
@@ -70,7 +71,7 @@ test('records: pending pages incrementally, recent 200 is disclosed, search debo
   assert.match(records, /getMany\(chunk\.map/);
   const admin = read('assets/js/admin.js');
   assert.match(admin, /searchInput\.addEventListener\('input', ctx\.updateRecordsFiltersDebounced\)/);
-  assert.match(read('pages/admin/index.html'), /id="records-load-more"/);
+  assert.match(readAdminHtml(), /id="records-load-more"/);
 });
 
 test('response detail and place review fetch full data before editing', () => {
@@ -94,7 +95,7 @@ test('content list omits body, filters and paginates; edit fetches one row', () 
   assert.match(content, /pageRecords\.forEach/);
   assert.match(content, /async function editRecord/);
   assert.match(content, /\.eq\('id', seriesId\)\.maybeSingle\(\)/);
-  const html = read('pages/admin/index.html');
+  const html = readAdminHtml();
   for (const id of ['site-content-search', 'site-content-year',
     'site-content-category-filter', 'site-content-status-filter',
     'site-content-prev-page', 'site-content-next-page', 'site-content-page-status']) {

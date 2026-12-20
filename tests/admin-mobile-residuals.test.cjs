@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
+const { readAdminHtml } = require('./admin-html.cjs');
 const read = p => fs.readFileSync(p, 'utf8');
 
 test('residuals: definition lists replace pipe sentences in inventory/reconciliation', () => {
@@ -36,7 +37,7 @@ test('review High: toolbar wraps, never clips the more-tools menu, no fade dead 
   assert.doesNotMatch(css, /input\[type="search"\]/);
   assert.doesNotMatch(css, /\.calendar-navigation \{ flex-wrap/);
   assert.doesNotMatch(read('assets/js/admin-content.js'), /is-scrollable|is-at-end|syncFade/);
-  const html = read('pages/admin/index.html');
+  const html = readAdminHtml();
   const toolbar = html.slice(html.indexOf('site-content-toolbar'), html.indexOf('site-content-status'));
   assert.match(toolbar, /content-toolbar-menu-list/);
   assert.match(toolbar, /aria-label="更多工具"/);
@@ -71,7 +72,7 @@ test('review Low: tokens only, desktop rules in split admin css, checkbox label 
 });
 
 test('review Med: checkbox labels wrap their inputs in header and rows', () => {
-  assert.match(read('pages/admin/index.html'),
+  assert.match(readAdminHtml(),
     /<label class="admin-check-label"><input id="select-all-responses" type="checkbox"/);
   assert.match(read('assets/js/admin-records.js'),
     /<label class="admin-check-label"><input type="checkbox" data-select-response/);

@@ -7,7 +7,8 @@ const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 const adminJs = fs.readdirSync(path.join(root, 'assets/js'))
   .filter(f => /^admin.*\.js$/.test(f) || ['pos-model.js', 'reconciliation-model.js', 'resource-center-model.js'].includes(f))
   .map(f => `assets/js/${f}`);
-const adminFiles = ['pages/admin/index.html', ...adminJs];
+const adminFiles = [...fs.readdirSync(path.join(__dirname, '..', '_includes/admin'))
+  .map(file => `_includes/admin/${file}`), ...adminJs];
 const adminCssFiles = fs.readdirSync(path.join(root, 'assets/css'))
   .filter(f => /^admin.*\.css$/.test(f)).map(f => `assets/css/${f}`);
 

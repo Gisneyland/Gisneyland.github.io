@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const search = require('../assets/js/admin-global-search.js');
 const batch = require('../assets/js/admin-batch.js');
 const views = require('../assets/js/admin-saved-views.js');
+const { readAdminHtml } = require('./admin-html.cjs');
 const read = path => fs.readFileSync(path, 'utf8');
 
 const approved = permissions => ({
@@ -143,7 +144,7 @@ test('wiring: layout, header entry, panels and token-only CSS', () => {
     'admin-batch.js', 'admin-global-search.js']) {
     assert.match(layout, new RegExp(asset.replace('.', '\\.')), asset);
   }
-  const page = read('pages/admin/index.html');
+  const page = readAdminHtml();
   assert.match(page, /id="global-search-button"[^>]*hidden/);
   assert.match(page, /id="site-content-batch"/);
 
