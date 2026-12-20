@@ -76,3 +76,19 @@ test('artifact scan fails closed when the build output directory is missing', as
     /ENOENT/
   );
 });
+
+test('Preview-disabled pages explain unavailable services instead of silently failing', async () => {
+  const read = file => fs.readFile(path.join(__dirname, '..', 'assets/js', file), 'utf8');
+  const [questionnaire, staff, admin, publicForm, commerce] = await Promise.all([
+    read('questionnaire.js'),
+    read('staff-session.js'),
+    read('admin.js'),
+    read('public-form.js'),
+    read('public-commerce.js')
+  ]);
+  assert.match(questionnaire, /SUPABASE_PREVIEW_DISABLED[\s\S]*問卷不會送出/);
+  assert.match(staff, /SUPABASE_PREVIEW_DISABLED[\s\S]*staff_status_preview_disabled/);
+  assert.match(admin, /SUPABASE_PREVIEW_DISABLED[\s\S]*管理後台登入功能已停用/);
+  assert.match(publicForm, /SUPABASE_PREVIEW_DISABLED[\s\S]*表單資料不會載入或送出/);
+  assert.match(commerce, /SUPABASE_PREVIEW_DISABLED[\s\S]*捐款與義賣資料不會載入/);
+});
