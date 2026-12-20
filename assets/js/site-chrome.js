@@ -81,15 +81,20 @@
       }
     });
 
-    menu.querySelector('[data-scroll-to-top]')?.addEventListener('click', () => {
-      closeMenu();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+    // Both the more-menu entry and the floating button scroll to top;
+    // the floating one is the easy-reach path (#109 工作包6).
+    document.querySelectorAll('[data-scroll-to-top]').forEach(button => {
+      button.addEventListener('click', () => {
+        closeMenu();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
     });
   }
 
   function initializeBottomNavProgress() {
     const navigation = document.querySelector('.bottom-nav');
     if (!navigation) return;
+    const backToTop = document.querySelector('.back-to-top');
 
     let updateScheduled = false;
     const update = () => {
@@ -97,6 +102,7 @@
       const maximumScroll = Math.max(0, documentHeight - window.innerHeight);
       const progress = maximumScroll > 0 ? Math.min(1, Math.max(0, window.scrollY / maximumScroll)) : 0;
       navigation.style.setProperty('--reading-progress', String(progress));
+      if (backToTop) backToTop.hidden = window.scrollY < 600;
       updateScheduled = false;
     };
     const scheduleUpdate = () => {

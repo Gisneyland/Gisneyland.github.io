@@ -102,7 +102,7 @@
 .staff-invite-form input {
   width: 100%;
   min-width: 0;
-  min-height: 2.7rem;
+  min-height: var(--touch-target);
   margin: 0;
 }
 
@@ -154,7 +154,7 @@
 .staff-table input[type="text"] {
   width: 100%;
   min-width: 7rem;
-  min-height: 2.6rem;
+  min-height: var(--touch-target);
   padding: 0.45rem;
   color: var(--text);
   background: var(--surface);
@@ -189,7 +189,7 @@
 }
 
 .staff-permission-details summary {
-  min-height: 2.6rem;
+  min-height: var(--touch-target);
   align-content: center;
   cursor: pointer;
   font-weight: 700;

@@ -53,7 +53,7 @@
     flex: 1 1 0; flex-direction: column; justify-content: center; gap: 0.15rem; min-height: 3.6rem; padding: 0.35rem 0.25rem;
     min-width: 0; font-size: 0.78rem; white-space: normal; text-align: center;
   }
-  .admin-nav-toggle { justify-content: center; width: auto; min-height: 1.75rem; margin: 0 auto; padding: 0 1rem; border: 0; gap: 0.25rem; font-size: 0.8rem; }
+  .admin-nav-toggle { justify-content: center; width: auto; min-height: var(--touch-target); margin: 0 auto; padding: 0 1rem; border: 0; gap: 0.25rem; font-size: 0.8rem; }
   .admin-nav.is-collapsed .admin-tabs { display: none; }
   .admin-nav.is-collapsed { padding-block: 0.2rem; }
 }
@@ -76,7 +76,7 @@
   border-top: 1px solid var(--border);
 }
 
-@media (max-width: 600px) {
+@media (max-width: 640px) {
   .admin-body { --card-padding: 1rem; --card-radius: 0.5rem; --card-gap: 0.75rem; }
 }
 
@@ -89,13 +89,13 @@
 }
 
 .admin-table .records-details {
-  min-height: 2rem;
+  min-height: var(--touch-target);
   padding: 0.2rem 0.6rem;
   font-size: 0.85rem;
 }
 
 /* Touch devices open details by tapping the row; keep the button available to keyboard and screen readers. */
-@media (max-width: 700px) and (pointer: coarse) {
+@media (max-width: 640px) and (pointer: coarse) {
   .records-table tbody tr { position: relative; }
 
   .records-table tbody tr::after {
@@ -136,7 +136,7 @@
 .records-columns-options label { display: flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; }
 
 /* Compact mobile layout: less scrolling */
-@media (max-width: 700px) {
+@media (max-width: 640px) {
   .admin-subtitle,
   .questionnaire-heading .admin-muted,
   .records-quick-filter-help { display: none; }
@@ -151,7 +151,7 @@
 
   .records-next-step { margin: 0.25rem 0; padding: 0.4rem 0.6rem; font-size: 0.9rem; }
   .records-quick-filters { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 0.25rem; }
-  .records-quick-filters .admin-button { flex: none; min-height: 2.4rem; padding: 0.3rem 0.6rem; font-size: 0.9rem; }
+  .records-quick-filters .admin-button { flex: none; min-height: var(--touch-target); padding: 0.3rem 0.6rem; font-size: 0.9rem; }
 }
 
 /* Label/value definition lists replace pipe-separated sentences

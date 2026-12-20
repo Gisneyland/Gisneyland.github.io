@@ -12,16 +12,19 @@
   --accent-soft: #f7d9e2;
   --nav-bg: #243b53;
   --nav-text: #ffffff;
-  --focus: #c27a13;
+  --focus: #9a5b08; /* 4.89:1 on --page-bg (was #c27a13, 3.12:1) */
+  --touch-target: 2.75rem; /* 44px */
+  --bottom-nav-height: calc(4.25rem + env(safe-area-inset-bottom, 0px));
+  --tools-height: 3.5rem;
   --danger: #b4233b;
   --button-bg: #9f3155;
   --button-text: #ffffff;
   --button-hover: #822543;
   --shadow: 0 12px 30px rgba(36, 48, 68, 0.1);
-  --glass-panel: rgba(255, 253, 248, 0.62);
-  --glass-panel-strong: rgba(255, 253, 248, 0.78);
-  --glass-control: rgba(255, 255, 255, 0.58);
-  --glass-nav: rgba(36, 59, 83, 0.84);
+  --glass-panel: rgba(255, 253, 248, 0.84);
+  --glass-panel-strong: rgba(255, 253, 248, 0.92);
+  --glass-control: rgba(255, 255, 255, 0.82);
+  --glass-nav: rgba(36, 59, 83, 0.93);
   --glass-border: rgba(255, 255, 255, 0.72);
   --glass-highlight: rgba(255, 255, 255, 0.78);
   --glass-shadow: 0 18px 48px rgba(36, 48, 68, 0.13), inset 0 1px 0 rgba(255, 255, 255, 0.78);
@@ -46,10 +49,10 @@ html[data-theme="dark"] {
   --button-text: #17202b;
   --button-hover: #ffd4df;
   --shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
-  --glass-panel: rgba(32, 44, 58, 0.58);
-  --glass-panel-strong: rgba(32, 44, 58, 0.76);
-  --glass-control: rgba(16, 26, 40, 0.46);
-  --glass-nav: rgba(16, 26, 40, 0.84);
+  --glass-panel: rgba(32, 44, 58, 0.8);
+  --glass-panel-strong: rgba(32, 44, 58, 0.9);
+  --glass-control: rgba(16, 26, 40, 0.72);
+  --glass-nav: rgba(16, 26, 40, 0.93);
   --glass-border: rgba(222, 235, 248, 0.18);
   --glass-highlight: rgba(255, 255, 255, 0.13);
   --glass-shadow: 0 18px 48px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.12);
@@ -66,7 +69,7 @@ html {
 section,
 article,
 [id] {
-  scroll-margin-top: 5.5rem;
+  scroll-margin-top: calc(var(--tools-height) + 1rem);
 }
 
 body {
@@ -75,7 +78,7 @@ body {
   min-width: 320px;
   margin: 0;
   top: 0 !important;
-  padding-bottom: calc(6.5rem + env(safe-area-inset-bottom));
+  padding-bottom: calc(var(--bottom-nav-height) + 0.75rem);
   color: var(--text);
   background-color: var(--page-bg);
   background-image:
@@ -115,7 +118,7 @@ html[data-theme="dark"] body::before {
 
 main {
   width: min(900px, calc(100% - 2rem));
-  margin: 5.5rem auto 2rem;
+  margin: calc(var(--tools-height) + 1.25rem) auto 2rem;
   padding: 1.75rem;
   background: var(--glass-panel);
   border: 1px solid var(--glass-border);
@@ -422,7 +425,7 @@ a {
   color: var(--accent-strong);
   background: rgba(158, 49, 85, 0.12);
   border-radius: 999px;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.04em;
 }
@@ -552,7 +555,7 @@ a {
   color: var(--accent-strong);
   background: rgba(194, 65, 107, 0.12);
   border-radius: 999px;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.04em;
 }
@@ -844,9 +847,9 @@ a {
 
 .calendar-info-popover > summary {
   display: grid;
-  width: 2.35rem;
-  height: 2.35rem;
-  min-height: 2.35rem;
+  width: var(--touch-target);
+  height: var(--touch-target);
+  min-height: var(--touch-target);
   place-items: center;
   padding: 0;
   color: var(--text-muted);
@@ -884,7 +887,7 @@ a {
 
 .calendar-export-button {
   display: inline-flex;
-  min-height: 2.5rem;
+  min-height: var(--touch-target);
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
@@ -1047,7 +1050,7 @@ a.calendar-export-button {
   border: 0;
   border-radius: 0.25rem;
   padding: 0.05rem 0.2rem;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   line-height: 1.3;
 }
 
@@ -1063,7 +1066,7 @@ a.calendar-export-button {
 
 #activity-calendar .fc-daygrid-event .calendar-holiday-label {
   color: inherit;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   line-height: 1.3;
 }
 
@@ -1081,7 +1084,7 @@ a.calendar-export-button {
   height: auto;
   overflow: visible;
   color: inherit;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   line-height: 1.3;
   white-space: normal;
   overflow-wrap: anywhere;
@@ -1430,7 +1433,7 @@ textarea:focus {
 
 .screening-place-option-source {
   color: var(--text-muted);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   white-space: nowrap;
 }
 
@@ -1827,7 +1830,7 @@ textarea:focus {
 .questionnaire-section-nav button > span:last-child {
   display: flex;
   max-width: 100%;
-  min-height: 2.5rem;
+  min-height: var(--touch-target);
   align-items: flex-start;
   justify-content: center;
   overflow-wrap: break-word;
@@ -1944,7 +1947,7 @@ textarea:focus {
 .consent-options label {
   display: block;
   position: relative;
-  min-height: 1.5rem;
+  min-height: var(--touch-target);
   gap: 0.5rem;
   margin: 0.5rem 0;
 }
@@ -2144,7 +2147,7 @@ textarea:focus {
 .location-option {
   display: flex;
   width: 100%;
-  min-height: 2.5rem;
+  min-height: var(--touch-target);
   align-items: center;
   padding: 0.45rem 0.65rem;
   color: var(--text);
@@ -2172,7 +2175,7 @@ textarea:focus {
 .search-options label {
   display: flex;
   min-width: 0;
-  min-height: 2.5rem;
+  min-height: var(--touch-target);
   align-items: center;
   gap: 0.5rem;
   margin: 0;
@@ -2191,7 +2194,7 @@ textarea:focus {
 }
 
 .selected-value {
-  min-height: 2rem;
+  min-height: var(--touch-target);
   padding: 0.25rem 0.6rem;
   color: var(--text);
   background: var(--accent-soft);
@@ -2598,7 +2601,7 @@ textarea:focus {
 
 .screening-place-option-source {
   color: var(--text-muted);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   white-space: nowrap;
 }
 
@@ -2707,7 +2710,7 @@ textarea:focus {
 .hiv-contact-add {
   justify-self: start;
   display: inline-flex;
-  min-height: 2.5rem;
+  min-height: var(--touch-target);
   align-items: center;
   gap: 0.35rem;
   margin: 0;
@@ -2894,7 +2897,7 @@ textarea:focus {
   margin-top: 0.75rem;
 }
 
-@media (max-width: 600px) {
+@media (max-width: 640px) {
   .search-options {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -2980,9 +2983,9 @@ textarea:focus {
   z-index: 1100;
   display: flex;
   align-items: center;
-  gap: 0.85rem;
+  gap: 0.5rem;
   max-width: calc(100vw - 1.5rem);
-  padding: 0.5rem 0.65rem;
+  padding: 0.3rem 0.45rem;
   background: var(--glass-panel-strong);
   border: 1px solid var(--glass-border);
   border-radius: 0.5rem;
@@ -3014,8 +3017,8 @@ textarea:focus {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  min-height: 2.3rem;
-  padding: 0.45rem 0.8rem;
+  min-height: var(--touch-target);
+  padding: 0.4rem 0.7rem;
   color: var(--text);
   background: var(--glass-control);
   border: 1px solid var(--glass-border);
@@ -3038,8 +3041,8 @@ textarea:focus {
 }
 
 .theme-toggle-button {
-  width: 2.5rem;
-  min-width: 2.5rem;
+  width: var(--touch-target);
+  min-width: var(--touch-target);
   justify-content: center;
   padding: 0.45rem;
   appearance: none;
@@ -3099,7 +3102,7 @@ textarea:focus {
 
 .staff-login-methods button {
   min-width: 0;
-  min-height: 2rem;
+  min-height: var(--touch-target);
   padding: 0.3rem 0.35rem;
   color: var(--text-muted);
   background: transparent;
@@ -3163,7 +3166,7 @@ textarea:focus {
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
-  min-height: 2.25rem;
+  min-height: var(--touch-target);
   padding: 0.45rem 0.7rem;
   border-radius: 0.35rem;
   cursor: pointer;
@@ -3261,7 +3264,7 @@ textarea:focus {
   display: grid;
   width: 2.35rem;
   height: 2.35rem;
-  min-height: 2.35rem;
+  min-height: var(--touch-target);
   place-items: center;
   padding: 0;
   color: var(--text-muted);
@@ -3337,7 +3340,7 @@ textarea:focus {
   width: 9rem;
   min-width: 0;
   height: 2.35rem !important;
-  min-height: 2.35rem;
+  min-height: var(--touch-target);
   margin: 0;
   padding: 0.3rem 1.65rem 0.3rem 0.6rem;
   color: var(--text);
@@ -3382,7 +3385,7 @@ textarea:focus {
   display: grid;
   width: 2.1rem;
   height: 2.1rem;
-  min-height: 2.1rem;
+  min-height: var(--touch-target);
   place-items: center;
   margin: 0;
   padding: 0;
@@ -3436,7 +3439,7 @@ iframe.VIpgJd-ZVi9od-xl07Ob-OEVmcd {
 }
 
 .mode-toggle {
-  min-height: 2.5rem;
+  min-height: var(--touch-target);
   padding: 0.35rem 2rem 0.35rem 0.65rem;
   color: var(--text);
   background: var(--glass-control);
@@ -3458,7 +3461,7 @@ iframe.VIpgJd-ZVi9od-xl07Ob-OEVmcd {
 
 .goog-te-gadget-simple {
   display: flex !important;
-  min-height: 2.5rem;
+  min-height: var(--touch-target);
   align-items: center;
   padding: 0.35rem 0.5rem !important;
   border-radius: 0.35rem;
@@ -3479,8 +3482,8 @@ iframe.VIpgJd-ZVi9od-xl07Ob-OEVmcd {
 .bottom-nav {
   position: relative;
   display: flex;
-  min-height: calc(6rem + env(safe-area-inset-bottom));
-  padding: 0.35rem 0 max(0.55rem, env(safe-area-inset-bottom));
+  min-height: var(--bottom-nav-height);
+  padding: 0.2rem 0 max(0.35rem, env(safe-area-inset-bottom));
   background: var(--glass-nav);
   border-top: 3px solid transparent;
   box-shadow: 0 -10px 32px rgba(16, 26, 40, 0.12);
@@ -3506,11 +3509,11 @@ iframe.VIpgJd-ZVi9od-xl07Ob-OEVmcd {
   display: flex;
   flex: 1;
   min-width: 0;
-  min-height: 4.5rem;
+  min-height: 3.6rem;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 0.55rem 0.25rem 0.75rem;
+  padding: 0.3rem 0.25rem 0.4rem;
   color: var(--nav-text);
   font-size: 0.9rem;
   line-height: 1.2;
@@ -3648,66 +3651,6 @@ iframe.VIpgJd-ZVi9od-xl07Ob-OEVmcd {
   outline-offset: 3px;
 }
 
-.site-footer {
-  margin: 2rem auto 6rem;
-  color: #dce6ef;
-  background: var(--glass-nav);
-  border-top: 3px solid var(--accent);
-  box-shadow: 0 -8px 28px rgba(16, 26, 40, 0.08);
-  -webkit-backdrop-filter: blur(18px) saturate(135%);
-  backdrop-filter: blur(18px) saturate(135%);
-}
-
-.footer-inner {
-  display: flex;
-  width: min(900px, calc(100% - 2rem));
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 1.5rem;
-  margin: 0 auto;
-  padding: 1.5rem 0;
-}
-
-.site-footer strong {
-  color: #fff;
-}
-
-.site-footer p {
-  margin: 0.25rem 0 0;
-  font-size: 0.85rem;
-}
-
-.footer-links {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 0.75rem 1rem;
-  width: auto;
-  height: auto;
-  color: inherit;
-  background: transparent;
-  box-shadow: none;
-  line-height: normal;
-}
-
-.footer-links a {
-  display: inline-flex;
-  min-height: 2.5rem;
-  align-items: center;
-  padding: 0.35rem 0.55rem;
-  color: #fff;
-  border: 1px solid rgba(220, 230, 239, 0.28);
-  border-radius: 0.3rem;
-  font-size: 0.85rem;
-  text-decoration: none;
-}
-
-.footer-links a:hover,
-.footer-links a:focus-visible {
-  color: #fff;
-  background: rgba(255, 255, 255, 0.1);
-  border-color: rgba(220, 230, 239, 0.65);
-}
 
 .empty-page {
   text-align: center;
@@ -3759,7 +3702,6 @@ details[open] summary {
   .card,
   .tools,
   .questionnaire-section-nav,
-  .site-footer,
   .bottom-nav,
   .action-card,
   .news-card,
@@ -3776,7 +3718,6 @@ details[open] summary {
   .card,
   .tools,
   .questionnaire-section-nav,
-  .site-footer,
   .bottom-nav,
   .action-card,
   .news-card,
@@ -3809,20 +3750,10 @@ details[open] summary {
     grid-template-columns: 1fr;
   }
 
-  .footer-inner {
-    width: calc(100% - 1.5rem);
-    flex-direction: column;
-    gap: 0.85rem;
-  }
 
-  .footer-links {
-    width: 100%;
-    justify-content: flex-start;
-    gap: 0.25rem 0.5rem;
-  }
 }
 
-@media (max-width: 600px) {
+@media (max-width: 640px) {
   .questionnaire-page .tools {
     position: relative;
     z-index: 1300;
@@ -3841,7 +3772,7 @@ details[open] summary {
   }
 
   .questionnaire-section-nav button > span:last-child {
-    font-size: 0.72rem;
+    font-size: 0.75rem;
   }
 
   .navigation-more-menu > .navigation-more-mobile-link {
@@ -3868,9 +3799,7 @@ details[open] summary {
     justify-content: flex-end;
     order: 3;
     margin-left: auto;
-    min-height: 1.35rem;
-    padding: 0.05rem 0.25rem;
-    font-size: 0.65rem;
+    padding: 0;
   }
 
   .language-tool,
@@ -3885,8 +3814,8 @@ details[open] summary {
 
   .language-select {
     width: 8.5rem;
-    height: 2.2rem !important;
-    min-height: 2.2rem;
+    height: var(--touch-target) !important;
+    min-height: var(--touch-target);
   }
 
   .theme-mode-picker {
@@ -3894,9 +3823,9 @@ details[open] summary {
   }
 
   .theme-mode-button {
-    width: 1.9rem;
-    height: 1.9rem;
-    min-height: 1.9rem;
+    width: var(--touch-target);
+    height: var(--touch-target);
+    min-height: var(--touch-target);
   }
 
   .google-translate-proxy {
@@ -3905,12 +3834,12 @@ details[open] summary {
 
   main {
     width: calc(100% - 1rem);
-    margin: 6.5rem auto 1rem;
-    padding: 1rem;
+    margin: calc(var(--tools-height) + 1rem) auto 1rem;
+    padding: 0.75rem 0.5rem;
   }
 
   .card-content {
-    padding: 1rem;
+    padding: 0.85rem 0.75rem;
   }
 
   .bottom-nav a {
@@ -3938,21 +3867,7 @@ details[open] summary {
     padding: 1.15rem;
   }
 
-  .footer-inner {
-    width: calc(100% - 1.5rem);
-    align-items: stretch;
-  }
 
-  .footer-links {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    justify-content: flex-start;
-  }
-
-  .footer-links a {
-    width: 100%;
-    justify-content: flex-start;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -3968,7 +3883,7 @@ details[open] summary {
   }
 }
 
-@media (max-width: 600px) {
+@media (max-width: 640px) {
   .language-menu {
     position: fixed;
     top: 4rem;
@@ -4009,7 +3924,7 @@ details[open] summary {
   }
 
   #activity-calendar .fc-button {
-    min-height: 2.25rem;
+    min-height: var(--touch-target);
     padding: 0.35em 0.55em;
     white-space: nowrap;
   }
@@ -4032,8 +3947,6 @@ details[open] summary {
 
   .tools,
   .bottom-nav,
-  .fixed-action-btn,
-  .site-footer,
   .hero-actions,
   .quick-links {
     display: none;
@@ -4265,3 +4178,60 @@ select:not([hidden]) { display: block; }
   background: var(--surface-muted);
 }
 .news-masonry img { width: 100%; }
+
+/* ---- issue 109 工作包6 版面：固定元素瘦身、巢狀卡片、錨點導覽、回頂端 ---- */
+/* Language menu options are full-width rows: keep them >=44px. */
+.language-option { min-height: var(--touch-target); padding: 0.5rem 0.65rem; text-align: left; }
+.staff-login-resend, .staff-signup-link, .staff-session-link, .staff-session-signout {
+  display: inline-flex; align-items: center; min-height: var(--touch-target);
+}
+/* More-menu: two-column grid so the added entries (篩檢/支持/表單/志工)
+   stay one screen tall; brand + back-to-top span both columns. */
+.navigation-more-menu { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.navigation-more-brand, .navigation-more-menu > [data-scroll-to-top] { grid-column: 1 / -1; }
+.navigation-more-menu > a, .navigation-more-menu > button { min-height: var(--touch-target); }
+/* Floating back-to-top: appears after scrolling (site-chrome.js toggles
+   [hidden]); sits above the bottom nav via the shared height token. */
+.back-to-top {
+  position: fixed; right: 0.75rem; z-index: 1001;
+  bottom: calc(var(--bottom-nav-height) + 0.75rem);
+  display: grid; place-items: center;
+  width: 3rem; height: 3rem; min-height: 3rem;
+  color: var(--button-text); background: var(--button-bg);
+  border: 1px solid var(--button-bg); border-radius: 50%;
+  box-shadow: var(--shadow); cursor: pointer;
+}
+.back-to-top[hidden] { display: none !important; }
+/* Activity page anchor chips: one horizontal scroll row, 44px targets. */
+.page-anchor-nav {
+  display: flex; gap: 0.5rem; overflow-x: auto; padding: 0.25rem 0.1rem 0.5rem;
+  scrollbar-width: thin; -webkit-overflow-scrolling: touch;
+}
+.page-anchor-nav a {
+  flex: 0 0 auto; display: inline-flex; align-items: center;
+  min-height: var(--touch-target); padding: 0.4rem 0.85rem;
+  color: var(--accent-strong); background: var(--glass-panel-strong);
+  border: 1px solid var(--border); border-radius: 999px;
+  font-size: 0.9rem; font-weight: 700; text-decoration: none; white-space: nowrap;
+}
+.page-anchor-nav a:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+/* Event details get scroll margin so scrollIntoView clears the tools bar. */
+.activity-event-details { scroll-margin-top: calc(var(--tools-height) + 1rem); }
+
+@media (max-width: 640px) {
+  /* Three nested cards (main > card > detail) used to leave ~248px of
+     text width at 360px; trim each layer's inline padding instead of
+     removing the card look. Inner text width becomes ~280px. */
+  .card { margin: 0.85rem 0; }
+  .detail-card, .news-card, .event-card, .outreach-card { padding: 0.75rem; }
+  details { padding: 0.65rem 0.75rem; }
+  .info-grid, .event-list, .outreach-list { gap: 0.65rem; }
+  /* Calendar cells: reclaim frame padding so each day cell is wider and
+     events stay tappable; JS caps visible events (dayMaxEvents). */
+  #activity-calendar .fc-daygrid-day-frame { padding: 0.1rem; }
+  #activity-calendar .fc-daygrid-day-top { flex-direction: row; justify-content: center; }
+  #activity-calendar .fc-daygrid-day-number { padding: 0.1rem 0.2rem; font-size: 0.8rem; }
+  #activity-calendar .fc-daygrid-event { min-height: 1.35rem; margin: 0.1rem 0; }
+  #activity-calendar .fc-more-link { display: inline-flex; align-items: center; min-height: 1.5rem; font-size: 0.75rem; }
+  .navigation-more-menu { width: min(22rem, calc(100vw - 1rem)); right: 0.5rem; }
+}

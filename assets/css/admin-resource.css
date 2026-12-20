@@ -34,9 +34,15 @@
 .rc-code-group>summary{cursor:pointer;font-weight:700;min-height:var(--touch-target);display:flex;align-items:center;overflow-wrap:anywhere}
 .rc-version-note{margin:var(--space-2) 0}
 .rc-matrix-wrap{overflow-x:auto;max-width:100%}
-.rc-matrix{border-collapse:collapse;min-width:min(36rem,100%)}
+.rc-matrix{border-collapse:collapse;min-width:36rem}
 .rc-matrix th,.rc-matrix td{border:1px solid var(--border);padding:var(--space-2);text-align:left;overflow-wrap:anywhere}
 .rc-matrix thead th{background:var(--surface-muted)}
 .rc-master-search{flex:1 1 10rem;min-width:0;min-height:var(--touch-target)}
 .rc-master-empty{margin:var(--space-2) 0}
 .rc-section-hint{margin:var(--space-2) 0}
+
+/* issue 109 工作包6: matrix scrolls horizontally on phones instead of
+   squeezing; first column stays visible while scrolling. */
+.rc-matrix-wrap{-webkit-overflow-scrolling:touch}
+.rc-matrix :is(th,td):first-child{position:sticky;left:0;background:var(--surface);z-index:1}
+.rc-matrix thead th:first-child{background:var(--surface-muted);z-index:2}

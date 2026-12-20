@@ -95,7 +95,7 @@
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
-  min-height: 2.7rem;
+  min-height: var(--touch-target);
   margin: 0;
   padding: 0.4rem 0.5rem;
   color: var(--text);
@@ -116,7 +116,7 @@
 }
 
 .map-range-controls .admin-button {
-  min-height: 2.7rem;
+  min-height: var(--touch-target);
   padding: 0.45rem 0.65rem;
   white-space: nowrap;
 }
@@ -124,7 +124,7 @@
 .map-range-controls .admin-button.icon-only {
   width: 2.7rem;
   min-width: 2.7rem;
-  min-height: 2.7rem;
+  min-height: var(--touch-target);
   padding: 0;
 }
 

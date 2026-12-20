@@ -642,7 +642,8 @@ async function initializeActivityCalendar() {
     },
     height: 'auto',
     fixedWeekCount: false,
-    dayMaxEvents: false,
+    dayMaxEvents: window.matchMedia?.('(max-width: 640px)').matches ? 2 : false,
+    moreLinkText: count => `+${count} 項`,
     dayCellContent: ({ date }) => {
       const dayNumber = document.createElement('span');
       dayNumber.className = 'notranslate';
@@ -805,15 +806,21 @@ async function initializeActivityCalendar() {
       const { kind, description, record } = info.event.extendedProps;
       if (record) {
         renderEventDetails(details, record);
+      } else if (kind === 'government-holiday' || kind === 'government-makeup-workday' || kind === 'opening-closure') {
+        renderCalendarNotice(details, kind === 'government-holiday' ? '國定假日' : kind === 'opening-closure' ? '休館' : '補班日', info.event.startStr, description);
+      } else {
         return;
       }
-      if (kind === 'government-holiday' || kind === 'government-makeup-workday' || kind === 'opening-closure') {
-        renderCalendarNotice(details, kind === 'government-holiday' ? '國定假日' : kind === 'opening-closure' ? '休館' : '補班日', info.event.startStr, description);
-      }
+      // Details render below the calendar; on phones they were off-screen
+      // with no cue (#109 工作包6). Scroll them into view.
+      details.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     }
   });
 
   calendar.render();
+  window.matchMedia?.('(max-width: 640px)').addEventListener?.('change', event => {
+    calendar.setOption('dayMaxEvents', event.matches ? 2 : false);
+  });
   document.addEventListener('site-language-change', () => calendar.render());
 
   document.getElementById('calendar-export-button')?.addEventListener('click', () => {

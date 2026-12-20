@@ -14,7 +14,7 @@
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
-  min-height: 2.7rem;
+  min-height: var(--touch-target);
   padding: 0.55rem 0.9rem;
   color: var(--button-text);
   background: var(--button-bg);
@@ -124,6 +124,7 @@ html[data-theme="dark"] .admin-body .admin-status:not(.error) {
   align-items: center;
   min-width: 0;
   gap: 0.45rem;
+  min-height: var(--touch-target);
   padding: 0.3rem 0.4rem;
   color: var(--text);
   border-radius: 0.25rem;
@@ -286,7 +287,7 @@ html[data-theme="dark"] .admin-body .admin-status:not(.error) {
 }
 
 .admin-pagination .admin-button {
-  min-height: 2.25rem;
+  min-height: var(--touch-target);
   padding: 0.35rem 0.65rem;
 }
 
@@ -630,7 +631,7 @@ html[data-theme="dark"] .admin-body .admin-status:not(.error) {
 
 .consultation-code-link {
   justify-self: start;
-  min-height: 2.25rem;
+  min-height: var(--touch-target);
   margin-top: 0.15rem;
   padding: 0.35rem 0.65rem;
 }
@@ -678,7 +679,7 @@ html[data-theme="dark"] .admin-body .admin-status:not(.error) {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  min-height: 2rem;
+  min-height: var(--touch-target);
   max-width: 100%;
   padding: 0.25rem 0.55rem;
   color: var(--accent-strong);
@@ -702,7 +703,7 @@ html[data-theme="dark"] .admin-body .admin-status:not(.error) {
   flex: 1 1 0;
   width: 0;
   min-width: 0;
-  min-height: 2.1rem;
+  min-height: var(--touch-target);
   margin: 0;
   padding: 0.25rem 0.35rem;
   color: var(--text);

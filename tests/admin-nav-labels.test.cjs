@@ -21,8 +21,8 @@ test('mobile bottom nav uses short labels, full names kept for aria/desktop', ()
   const mobile = css.slice(css.indexOf('@media (max-width: 899.98px) {\n  /* Collapse toggle'));
   assert.match(mobile, /\.admin-nav \.admin-tabs \.admin-tab-label-full \{ display: none; \}/);
   assert.match(mobile, /\.admin-nav \.admin-tabs \.admin-tab-label-short \{ display: inline; \}/);
-  // 320px: five tabs, four-char labels at 0.68rem fit a 64px tab.
-  assert.match(css, /@media \(max-width: 380px\) \{[\s\S]*?\.admin-nav \.admin-tab-label \{ font-size: 0\.68rem;/);
+  // 320px: five tabs, four-char labels at 0.75rem fit a 64px tab.
+  assert.match(css, /@media \(max-width: 380px\) \{[\s\S]*?\.admin-nav \.admin-tab-label \{ font-size: 0\.75rem;/);
 });
 
 test('aria-label and attendance badge use full/short labels correctly', () => {

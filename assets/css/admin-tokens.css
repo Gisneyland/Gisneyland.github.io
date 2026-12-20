@@ -35,7 +35,7 @@
   --accent: #b14b66;
   --accent-strong: #8d3a51;
   --accent-soft: #f8e8ed;
-  --focus: #b8751d;
+  --focus: #9a5b08; /* 4.83:1 on --page-bg (was #b8751d, 3.34:1) */
   --button-bg: #17515a;
   --button-text: #ffffff;
   --button-hover: #103f47;

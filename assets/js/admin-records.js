@@ -145,7 +145,7 @@
         const saved = JSON.parse(localStorage.getItem(recordsColumnKey()));
         if (Array.isArray(saved)) hidden = saved.filter(key => Object.hasOwn(RECORDS_COLUMNS, key));
       } catch { /* ignore unreadable preference */ }
-      applyRecordsColumns(hidden ?? (window.matchMedia('(max-width: 700px)').matches ? ['code', 'screener', 'nationality'] : []));
+      applyRecordsColumns(hidden ?? (window.matchMedia('(max-width: 640px)').matches ? ['code', 'screener', 'nationality'] : []));
     }
 
     function renderResponses() {

@@ -6,6 +6,10 @@
     </div>
     <a href="{{ '/about/' | relative_url }}"><i class="material-icons notranslate" translate="no" aria-hidden="true">info</i>關於中心</a>
     <a class="navigation-more-mobile-link" href="{{ '/services/' | relative_url }}"><i class="material-icons notranslate" translate="no" aria-hidden="true">build</i>服務</a>
+    <a href="{{ '/screening/' | relative_url }}"{% if page.url == '/screening/' %} aria-current="page"{% endif %}><i class="material-icons notranslate" translate="no" aria-hidden="true">medical_services</i>篩檢與健康</a>
+    <a href="{{ '/support/' | relative_url }}"{% if page.url == '/support/' %} aria-current="page"{% endif %}><i class="material-icons notranslate" translate="no" aria-hidden="true">favorite</i>支持我們</a>
+    <a href="{{ '/forms/' | relative_url }}"{% if page.url == '/forms/' %} aria-current="page"{% endif %}><i class="material-icons notranslate" translate="no" aria-hidden="true">description</i>線上表單</a>
+    <a href="{{ '/volunteer/' | relative_url }}"{% if page.url == '/volunteer/' %} aria-current="page"{% endif %}><i class="material-icons notranslate" translate="no" aria-hidden="true">volunteer_activism</i>志工專區</a>
     <a href="{{ '/contact/' | relative_url }}"><i class="material-icons notranslate" translate="no" aria-hidden="true">mail</i>聯絡我們</a>
     <a href="{{ '/privacy/' | relative_url }}"><i class="material-icons notranslate" translate="no" aria-hidden="true">shield</i>隱私與資料使用</a>
     <a href="{{ '/about/' | relative_url }}"><i class="material-icons notranslate" translate="no" aria-hidden="true">info</i>官方資訊</a>
@@ -19,3 +23,4 @@
     <button id="navigation-more-button" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="navigation-more-menu"><i class="material-icons notranslate" translate="no" aria-hidden="true">more_horiz</i><span>更多</span></button>
   </nav>
 </div>
+<button type="button" class="back-to-top" data-scroll-to-top aria-label="回到頂端" title="回到頂端" hidden><i class="material-icons notranslate" translate="no" aria-hidden="true">arrow_upward</i></button>

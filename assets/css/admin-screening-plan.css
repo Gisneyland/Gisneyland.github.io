@@ -111,14 +111,14 @@
 
 .screening-plan-rule-name {
   width: min(12rem, 45vw);
-  min-height: 2.2rem;
+  min-height: var(--touch-target);
   padding: 0.25rem 0.45rem;
   font-size: 0.95rem;
   font-weight: 600;
 }
 
 .screening-plan-rule-remove {
-  min-height: 2.2rem;
+  min-height: var(--touch-target);
   width: 2.2rem;
   padding: 0.3rem;
 }
@@ -159,7 +159,7 @@
 }
 
 .screening-plan-rule-map-toggle {
-  min-height: 2.25rem;
+  min-height: var(--touch-target);
 }
 
 .screening-plan-rule-place-status:not([hidden]) {
@@ -201,7 +201,7 @@
 }
 
 .screening-plan-place-actions .admin-button {
-  min-height: 2.25rem;
+  min-height: var(--touch-target);
   padding: 0.35rem 0.6rem;
 }
 

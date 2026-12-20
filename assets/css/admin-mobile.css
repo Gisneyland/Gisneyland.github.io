@@ -169,7 +169,7 @@
   /* Five bottom tabs at 320px: smaller label/icon, tighter padding. */
   .admin-nav .admin-tab, .admin-nav .admin-nav-more { padding-inline: 0.1rem; }
   /* Four-character short labels fit five bottom tabs at 320px. */
-  .admin-nav .admin-tab-label { font-size: 0.68rem; letter-spacing: -0.03em; }
+  .admin-nav .admin-tab-label { font-size: 0.75rem; letter-spacing: -0.03em; }
   .admin-nav .admin-tab .material-icons,
   .admin-nav .admin-nav-more .material-icons { font-size: 1.25rem; }
 }
@@ -220,9 +220,6 @@
   /* POS steps align in a tidy grid; fields labelled full width. */
   .pos-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
   .pos-chip { justify-content: flex-start; white-space: normal; text-align: left; }
-  /* Volunteer status chips span full width / two columns. */
-  .vb-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .vb-chip { justify-content: center; width: 100%; }
   /* Resource center: two-column status cards that never overflow;
      guide/account chips wrap instead of scrolling off-screen. */
   .rc-card { padding: var(--space-2) var(--space-3); }
@@ -315,4 +312,35 @@
   /* Long unbroken values (codes, URLs) wrap inside panels. */
   .admin-panel, .admin-tab-panel { min-width: 0; overflow-wrap: anywhere; }
   .admin-panel :is(h2, h3, h4) { overflow-wrap: anywhere; }
+}
+
+/* ---- issue 109 工作包6 版面 ---- */
+@media (max-width: 640px) {
+  /* Header slim: title row + actions on one line, subtitle hidden on
+     phones (it repeats the panel descriptions); content starts higher. */
+  .admin-shell { gap: var(--space-3); }
+  .admin-header { flex-wrap: nowrap; align-items: center; gap: var(--space-2); }
+  .admin-header .eyebrow, .admin-header .admin-subtitle { display: none; }
+  .admin-header h1 { font-size: 1.35rem; margin: 0; }
+  .admin-header-actions { flex-wrap: nowrap; }
+  .admin-header-actions .admin-search-label { display: none; }
+  /* Subtabs: single scrollable row instead of wrapping to 2-3 rows. */
+  .admin-subtabs { flex-wrap: nowrap; overflow-x: auto; padding-bottom: var(--space-1); -webkit-overflow-scrolling: touch; }
+  .admin-subtab { flex: 0 0 auto; }
+  /* Volunteer chips size to content instead of stretching full width. */
+  .vb-row { display: flex; flex-wrap: wrap; }
+  .vb-chip { width: auto; flex: 0 1 auto; justify-content: center; }
+  /* Screening records filters, three layers converged:
+     layer 1 search+status+disclosures in a compact 2-col grid,
+     layer 2 quick filters in one scroll row,
+     layer 3 column filters in a compact 2-col grid (records-tools). */
+  .admin-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); padding: var(--space-3); }
+  .admin-filters .filter-search, .admin-filters .place-filter-chip { grid-column: 1 / -1; }
+  .admin-filters .filter-more { grid-column: auto; }
+  .admin-filters .filter-more[open] { grid-column: 1 / -1; }
+  .records-quick-filters { flex-wrap: nowrap; overflow-x: auto; padding-bottom: var(--space-1); -webkit-overflow-scrolling: touch; }
+  .records-quick-filters .admin-button { flex: 0 0 auto; min-height: var(--touch-target); }
+  .records-next-step { font-size: 0.85rem; }
+  /* Attendance session summaries are the tap target. */
+  .attendance-session > summary { display: flex; align-items: center; min-height: var(--touch-target); cursor: pointer; font-weight: 700; }
 }

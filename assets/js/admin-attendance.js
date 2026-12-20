@@ -60,6 +60,8 @@
     form.append(labelled('活動', events), labelled('原定場次日期（改期時仍填原日期）', date), labelled('簽到開始', opens),
       labelled('簽到結束', closes), node('button', '建立／更新簽到入口', { type: 'submit', className: 'admin-button' }));
     const reasonInput = node('input', '', { maxLength: 500, placeholder: '申請刪除原因' });
+    const sessionSearch = node('input', '', { type: 'search', placeholder: '搜尋活動、日期或簽到者姓名', ariaLabel: '搜尋簽到場次' });
+    let sessionRows = null; // { sessions, records, names } for search re-render
     const approvals = node('ul', '', { id: 'attendance-approvals' });
     const expiring = node('ul');
     const tabLabelFull = document.querySelector('#admin-tab-attendance .admin-tab-label-full');
@@ -108,6 +110,71 @@
       return button;
     }
 
+    // Sessions collapse into <details> with search (#109 工作包6): up to
+    // 50 sessions used to render every QR code + attendee list expanded.
+    // QR canvases are drawn lazily on first open.
+    function renderSessions() {
+      if (!sessionRows) return;
+      const { sessions, records, names } = sessionRows;
+      if (!sessions.length) {
+        list.replaceChildren(root.AdminUI.emptyState({
+          message: '尚未建立任何簽到入口。',
+          hint: '選好活動與場次日期後按「建立／更新簽到入口」，QR Code 會直接顯示在這裡。',
+          actionLabel: '建立簽到入口',
+          onAction: () => events.focus()
+        }));
+        return;
+      }
+      const query = sessionSearch.value.trim().toLowerCase();
+      const visible = sessions.filter(session => {
+        if (!query) return true;
+        const haystack = [names.get(session.series_id) || '', session.occurrence_date,
+          ...records.filter(record => record.session_id === session.id)
+            .flatMap(record => [record.attendee_name, record.organization || ''])]
+          .join(' ').toLowerCase();
+        return haystack.includes(query);
+      });
+      if (!visible.length) {
+        list.replaceChildren(root.AdminUI.emptyState({
+          message: `沒有符合「${sessionSearch.value.trim()}」的簽到場次。`,
+          hint: '可搜尋活動名稱、場次日期或簽到者姓名。'
+        }));
+        return;
+      }
+      // Preserve deletion checkboxes across search re-renders.
+      const checkedIds = new Set([...list.querySelectorAll('input[type="checkbox"]:checked')].map(box => box.value));
+      list.replaceChildren(...visible.map((session, index) => {
+        const sessionRecords = records.filter(record => record.session_id === session.id);
+        const item = node('li');
+        const details = node('details', '', { className: 'attendance-session' });
+        const summary = node('summary',
+          `${names.get(session.series_id) || '活動'} ${session.occurrence_date}｜已簽到 ${sessionRecords.length} 人${session.is_valid ? '' : '（場次已變更，請重新設定簽到入口）'}`);
+        const url = new URL('../checkin/', document.baseURI);
+        url.searchParams.set('t', session.entry_token);
+        const qrSlot = node('div', '', { className: 'attendance-qr-slot' });
+        const drawQr = () => { if (!qrSlot.childNodes.length) qrSlot.append(qrCanvas(url.href)); };
+        details.addEventListener('toggle', () => { if (details.open) drawQr(); });
+        const sub = node('ul');
+        sessionRecords.forEach(record => {
+          const box = node('input', '', { type: 'checkbox', value: record.id, checked: checkedIds.has(record.id) });
+          const row = node('li');
+          row.append(box, ` ${record.attendee_name}${record.organization ? `（${record.organization}）` : ''}`);
+          sub.append(row);
+        });
+        details.append(summary, node('a', '簽到網址', { href: url.href }), qrSlot, sub,
+          deletionButton(() => [...sub.querySelectorAll('input:checked')].map(box => box.value), () => reasonInput.value, '申請刪除勾選紀錄'));
+        // First session (or search matches) open so the common case is one glance.
+        if (query || index === 0) { details.open = true; drawQr(); }
+        item.append(details);
+        return item;
+      }));
+    }
+    let sessionSearchTimer = 0;
+    sessionSearch.addEventListener('input', () => {
+      window.clearTimeout(sessionSearchTimer);
+      sessionSearchTimer = window.setTimeout(renderSessions, 200);
+    });
+
     async function load() {
       const [titles, sessions, records, requests, due] = await Promise.all([
         client().from('site_content').select('id,title,content_type,event_start,event_end,event_start_at,event_end_at,is_all_day,recurrence_frequency').eq('content_type', 'event').order('title'),
@@ -139,28 +206,8 @@
       if (!opens.value) applyDefaults(true);
       const names = new Map(titles.data.map(row => [row.id, row.title]));
       const sessionOf = new Map(sessions.data.map(row => [row.id, row]));
-      if (!sessions.data.length) {
-        list.replaceChildren(root.AdminUI.emptyState({
-          message: '尚未建立任何簽到入口。',
-          hint: '選好活動與場次日期後按「建立／更新簽到入口」，QR Code 會直接顯示在這裡。',
-          actionLabel: '建立簽到入口',
-          onAction: () => events.focus()
-        }));
-      } else list.replaceChildren(...sessions.data.map(session => {
-        const item = node('li', `${names.get(session.series_id) || '活動'} ${session.occurrence_date}${session.is_valid ? '' : '（場次已變更，請重新設定簽到入口）'}`);
-        const url = new URL('../checkin/', document.baseURI);
-        url.searchParams.set('t', session.entry_token);
-        item.append(' ', node('a', '簽到網址', { href: url.href }), qrCanvas(url.href));
-        const sub = node('ul');
-        records.data.filter(record => record.session_id === session.id).forEach(record => {
-          const box = node('input', '', { type: 'checkbox', value: record.id });
-          const row = node('li');
-          row.append(box, ` ${record.attendee_name}${record.organization ? `（${record.organization}）` : ''}`);
-          sub.append(row);
-        });
-        item.append(sub, deletionButton(() => [...sub.querySelectorAll('input:checked')].map(box => box.value), () => reasonInput.value, '申請刪除勾選紀錄'));
-        return item;
-      }));
+      sessionRows = { sessions: sessions.data, records: records.data, names };
+      renderSessions();
 
       const pendingIds = new Set(requests.data.flatMap(row => row.record_ids));
       const dueRows = due.data.filter(row => !pendingIds.has(row.id));
@@ -239,7 +286,7 @@
     section.append(node('h3', '電子簽到'),
       root.AdminUI.stepGuide(['選活動與場次日期', '確認簽到起訖時間後建立', '複製 QR Code 或連結分享給參加者'], '建立簽到步驟'),
       node('p', '紀錄預設保存三年；刪除須經另一位管理員簽核。', { className: 'admin-section-note' }),
-      form, created, labelled('申請刪除原因（勾選紀錄後申請刪除時填寫）', reasonInput), list,
+      form, created, labelled('搜尋簽到場次', sessionSearch), labelled('申請刪除原因（勾選紀錄後申請刪除時填寫）', reasonInput), list,
       node('h4', '即將到期的簽到紀錄'),
       node('p', '到期不會自動刪除。', { className: 'admin-section-note' }), expiring);
     if (can(profile, 'staff.manage')) section.append(node('h4', '待簽核刪除申請'), approvals);
