@@ -226,7 +226,7 @@ test('public layout defers shared scripts and scopes questionnaire/checkin helpe
   scoped('screening-kits.js', '/hiva/');
   scoped('signature-pad.js', '/checkin/');
   scoped('attendance-checkin.js', '/checkin/');
-  // main.js stays global (language menu / staff session / Materialize).
+  // main.js stays global (language menu / staff session).
   assert.ok(layout.includes("'/assets/js/main.js'"));
   // Defer order preserves site-editor capture before runtime mutations.
   assert.ok(layout.indexOf('site-editor.js') < layout.indexOf('i18n.js'));

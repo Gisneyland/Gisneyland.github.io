@@ -23,7 +23,7 @@ permalink: /screening/
       data-center-latitude="{{ center_place.coordinates[1] }}"
       data-center-longitude="{{ center_place.coordinates[0] }}"></div>
     <p id="screening-map-status" class="screening-map-status" role="status" aria-live="polite">篩檢地點載入中。</p>
-    <div id="screening-place-list" class="screening-place-list"></div>
+    <div id="screening-place-list" class="screening-place-list"><span class="skeleton-block is-short" aria-hidden="true"></span><span class="skeleton-block is-short" aria-hidden="true"></span><span class="skeleton-block is-short" aria-hidden="true"></span></div>
     <noscript><p class="notice-box">地圖需要 JavaScript 才能顯示；外展場次可到<a href="{{ '/activity/' | relative_url }}">活動頁</a>查看。</p></noscript>
   </div>
 </section>

@@ -1,4 +1,4 @@
-{% include asset-version.html %}<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-TW">
 <head>
   <meta charset="utf-8">
@@ -7,34 +7,36 @@
   <link rel="manifest" href="{{ '/manifest.webmanifest' | relative_url }}">
   <link rel="apple-touch-icon" href="{{ '/assets/images/icon-192.png' | relative_url }}">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <script src="{{ '/assets/js/admin-theme.js' | relative_url }}?v={{ asset_v }}"></script>
+  <script src="{% include asset-url.html path='/assets/js/admin-theme.js' %}"></script>
   <link rel="icon" type="image/x-icon" href="{{ '/assets/images/favicon.ico' | relative_url }}">
-  <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
-  <link rel="stylesheet" href="{{ '/assets/css/style.css' | relative_url }}?v={{ asset_v }}">
-  <link rel="stylesheet" href="{{ '/assets/css/admin-tokens.css' | relative_url }}?v={{ asset_v }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons&display=block" rel="stylesheet">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/style.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-tokens.css' %}">
   <!-- 後台結構第 3 期（Refs #65）：admin.css 依原順序拆分，載入順序即原 cascade，勿調換。 -->
-  <link rel="stylesheet" href="{{ '/assets/css/admin-base.css' | relative_url }}?v={{ asset_v }}">
-  <link rel="stylesheet" href="{{ '/assets/css/admin-dashboard.css' | relative_url }}?v={{ asset_v }}">
-  <link rel="stylesheet" href="{{ '/assets/css/admin-panels.css' | relative_url }}?v={{ asset_v }}">
-  <link rel="stylesheet" href="{{ '/assets/css/admin-screening-plan.css' | relative_url }}?v={{ asset_v }}">
-  <link rel="stylesheet" href="{{ '/assets/css/admin-response.css' | relative_url }}?v={{ asset_v }}">
-  <link rel="stylesheet" href="{{ '/assets/css/admin-content-calendar.css' | relative_url }}?v={{ asset_v }}">
-  <link rel="stylesheet" href="{{ '/assets/css/admin-staff.css' | relative_url }}?v={{ asset_v }}">
-  <link rel="stylesheet" href="{{ '/assets/css/admin-records-tools.css' | relative_url }}?v={{ asset_v }}">
-  <link rel="stylesheet" href="{{ '/assets/css/admin-dialog.css' | relative_url }}?v={{ asset_v }}">
-  <link rel="stylesheet" href="{{ '/assets/css/admin-overrides.css' | relative_url }}?v={{ asset_v }}">
-  <link rel="stylesheet" href="{{ '/assets/css/admin-nav.css' | relative_url }}?v={{ asset_v }}">
-  <link rel="stylesheet" href="{{ '/assets/css/admin-tables.css' | relative_url }}?v={{ asset_v }}">
-  <link rel="stylesheet" href="{{ '/assets/css/admin-pos.css' | relative_url }}?v={{ asset_v }}">
-  <link rel="stylesheet" href="{{ '/assets/css/admin-resource.css' | relative_url }}?v={{ asset_v }}">
-  <link rel="stylesheet" href="{{ '/assets/css/admin-commerce.css' | relative_url }}?v={{ asset_v }}">
-  <link rel="stylesheet" href="{{ '/assets/css/admin-mobile.css' | relative_url }}?v={{ asset_v }}">
-  <link rel="stylesheet" href="{{ '/assets/css/admin-forms.css' | relative_url }}?v={{ asset_v }}">
-  <link rel="stylesheet" href="{{ '/assets/css/admin-audit.css' | relative_url }}?v={{ asset_v }}">
-  <link rel="stylesheet" href="{{ '/assets/css/admin-productivity.css' | relative_url }}?v={{ asset_v }}">
-  <link rel="stylesheet" href="{{ '/assets/css/admin-import.css' | relative_url }}?v={{ asset_v }}">
-  <link rel="stylesheet" href="{{ '/assets/css/admin-triage.css' | relative_url }}?v={{ asset_v }}">
-  <link rel="stylesheet" href="{{ '/assets/css/rich-content.css' | relative_url }}?v={{ asset_v }}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-base.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-dashboard.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-panels.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-screening-plan.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-response.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-content-calendar.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-staff.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-records-tools.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-dialog.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-overrides.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-nav.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-tables.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-pos.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-resource.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-commerce.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-mobile.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-forms.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-audit.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-productivity.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-import.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-triage.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/rich-content.css' %}">
 </head>
 <body class="admin-body">
   <a class="skip-link" href="#main-content">跳到主要內容</a>
@@ -42,84 +44,86 @@
     {{ content }}
   </main>
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0" integrity="sha384-gnyZit14c5lnGcarmA166QQjjJXpucw25ogZXuwH3HxxY904zHkBqmxVpelsPorb" crossorigin="anonymous"></script>
-    <script defer src="{{ '/assets/js/admin-ui.js' | relative_url }}?v={{ asset_v }}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-ui.js' %}"></script>
     <!-- 載入效能（工作包3）：Leaflet/FullCalendar/lunar/OpenCC/astronomy 不再全載，
          由 admin-lazy.js registry 在實際使用點 ensure() 懶載入（含 Leaflet CSS）。 -->
-    <script defer src="{{ '/assets/js/admin-lazy.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/admin-saved-views.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/admin-batch.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/admin-global-search.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/admin-import.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/admin-triage.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/admin-content-versions.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/supabase-config.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/supabase-data.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/staff-access.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/admin-staff.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/payment-methods.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/admin-payment-methods.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/admin-environment.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/calendar-model.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/admin-calendar-ui.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/admin-place-search.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/admin-place-picker.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/admin-event-place.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/admin-opening-hours.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/site-editor-model.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/site-editor-rich.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/rich-content-model.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/rich-content.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/admin-rich-editor.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/admin-content.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/form-model.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/admin-forms.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/external-tasks-model.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/cdc-upload-model.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/admin-info-tip.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/screening-photo.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/screening-kits.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/admin-nav.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/response-batch-model.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/admin-response-format.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/admin-response-batch.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/screening-plan-model.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/admin-cash-ledger.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/admin-kit-inventory.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/signature-pad.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/qr-code.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/attendance-model.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/health-pdf.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/admin-attendance.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/volunteer-model.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/volunteer-board.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/volunteer-portal.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/admin-volunteers.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/pos-model.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/admin-pos.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/reconciliation-model.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/admin-reconciliation.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/resource-center-model.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/admin-master-list.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/admin-resource-center.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/commerce-model.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/admin-commerce.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/admin-screening-documents.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/admin-structure.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/admin-onboarding.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/admin-audit.js' | relative_url }}?v={{ asset_v }}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-lazy.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-saved-views.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-batch.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-global-search.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-import.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-triage.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-content-versions.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/supabase-config.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/supabase-data.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/staff-access.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-staff.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/payment-methods.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-payment-methods.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-environment.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/calendar-model.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-calendar-ui.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-place-search.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-place-picker.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-event-place.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-opening-hours.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/site-editor-model.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/site-editor-rich.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/rich-content-model.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/rich-content.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-rich-editor.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/government-calendar.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-content.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/form-model.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-forms.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/external-tasks-model.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/cdc-upload-model.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-info-tip.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/screening-photo.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/screening-kits.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-nav.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/response-batch-model.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-response-format.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-response-batch.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/screening-plan-model.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-cash-ledger.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-kit-inventory.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/signature-pad.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/qr-code.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/attendance-model.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/health-pdf.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-attendance.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/volunteer-model.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/volunteer-board.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/volunteer-portal.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-volunteers.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/pos-model.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-pos.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/reconciliation-model.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-reconciliation.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/resource-center-model.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-master-list.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-resource-center.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/commerce-model.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-commerce.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-screening-documents.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-structure.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-onboarding.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-audit.js' %}"></script>
     <!-- 後台結構第 2 期（Refs #65）：admin.js 拆分模組分組載入（皆 defer，
          依序在 admin.js 之前註冊）；CDC 匯出模組、cdc-upload-xlsx 與 JSZip
          不在此載入，首次點擊匯出按鈕才由 admin.js 懶載入。 -->
-    <script defer src="{{ '/assets/js/admin-settings-account.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/admin-settings-screening.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/admin-settings-integration.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/admin-records.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/admin-screening-map.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/admin-response-dialog.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/admin-response-payments.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/admin-response-editor.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/admin-response-consultation.js' | relative_url }}?v={{ asset_v }}"></script>
-    <script defer src="{{ '/assets/js/admin.js' | relative_url }}?v={{ asset_v }}"></script>
-  <script defer src="{{ '/assets/js/pwa.js' | relative_url }}?v={{ asset_v }}" data-sw="{{ '/sw.js' | relative_url }}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-settings-account.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-settings-screening.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-settings-integration.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-records.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-screening-map.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-response-dialog.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-response-payments.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-response-editor.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-response-consultation.js' %}"></script>
+    {% include asset-hashes.html %}
+    <script defer src="{% include asset-url.html path='/assets/js/admin.js' %}"></script>
+  <script defer src="{% include asset-url.html path='/assets/js/pwa.js' %}" data-sw="{{ '/sw.js' | relative_url }}"></script>
 </body>
 </html>

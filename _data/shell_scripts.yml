@@ -1,0 +1,19 @@
+# Same-origin scripts every public page loads (see _layouts/default.html).
+# sw.js precaches these with per-file hashes so repeat visits and offline
+# navigation have the shell ready; page-scoped scripts stay runtime-cached.
+- /assets/js/media-resolver.js
+- /assets/js/site-editor-model.js
+- /assets/js/site-editor-rich.js
+- /assets/js/site-editor-dom.js
+- /assets/js/site-editor-inline.js
+- /assets/js/site-editor.js
+- /assets/js/supabase-config.js
+- /assets/js/supabase-data.js
+- /assets/js/form-model.js
+- /assets/js/public-form.js
+- /assets/js/i18n.js
+- /assets/js/i18n/zh-TW.js
+- /assets/js/site-chrome.js
+- /assets/js/staff-access.js
+- /assets/js/main.js
+- /assets/js/pwa.js

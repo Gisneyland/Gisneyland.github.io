@@ -21,13 +21,10 @@ document.addEventListener('DOMContentLoaded', function() {
   initializeQuestionnaireFields();
   const staffSessionReady = initializeStaffSessionIndicator();
 
-  // 初始化 Materialize 元件
-  if (window.M) {
-    M.Tooltip.init(document.querySelectorAll('.tooltipped'));
-    const siteSelects = Array.from(document.querySelectorAll('select'))
-      .filter(select => !select.closest('#questionnaire-form') && !select.classList.contains('utility-select'));
-    M.FormSelect.init(siteSelects);
-  }
+  // Materialize JS 已移除（#109 工作包5，181KB）：全站只用到 Tooltip
+  // （.tooltipped 只剩未被 include 的 fab.html）與 FormSelect（只剩
+  // site-editor 的頁面切換 select，其原生樣式在 site-editor.css）。
+  // 問卷與語言 select 本來就排除在 FormSelect 外、走原生控制項。
 
   const languageButton = document.getElementById('language-button');
   const languageMenu = document.getElementById('language-menu');

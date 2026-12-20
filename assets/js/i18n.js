@@ -12,7 +12,10 @@ function loadLocale(locale) {
   if (!localePromises.has(locale)) {
     localePromises.set(locale, new Promise(resolve => {
       const script = document.createElement('script');
-      script.src = new URL(`i18n/${locale}.js${i18nScriptUrl.search}`, i18nScriptUrl).href;
+      // Per-file hash (#109 工作包5): a locale-only change busts only that
+      // locale; fall back to this script's own ?v= when no hash is known.
+      const localeHash = globalThis.AssetHashes?.[`/assets/js/i18n/${locale}.js`];
+      script.src = new URL(`i18n/${locale}.js${localeHash ? `?v=${localeHash}` : i18nScriptUrl.search}`, i18nScriptUrl).href;
       script.onload = () => resolve(Boolean(i18n[locale]));
       script.onerror = () => { localePromises.delete(locale); resolve(false); };
       document.head.append(script);

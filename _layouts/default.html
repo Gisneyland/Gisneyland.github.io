@@ -1,4 +1,4 @@
-{% include asset-version.html %}<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-TW">
 <head>
   <meta charset="utf-8">
@@ -8,11 +8,18 @@
   <link rel="apple-touch-icon" href="{{ '/assets/images/icon-192.png' | relative_url }}">
   <meta name="viewport" content="width=device-width, initial-scale=1">
 
-  <!-- Materialize CSS & Icons -->
-  <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+  <!-- Material Icons: preconnect + display=block so ligature names
+       (e.g. "arrow_upward") never flash as text before the font loads
+       (#109 工作包5). Noto Sans TC is intentionally not web-loaded: the
+       system stack in style.css uses local Noto/PingFang/JhengHei. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons&display=block" rel="stylesheet">
+  <!-- Materialize CSS only: its JS (181KB) was removed in #109 工作包5;
+       Tooltip/FormSelect had no live users. -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/materialize/1.0.0/css/materialize.min.css" integrity="sha384-5KZdSYqynSzIjQGS2M1O3HW6HVDBjfNx0v5Y2eQuE3vvQ9NTiiPK9/GWc0yYCrgw" crossorigin="anonymous">
   {% if page.url == '/support/' %}
-  <link rel="stylesheet" href="{{ '/assets/css/commerce.css' | relative_url }}?v={{ asset_v }}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/commerce.css' %}">
   {% endif %}
   <!-- Leaflet CSS/JS load lazily via lazy-libs.js: the questionnaire
        only needs the map in step 4, the screening map only near the
@@ -20,7 +27,7 @@
 
   <!-- Custom Style -->
   {%- for style in site.data.shell_styles %}
-  <link rel="stylesheet" href="{{ style | relative_url }}?v={{ asset_v }}">
+  <link rel="stylesheet" href="{% include asset-url.html path=style %}">
   {%- endfor %}
   
 </head>
@@ -46,72 +53,72 @@
        before DOMContentLoaded, so site-editor still captures static nodes
        before any later runtime translation/feed/widget changes. -->
   <!-- Capture static editable nodes before any runtime translation/feed/widget changes. -->
-  <script defer src="{{ '/assets/js/site-editor-model.js' | relative_url }}?v={{ asset_v }}"></script>
-  <script defer src="{{ '/assets/js/site-editor-rich.js' | relative_url }}?v={{ asset_v }}"></script>
-  <script defer src="{{ '/assets/js/site-editor-dom.js' | relative_url }}?v={{ asset_v }}"></script>
-  <script defer src="{{ '/assets/js/site-editor-inline.js' | relative_url }}?v={{ asset_v }}"></script>
-  <script defer src="{{ '/assets/js/site-editor.js' | relative_url }}?v={{ asset_v }}"></script>
+  <script defer src="{% include asset-url.html path='/assets/js/site-editor-model.js' %}"></script>
+  <script defer src="{% include asset-url.html path='/assets/js/site-editor-rich.js' %}"></script>
+  <script defer src="{% include asset-url.html path='/assets/js/site-editor-dom.js' %}"></script>
+  <script defer src="{% include asset-url.html path='/assets/js/site-editor-inline.js' %}"></script>
+  <script defer src="{% include asset-url.html path='/assets/js/site-editor.js' %}"></script>
 
-  <!-- CDN JS -->
-  <!-- Materialize JS -->
-  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/materialize/1.0.0/js/materialize.min.js" integrity="sha384-ZOED+d9HxogEQwD+jFvux96iGQR9TxfJO+mPF2ZS0TuKH6eWrmvPsDpO6I0OWdiX" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <!-- CDN JS (Materialize JS removed, #109 工作包5) -->
   <!-- Google Translation: loaded on demand by main.js only when a
        non-zh-TW language is selected (see ensureGoogleTranslate). -->
 
   <!-- Supabase browser client -->
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0" integrity="sha384-gnyZit14c5lnGcarmA166QQjjJXpucw25ogZXuwH3HxxY904zHkBqmxVpelsPorb" crossorigin="anonymous"></script>
-  <script defer src="{{ '/assets/js/supabase-config.js' | relative_url }}?v={{ asset_v }}"></script>
-  <script defer src="{{ '/assets/js/supabase-data.js' | relative_url }}?v={{ asset_v }}"></script>
-  <script defer src="{{ '/assets/js/form-model.js' | relative_url }}?v={{ asset_v }}"></script>
-  <script defer src="{{ '/assets/js/public-form.js' | relative_url }}?v={{ asset_v }}"></script>
+  <script defer src="{% include asset-url.html path='/assets/js/supabase-config.js' %}"></script>
+  <script defer src="{% include asset-url.html path='/assets/js/supabase-data.js' %}"></script>
+  <script defer src="{% include asset-url.html path='/assets/js/form-model.js' %}"></script>
+  <script defer src="{% include asset-url.html path='/assets/js/public-form.js' %}"></script>
 
   <!-- JavaScript i18n.js -->
-  <script defer src="{{ '/assets/js/i18n.js' | relative_url }}?v={{ asset_v }}"></script>
-  <script defer src="{{ '/assets/js/i18n/zh-TW.js' | relative_url }}?v={{ asset_v }}"></script>
-  <script defer src="{{ '/assets/js/site-chrome.js' | relative_url }}?v={{ asset_v }}"></script>
+  {% include asset-hashes.html %}
+  <script defer src="{% include asset-url.html path='/assets/js/i18n.js' %}"></script>
+  <script defer src="{% include asset-url.html path='/assets/js/i18n/zh-TW.js' %}"></script>
+  <script defer src="{% include asset-url.html path='/assets/js/site-chrome.js' %}"></script>
   {% if page.url == '/hiva/' or page.url == '/screening/' %}
-  <script defer src="{{ '/assets/js/lazy-libs.js' | relative_url }}?v={{ asset_v }}"></script>
+  <script defer src="{% include asset-url.html path='/assets/js/lazy-libs.js' %}"></script>
   {% endif %}
   {% if page.url == '/activity/' %}
   <script defer src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js" integrity="sha384-B1OFx8Gy9GjPu8UbUyXbGQpzll9ubAUQ9agInFJ8NnD7nYG1u/CLR+Sqr5yifl4q" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   {% endif %}
-  <script defer src="{{ '/assets/js/staff-access.js' | relative_url }}?v={{ asset_v }}"></script>
+  <script defer src="{% include asset-url.html path='/assets/js/staff-access.js' %}"></script>
   {% if page.url == '/' or page.url == '/activity/' or page.url == '/news/' or page.url == '/screening/' %}
-  <script defer src="{{ '/assets/js/calendar-model.js' | relative_url }}?v={{ asset_v }}"></script>
+  <script defer src="{% include asset-url.html path='/assets/js/calendar-model.js' %}"></script>
   {% if page.url != '/screening/' %}
-  <script defer src="{{ '/assets/js/rich-content-model.js' | relative_url }}?v={{ asset_v }}"></script>
-  <script defer src="{{ '/assets/js/rich-content.js' | relative_url }}?v={{ asset_v }}"></script>
-  <script defer src="{{ '/assets/js/social-discussion.js' | relative_url }}?v={{ asset_v }}"></script>
+  <script defer src="{% include asset-url.html path='/assets/js/rich-content-model.js' %}"></script>
+  <script defer src="{% include asset-url.html path='/assets/js/rich-content.js' %}"></script>
+  <script defer src="{% include asset-url.html path='/assets/js/social-discussion.js' %}"></script>
   {% endif %}
   {% if page.url == '/news/' or page.url == '/' %}
-  <script defer src="{{ '/assets/js/news-feed-model.js' | relative_url }}?v={{ asset_v }}"></script>
+  <script defer src="{% include asset-url.html path='/assets/js/news-feed-model.js' %}"></script>
   {% endif %}
-  <script defer src="{{ '/assets/js/seo-meta.js' | relative_url }}?v={{ asset_v }}"></script>
-  <script defer src="{{ '/assets/js/content.js' | relative_url }}?v={{ asset_v }}"></script>
+  <script defer src="{% include asset-url.html path='/assets/js/seo-meta.js' %}"></script>
+  <script defer src="{% include asset-url.html path='/assets/js/government-calendar.js' %}"></script>
+  <script defer src="{% include asset-url.html path='/assets/js/content.js' %}"></script>
   {% endif %}
   {% if page.url == '/screening/' %}
-  <script defer src="{{ '/assets/js/screening-map-model.js' | relative_url }}?v={{ asset_v }}"></script>
-  <script defer src="{{ '/assets/js/screening-map.js' | relative_url }}?v={{ asset_v }}"></script>
+  <script defer src="{% include asset-url.html path='/assets/js/screening-map-model.js' %}"></script>
+  <script defer src="{% include asset-url.html path='/assets/js/screening-map.js' %}"></script>
   {% endif %}
   <!-- Page-scoped JS: questionnaire helpers only on /hiva/, signature
        pad + check-in only on /checkin/. main.js stays on every page: it
-       owns the language menu, staff session indicator and Materialize
-       init, and its questionnaire logic is guarded by #questionnaire-form. -->
+       owns the language menu and staff session indicator, and its
+       questionnaire logic is guarded by #questionnaire-form. -->
   {% if page.url == '/hiva/' %}
-  <script defer src="{{ '/assets/js/screening-photo.js' | relative_url }}?v={{ asset_v }}"></script>
-  <script defer src="{{ '/assets/js/payment-methods.js' | relative_url }}?v={{ asset_v }}"></script>
-  <script defer src="{{ '/assets/js/screening-kits.js' | relative_url }}?v={{ asset_v }}"></script>
+  <script defer src="{% include asset-url.html path='/assets/js/screening-photo.js' %}"></script>
+  <script defer src="{% include asset-url.html path='/assets/js/payment-methods.js' %}"></script>
+  <script defer src="{% include asset-url.html path='/assets/js/screening-kits.js' %}"></script>
   {% endif %}
   {% if page.url == '/checkin/' %}
-  <script defer src="{{ '/assets/js/signature-pad.js' | relative_url }}?v={{ asset_v }}"></script>
-  <script defer src="{{ '/assets/js/attendance-checkin.js' | relative_url }}?v={{ asset_v }}"></script>
+  <script defer src="{% include asset-url.html path='/assets/js/signature-pad.js' %}"></script>
+  <script defer src="{% include asset-url.html path='/assets/js/attendance-checkin.js' %}"></script>
   {% endif %}
   {% if page.url == '/support/' %}
-  <script defer src="{{ '/assets/js/commerce-model.js' | relative_url }}?v={{ asset_v }}"></script>
-  <script defer src="{{ '/assets/js/public-commerce.js' | relative_url }}?v={{ asset_v }}"></script>
+  <script defer src="{% include asset-url.html path='/assets/js/commerce-model.js' %}"></script>
+  <script defer src="{% include asset-url.html path='/assets/js/public-commerce.js' %}"></script>
   {% endif %}
-  <script defer src="{{ '/assets/js/main.js' | relative_url }}?v={{ asset_v }}"></script>
+  <script defer src="{% include asset-url.html path='/assets/js/main.js' %}"></script>
   
-  <script src="{{ '/assets/js/pwa.js' | relative_url }}?v={{ asset_v }}" data-sw="{{ '/sw.js' | relative_url }}" defer></script>
+  <script src="{% include asset-url.html path='/assets/js/pwa.js' %}" data-sw="{{ '/sw.js' | relative_url }}" defer></script>
 </body>
 </html>

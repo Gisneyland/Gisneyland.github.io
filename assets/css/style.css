@@ -4203,3 +4203,65 @@ details[open] summary {
 @media (min-width: 720px) {
   .public-form-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* 效能第二期工作包5：快取/圖片/CLS。
+   - 字體：Noto Sans TC 不再宣告為待載入 webfont，改明確系統堆疊
+     （本機有 Noto Sans TC 的裝置仍會用到它），避免宣告未載入與
+     CJK webfont 的 FOUT/CLS。
+   - Material Icons：display=block（layout）＋固定 1em 盒，字體到達前
+     不閃 ligature 文字、不撐版。
+   - 骨架/min-height：news、行事曆、外展、篩檢清單、commerce 容器在
+     資料到達前保留高度，減少 CLS。
+   - 圖片：未知尺寸圖先以 aspect-ratio 保留空間。 */
+body {
+  font-family: "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", system-ui, sans-serif;
+}
+.material-icons {
+  /* Preserve Materialize CSS's 24px default; contexts override. */
+  font-size: 24px;
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  overflow: hidden;
+  flex: none;
+  line-height: 1;
+  vertical-align: -0.125em;
+  white-space: nowrap;
+}
+/* Materialize CSS hides native selects (it expected FormSelect wrappers);
+   its JS is gone, so native selects must show. [hidden] stays hidden. */
+select:not([hidden]) { display: block; }
+.utility-select:not([hidden]) { display: inline-block; }
+
+.skeleton-block {
+  display: block;
+  min-height: 11rem;
+  border-radius: 0.75rem;
+  background: linear-gradient(100deg, var(--surface-muted) 40%, var(--glass-panel-strong) 50%, var(--surface-muted) 60%);
+  background-size: 200% 100%;
+  animation: news-skeleton-pulse 1.4s ease-in-out infinite;
+}
+.skeleton-block.is-short { min-height: 5.5rem; }
+.skeleton-block.is-tall { min-height: 24rem; }
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-block { animation: none; }
+}
+[data-managed-news] { min-height: 12rem; }
+.news-feed[data-managed-news] { min-height: 26rem; }
+#upcoming-outreach-list { min-height: 8rem; }
+#activity-calendar { min-height: 24rem; }
+#screening-place-list { min-height: 10rem; }
+#commerce-donation, #commerce-charity { min-height: 10rem; }
+@media (max-width: 640px) {
+  #activity-calendar { min-height: 20rem; }
+  .news-feed[data-managed-news] { min-height: 22rem; }
+}
+/* Body/news images without intrinsic size hints reserve a 4:3 box until
+   loaded; object-fit keeps the whole image visible (no crop). Images
+   with width/height attributes use their real ratio instead. */
+.rc-content img:not([width]) {
+  aspect-ratio: 4 / 3;
+  object-fit: contain;
+  background: var(--surface-muted);
+}
+.news-masonry img { width: 100%; }

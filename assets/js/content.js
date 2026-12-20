@@ -4,8 +4,8 @@ document.addEventListener('DOMContentLoaded', () => {
   initializeActivityCalendar();
 });
 
-const governmentCalendarCache = new Map();
-const governmentCalendarDataUrl = 'https://raw.githubusercontent.com/ruyut/TaiwanCalendar/master/data';
+// 政府假日走共用快取載入器（government-calendar.js，#109 工作包5）：
+// localStorage TTL 快取，不再每載入以 no-cache 重新驗證。
 
 // Page-lifetime memo for the calendar/screening loaders (#109 工作包4):
 // switching month or language re-renders from the same window instead of
@@ -614,9 +614,12 @@ async function initializeActivityCalendar() {
     km: ['អាទិត្យ', 'ចន្ទ', 'អង្គារ', 'ពុធ', 'ព្រហស្បតិ៍', 'សុក្រ', 'សៅរ៍']
   };
   if (!window.FullCalendar?.Calendar) {
+    calendarElement.replaceChildren?.();
     status.textContent = '行事曆元件載入失敗，請重新整理頁面。';
     return;
   }
+  // Drop the static skeleton placeholder before FullCalendar takes over.
+  calendarElement.replaceChildren?.();
 
   const calendar = new FullCalendar.Calendar(calendarElement, {
     initialView: 'dayGridMonth',
@@ -850,19 +853,13 @@ function renderCalendarNotice(container, title, date, description) {
   link.removeAttribute('href');
 }
 
-async function fetchGovernmentCalendarYear(year) {
-  if (governmentCalendarCache.has(year)) return governmentCalendarCache.get(year);
-  const request = fetch(`${governmentCalendarDataUrl}/${year}.json`, { cache: 'no-cache' })
+function fetchGovernmentCalendarYear(year) {
+  if (typeof GovernmentCalendar !== 'undefined') return GovernmentCalendar.fetchYear(year);
+  return fetch(`https://raw.githubusercontent.com/ruyut/TaiwanCalendar/master/data/${year}.json`)
     .then(response => {
       if (!response.ok) throw new Error(`DGPA calendar ${year} unavailable`);
       return response.json();
-    })
-    .catch(error => {
-      governmentCalendarCache.delete(year);
-      throw error;
     });
-  governmentCalendarCache.set(year, request);
-  return request;
 }
 
 function formatGovernmentDate(value) {

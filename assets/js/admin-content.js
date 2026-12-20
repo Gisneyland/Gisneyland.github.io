@@ -53,13 +53,12 @@ document.addEventListener('DOMContentLoaded', () => {
   let editingOutreach = null;
   let calendarUI = null;
   const openingHours = new SiteOpeningHours({ client: supabase, getDate: () => calendarUI?.selected || model.dateKey(new Date()), onChange: () => renderCalendar() });
-  const governmentCalendarCache = new Map();
   const governmentCalendarData = new Map();
   const governmentCalendarRequested = new Set();
   const governmentCalendarFailures = new Set();
   const almanacCache = new Map();
   const weatherForecast = new Map();
-  const governmentCalendarDataUrl = 'https://raw.githubusercontent.com/ruyut/TaiwanCalendar/master/data';
+  // 政府假日走共用快取載入器（government-calendar.js，#109 工作包5）。
   const defaultForecastLocation = { name: '風城部屋・新竹', latitude: 24.8036, longitude: 120.9719 };
   let forecastLocation = { ...defaultForecastLocation };
   let weatherRequest = null;
@@ -703,18 +702,12 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function fetchGovernmentCalendarYear(year) {
-    if (governmentCalendarCache.has(year)) return governmentCalendarCache.get(year);
-    const request = fetch(`${governmentCalendarDataUrl}/${year}.json`, { cache: 'no-cache' })
+    if (typeof GovernmentCalendar !== 'undefined') return GovernmentCalendar.fetchYear(year);
+    return fetch(`https://raw.githubusercontent.com/ruyut/TaiwanCalendar/master/data/${year}.json`)
       .then(response => {
         if (!response.ok) throw new Error(`Government calendar ${year} unavailable`);
         return response.json();
-      })
-      .catch(error => {
-        governmentCalendarCache.delete(year);
-        throw error;
       });
-    governmentCalendarCache.set(year, request);
-    return request;
   }
 
   function updateGovernmentCalendarStatus(years) {

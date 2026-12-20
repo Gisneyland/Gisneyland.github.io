@@ -1,0 +1,12 @@
+{%- comment -%}
+Per-file cache-busting URL (#109 工作包5): appends ?v=<hash of that file>
+from _data/asset_hashes.json (regenerate with
+scripts/build-asset-hashes.cjs). Usage:
+  {% include asset-url.html path='/assets/css/style.css' %}
+  {% include asset-url.html path=style %}
+Unknown paths render without a query so a missing manifest entry degrades
+to an unversioned URL instead of breaking the build.
+{%- endcomment -%}
+{%- assign _asset_hash = site.data.asset_hashes[include.path] -%}
+{{- include.path | relative_url -}}
+{%- if _asset_hash -%}?v={{- _asset_hash -}}{%- endif -%}

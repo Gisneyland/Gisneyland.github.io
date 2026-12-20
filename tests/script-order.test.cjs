@@ -8,7 +8,7 @@ const layouts = ['_layouts/default.html', '_layouts/admin.html'];
 
 function scriptsOf(layout) {
   const html = fs.readFileSync(path.join(root, layout), 'utf8');
-  return [...html.matchAll(/<script[^>]+src="\{\{\s*'\/assets\/js\/([^']+)'/g)].map((match) => match[1]);
+  return [...html.matchAll(/<script[^>]+src="\{% include asset-url\.html path='\/assets\/js\/([^']+)' %\}/g)].map((match) => match[1]);
 }
 
 function read(file) {

@@ -20,3 +20,6 @@
   .commerce-rows { grid-template-columns: 1fr; gap: 0; }
   .commerce-rows dd { margin-bottom: 0.5rem; }
 }
+/* 效能第二期工作包5：義賣圖固定比例保留空間（contain 不裁切），防 CLS。 */
+.commerce-image { aspect-ratio: 4 / 3; object-fit: contain; background: var(--surface-muted); }
+#commerce-donation .skeleton-block, #commerce-charity .skeleton-block { min-height: 10rem; }

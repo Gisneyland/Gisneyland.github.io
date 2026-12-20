@@ -6,7 +6,7 @@ const vm = require('node:vm');
 
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 const layout = read('_layouts/admin.html');
-const scripts = [...layout.matchAll(/<script[^>]+src="\{\{\s*'\/assets\/js\/([^']+)'/g)]
+const scripts = [...layout.matchAll(/<script[^>]+src="\{% include asset-url\.html path='\/assets\/js\/([^']+)' %\}/g)]
   .map(match => match[1]);
 
 // Structure phase 2 (Refs #65): admin.js split into register(ctx) modules.
@@ -33,7 +33,7 @@ test('structure-js: layout loads split modules deferred, grouped before admin.js
   for (const [file] of MODULES) {
     const index = scripts.indexOf(file);
     assert.ok(index >= 0 && index < adminIndex, `${file} must load before admin.js`);
-    assert.match(layout, new RegExp(`<script defer src="\\{\\{ '/assets/js/${file.replace('.', '\\.')}'`),
+    assert.match(layout, new RegExp(`<script defer src="\\{% include asset-url\\.html path='/assets/js/${file.replace('.', '\\.')}'`),
       `${file} must be deferred`);
   }
   // Shared helpers and models admin.js reads at load time stay ahead of it.
