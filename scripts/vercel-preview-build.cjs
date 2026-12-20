@@ -7,13 +7,13 @@ const { spawnSync } = require('node:child_process');
 
 function assertPreviewEnvironment(env = process.env) {
   if (env.VERCEL_ENV !== 'preview') {
-    throw new Error(`Refusing to build: VERCEL_ENV must be "preview" (received ${env.VERCEL_ENV || 'unset'}).`);
+    throw new Error(\`Refusing to build: VERCEL_ENV must be "preview" (received \${env.VERCEL_ENV || 'unset'}).\`);
   }
 }
 
 function extractLiteral(source, name) {
-  const match = source.match(new RegExp(`(?:const|let|var)\\s+${name}\\s*=\\s*(['"])(.*?)\\1\\s*;`));
-  if (!match) throw new Error(`Could not read ${name} from the production Supabase config.`);
+  const match = source.match(new RegExp(\`(?:const|let|var)\\s+\${name}\\s*=\\s*(['"])(.*?)\\1\\s*;\`));
+  if (!match) throw new Error(\`Could not read \${name} from the production Supabase config.\`);
   return match[2];
 }
 
@@ -36,7 +36,7 @@ function createPreviewStub() {
     'window.VOLUNTEER_VAPID_PUBLIC_KEY = "";',
     'window.SUPABASE_PREVIEW_DISABLED = true;',
     ''
-  ].join('\\n');
+  ].join('\n');
 }
 
 async function scanOutputDirectory(outputDir, productionConfig) {
@@ -60,8 +60,8 @@ async function scanOutputDirectory(outputDir, productionConfig) {
   }
   await walk(outputDir);
   if (findings.length) {
-    const detail = findings.map(item => `${item.file}: ${item.reasons.join(', ')}`).join('\\n');
-    throw new Error(`Preview artifact contains production Supabase configuration:\\n${detail}`);
+    const detail = findings.map(item => \`\${item.file}: \${item.reasons.join(', ')}\`).join('\n');
+    throw new Error(\`Preview artifact contains production Supabase configuration:\n\${detail}\`);
   }
   return findings;
 }
@@ -82,18 +82,18 @@ async function main() {
       stdio: 'inherit'
     });
     if (result.error) throw result.error;
-    if (result.status !== 0) throw new Error(`Jekyll build failed with status ${result.status}.`);
+    if (result.status !== 0) throw new Error(\`Jekyll build failed with status \${result.status}.\`);
   } finally {
     await fs.writeFile(configPath, original, 'utf8');
   }
 
   await scanOutputDirectory(outputDir, productionConfig);
-  process.stdout.write('Preview build passed: production Supabase client/config is absent from _site.\\n');
+  process.stdout.write('Preview build passed: production Supabase client/config is absent from _site.\n');
 }
 
 if (require.main === module) {
   main().catch(error => {
-    process.stderr.write(`${error.stack || error}\\n`);
+    process.stderr.write(\`\${error.stack || error}\n\`);
     process.exitCode = 1;
   });
 }
