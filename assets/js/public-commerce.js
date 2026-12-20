@@ -34,7 +34,7 @@
     (charity.items || []).forEach(item => {
       const card = node('article', '', { className: 'detail-card commerce-card' });
       const imageUrl = root.CommerceModel?.httpsUrl(item.image_url);
-      if (imageUrl) card.append(node('img', '', { src: imageUrl, alt: item.label, loading: 'lazy', className: 'commerce-image' }));
+      if (imageUrl) card.append(node('img', '', { src: imageUrl, alt: item.label, loading: 'lazy', decoding: 'async', width: 800, height: 600, className: 'commerce-image' }));
       card.append(node('h3', item.label));
       if (item.category) card.append(node('p', item.category, { className: 'commerce-category' }));
       if (item.description) card.append(node('p', item.description));

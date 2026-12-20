@@ -1,0 +1,9 @@
+{%- comment -%}
+Hashes for assets loaded dynamically at runtime (i18n locales, CDC export
+modules). Their loaders read window.AssetHashes so a locale/module change
+busts only its own URL instead of inheriting the parent script's hash
+(#109 工作包5). Keep this list to dynamically loaded files only; static
+tags use asset-url.html directly.
+{%- endcomment -%}
+{%- assign _dynamic_assets = "/assets/js/i18n/en.js,/assets/js/i18n/id.js,/assets/js/i18n/th.js,/assets/js/i18n/vi.js,/assets/js/i18n/my.js,/assets/js/i18n/tl.js,/assets/js/i18n/km.js,/assets/js/i18n/bn.js,/assets/js/admin-cdc-export.js,/assets/js/cdc-upload-xlsx.js" | split: "," -%}
+<script>window.AssetHashes = { {%- for _p in _dynamic_assets -%}{{ _p | jsonify }}: {{ site.data.asset_hashes[_p] | jsonify }}{% unless forloop.last %}, {% endunless %}{%- endfor -%} };</script>

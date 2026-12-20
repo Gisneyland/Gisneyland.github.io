@@ -1,6 +1,18 @@
 /* admin-base.css (issue #65 structure phase 3): body theme hooks, shell, header, buttons.
    Split verbatim from admin.css lines 1-194; load order in
    _layouts/admin.html preserves the original cascade. */
+/* 效能第二期工作包5：Material Icons 固定 1em 盒＋display=block（layout），
+   字體到達前不閃 ligature 文字、不撐版。 */
+.admin-body .material-icons {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  overflow: hidden;
+  flex: none;
+  line-height: 1;
+  vertical-align: -0.125em;
+  white-space: nowrap;
+}
 .admin-body [hidden] {
   display: none !important;
 }

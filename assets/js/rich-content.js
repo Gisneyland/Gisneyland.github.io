@@ -7,7 +7,7 @@
     P: [], BR: [], HR: [], DIV: [], SPAN: [], STRONG: [], B: [], EM: [], I: [], U: [], S: [], DEL: [], MARK: [], SMALL: [], SUB: [], SUP: [], CODE: [], PRE: [], KBD: [],
     H1: [], H2: [], H3: [], H4: [], H5: [], H6: [], UL: [], OL: ['start'], LI: [], BLOCKQUOTE: [], FIGURE: [], FIGCAPTION: [], DETAILS: ['open'], SUMMARY: [],
     TABLE: [], THEAD: [], TBODY: [], TFOOT: [], TR: [], TH: ['colspan', 'rowspan', 'scope'], TD: ['colspan', 'rowspan'], CAPTION: [],
-    A: ['href', 'title'], IMG: ['src', 'alt', 'title', 'width', 'height'], VIDEO: ['src', 'controls', 'poster', 'width', 'height'], IFRAME: ['src', 'title', 'width', 'height', 'allowfullscreen']
+    A: ['href', 'title'], IMG: ['src', 'srcset', 'sizes', 'alt', 'title', 'width', 'height'], VIDEO: ['src', 'controls', 'poster', 'width', 'height'], IFRAME: ['src', 'title', 'width', 'height', 'allowfullscreen']
   };
 
   function safeUrl(value, { media = false } = {}) {
@@ -19,6 +19,23 @@
       const allowed = media ? ['https:', 'http:'] : ['https:', 'http:', 'mailto:', 'tel:'];
       return allowed.includes(url.protocol) ? url.href : '';
     } catch { return ''; }
+  }
+
+  // srcset candidates are validated one by one; any unsafe candidate
+  // drops the whole attribute rather than letting a bad URL through.
+  // (Media pipeline currently emits a single WebP per image, so srcset
+  // only appears when authors/pipeline provide real variants.)
+  function safeSrcset(value) {
+    const candidates = String(value || '').split(',').map(part => part.trim()).filter(Boolean);
+    if (!candidates.length || candidates.length > 8) return '';
+    const cleaned = [];
+    for (const candidate of candidates) {
+      const [url, descriptor] = candidate.split(/\s+/);
+      const safe = safeUrl(url, { media: true });
+      if (!safe || (descriptor && !/^\d+(?:\.\d+)?[wx]$/.test(descriptor))) return '';
+      cleaned.push(descriptor ? `${safe} ${descriptor}` : safe);
+    }
+    return cleaned.join(', ');
   }
 
   function clean(node, target, doc) {
@@ -38,6 +55,8 @@
         let value = child.getAttribute(name);
         if (name === 'href') value = safeUrl(value);
         else if (name === 'src' || name === 'poster') value = safeUrl(value, { media: true });
+        else if (name === 'srcset') value = safeSrcset(value);
+        else if (name === 'sizes') value = /^[\w\s,().:%-]+$/.test(value) ? value : '';
         if (value || (name !== 'href' && name !== 'src' && name !== 'poster')) copy.setAttribute(name, value);
       });
       const classes = [...child.classList].filter(name => /^rc-[\w-]+$/.test(name));
@@ -52,6 +71,7 @@
       } else if (tag === 'IMG') {
         if (!copy.hasAttribute('src')) return;
         copy.loading = 'lazy';
+        copy.decoding = 'async';
         copy.referrerPolicy = 'no-referrer';
       } else if (tag === 'VIDEO') {
         if (!copy.hasAttribute('src')) return;

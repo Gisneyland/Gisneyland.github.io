@@ -1,6 +1,8 @@
-{%- comment -%}Cache-busting token: commit SHA on GitHub Pages builds, build time elsewhere.{%- endcomment -%}
-{%- if site.github.build_revision -%}
-  {%- assign asset_v = site.github.build_revision | slice: 0, 10 -%}
-{%- else -%}
-  {%- assign asset_v = site.time | date: '%s' -%}
-{%- endif -%}
+{%- comment -%}
+Retired (#109 工作包5): cache busting used to append ?v=<commit SHA> to
+every asset, invalidating all of them on each deploy. Assets now carry a
+per-file content hash via _includes/asset-url.html backed by
+_data/asset_hashes.json (scripts/build-asset-hashes.cjs). This file is
+kept as a signpost because snapshot pushes cannot delete files; do not
+include it.
+{%- endcomment -%}

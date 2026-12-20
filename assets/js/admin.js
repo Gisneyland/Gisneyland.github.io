@@ -289,10 +289,13 @@ document.addEventListener('DOMContentLoaded', () => {
     cdcExportButton.addEventListener('click', async () => {
       if (ctx.openCdcExport) return;
       if (!cdcExportLoad) {
-        // Sibling module URLs keep admin.js's ?v= cache-busting query.
+        // Sibling modules carry their own per-file hash (#109 工作包5);
+        // fall back to admin.js's ?v= when no hash is known.
         const sibling = name => {
           const url = new URL(name, adminScriptSrc || window.location.href);
-          if (adminScriptSrc) url.search = new URL(adminScriptSrc).search;
+          const hash = globalThis.AssetHashes?.[`/assets/js/${name}`];
+          if (hash) url.search = `?v=${hash}`;
+          else if (adminScriptSrc) url.search = new URL(adminScriptSrc).search;
           return url.href;
         };
         cdcExportLoad = Promise.all([

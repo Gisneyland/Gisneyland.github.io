@@ -7,6 +7,9 @@
 .rc-content h3 { font-size: 1.25rem; }
 .rc-content h4 { font-size: 1.1rem; color: var(--text-muted); }
 .rc-content img, .rc-content video { max-width: 100%; height: auto; border-radius: 8px; }
+/* 效能第二期工作包5：無 width/height 的內文圖先保留 4:3 空間防 CLS；
+   有尺寸屬性者用真實比例。srcset/sizes 由 sanitizer 驗證後放行。 */
+.rc-content img:not([width]) { aspect-ratio: 4 / 3; object-fit: contain; background: var(--surface-muted, #eee9df); }
 .rc-content figure { margin: 1.2em 0; text-align: center; }
 .rc-content figcaption { font-size: 0.875rem; color: var(--text-muted); margin-top: 0.4em; }
 .rc-content blockquote { margin: 1em 0; padding: 0.6em 1em; border-left: 4px solid var(--accent); background: var(--surface-muted); border-radius: 0 8px 8px 0; }
