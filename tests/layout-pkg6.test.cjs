@@ -47,13 +47,15 @@ test('篩檢紀錄篩選三層收斂＋卡片多欄標籤', () => {
 
 test('前台固定元素瘦身（tools＋底欄 token 化）', () => {
   const style = read('assets/css/style.css');
-  assert.match(style, /--bottom-nav-height: calc\(4\.25rem/); // was 6rem
+  // Token is derived from its parts (see mobile-pkg6-fix.test.cjs);
+  // it must stay far below the original 6rem bar.
+  assert.match(style, /--bottom-nav-height: calc\(3px \+ 0\.2rem \+ var\(--bottom-nav-item-height\)/);
   assert.match(style, /--tools-height: 3\.5rem/);
-  assert.match(style, /\.bottom-nav \{\n  position: relative;\n  display: flex;\n  min-height: var\(--bottom-nav-height\)/);
+  assert.match(style, /\.bottom-nav \{[\s\S]*?min-height: var\(--bottom-nav-height\)/);
   assert.doesNotMatch(style, /margin: 6\.5rem auto/); // main top was 104px
   assert.doesNotMatch(style, /min-height: calc\(6rem/);
-  // 幾何：底欄 68px＋tools 約 56px，合計遠低於原約 180px
-  assert.ok(4.25 * 16 + 3.5 * 16 < 180);
+  // 幾何：底欄約 69px＋tools 約 56px，合計遠低於原約 180px
+  assert.ok(3 + 0.2 * 16 + 3.6 * 16 + 0.35 * 16 + 3.5 * 16 < 180);
 });
 
 test('三層巢狀卡片手機內文寬改善', () => {
@@ -85,7 +87,7 @@ test('導覽補篩檢/支持/表單/志工入口＋回到頂端易達', () => {
   }
   assert.match(nav, /class="back-to-top" data-scroll-to-top/);
   const chrome = read('assets/js/site-chrome.js');
-  assert.match(chrome, /backToTop\.hidden = window\.scrollY < 600/);
+  assert.match(chrome, /backToTop\.hidden = window\.scrollY < 600 \|\| remaining <= 80/);
   assert.match(chrome, /querySelectorAll\('\[data-scroll-to-top\]'\)/);
 });
 

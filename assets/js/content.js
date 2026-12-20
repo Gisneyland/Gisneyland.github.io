@@ -577,6 +577,14 @@ async function loadUpcomingOutreach() {
   }
 }
 
+// Two-character short label for phone calendar cells (Latin/digit
+// titles keep up to four characters so they stay recognisable).
+function shortCalendarLabel(label) {
+  const clean = String(label || '').replace(/^已取消[:：]\s*/, '').trim();
+  if (/^[A-Za-z0-9]/.test(clean)) return clean.replace(/[^A-Za-z0-9]/g, '').slice(0, 4) || clean.slice(0, 2);
+  return Array.from(clean.replace(/\s+/g, '')).slice(0, 2).join('');
+}
+
 async function initializeActivityCalendar() {
   const calendarElement = document.getElementById('activity-calendar');
   if (!calendarElement) return;
@@ -774,6 +782,13 @@ async function initializeActivityCalendar() {
       badge.setAttribute('aria-label', label);
       badge.title = label;
       badge.classList.add(kind === 'activity' ? 'calendar-activity-label' : 'calendar-holiday-label');
+      // Phone cells show dot + short label only (style.css); the full
+      // label stays as text/aria-label/title and in the details panel.
+      const shortLabel = kind === 'government-holiday' ? '假日'
+        : kind === 'government-makeup-workday' ? '補班'
+        : kind === 'opening-closure' ? '休館'
+        : shortCalendarLabel(label);
+      badge.setAttribute('data-short-label', shortLabel);
       badge.textContent = label;
       return { domNodes: [badge] };
     },

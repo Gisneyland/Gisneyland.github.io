@@ -14,7 +14,15 @@
   --nav-text: #ffffff;
   --focus: #9a5b08; /* 4.89:1 on --page-bg (was #c27a13, 3.12:1) */
   --touch-target: 2.75rem; /* 44px */
-  --bottom-nav-height: calc(4.25rem + env(safe-area-inset-bottom, 0px));
+  /* Bottom-nav height is derived from its parts so the token always
+     equals the rendered bar: 3px accent border + 0.2rem top padding +
+     3.6rem item + bottom padding (safe-area when reported, else
+     0.35rem). The old flat 4.25rem (68px) token disagreed with the
+     content height, so body padding / back-to-top offsets were off
+     and, combined with Materialize's fixed nav height (below), the
+     labels were cut in half on phones. */
+  --bottom-nav-item-height: 3.6rem;
+  --bottom-nav-height: calc(3px + 0.2rem + var(--bottom-nav-item-height) + max(0.35rem, env(safe-area-inset-bottom, 0px)));
   --tools-height: 3.5rem;
   --danger: #b4233b;
   --button-bg: #9f3155;
@@ -3482,6 +3490,11 @@ iframe.VIpgJd-ZVi9od-xl07Ob-OEVmcd {
 .bottom-nav {
   position: relative;
   display: flex;
+  /* Materialize CSS sets nav { height: 56px; line-height: 56px }
+     (64px >=601px); without resetting height the bar stayed 56px
+     tall on phones and clipped the icon+label stack. */
+  height: auto;
+  line-height: 1.2;
   min-height: var(--bottom-nav-height);
   padding: 0.2rem 0 max(0.35rem, env(safe-area-inset-bottom));
   background: var(--glass-nav);
@@ -3509,7 +3522,7 @@ iframe.VIpgJd-ZVi9od-xl07Ob-OEVmcd {
   display: flex;
   flex: 1;
   min-width: 0;
-  min-height: 3.6rem;
+  min-height: var(--bottom-nav-item-height);
   flex-direction: column;
   align-items: center;
   justify-content: center;
@@ -3617,6 +3630,13 @@ iframe.VIpgJd-ZVi9od-xl07Ob-OEVmcd {
 .bottom-nav .material-icons {
   margin-bottom: 0.15rem;
   font-size: 1.35rem;
+  line-height: 1;
+}
+
+.bottom-nav > a > span,
+.bottom-nav > button > span {
+  line-height: 1.25;
+  white-space: nowrap;
 }
 
 .skip-link {
@@ -4187,13 +4207,18 @@ select:not([hidden]) { display: block; }
 }
 /* More-menu: two-column grid so the added entries (篩檢/支持/表單/志工)
    stay one screen tall; brand + back-to-top span both columns. */
-.navigation-more-menu { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.navigation-more-menu {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-height: calc(100dvh - var(--bottom-nav-height) - 1.5rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
 .navigation-more-brand, .navigation-more-menu > [data-scroll-to-top] { grid-column: 1 / -1; }
 .navigation-more-menu > a, .navigation-more-menu > button { min-height: var(--touch-target); }
 /* Floating back-to-top: appears after scrolling (site-chrome.js toggles
    [hidden]); sits above the bottom nav via the shared height token. */
 .back-to-top {
-  position: fixed; right: 0.75rem; z-index: 1001;
+  position: fixed; right: calc(0.75rem + env(safe-area-inset-right, 0px)); z-index: 1001;
   bottom: calc(var(--bottom-nav-height) + 0.75rem);
   display: grid; place-items: center;
   width: 3rem; height: 3rem; min-height: 3rem;
@@ -4202,13 +4227,29 @@ select:not([hidden]) { display: block; }
   box-shadow: var(--shadow); cursor: pointer;
 }
 .back-to-top[hidden] { display: none !important; }
-/* Activity page anchor chips: one horizontal scroll row, 44px targets. */
+/* Activity page anchor chips: one horizontal scroll row, 44px targets.
+   The wrapper carries the scroll hint: a right-edge fade + chevron
+   while more chips are off-screen (site-chrome.js toggles
+   data-at-end / data-scrollable), so a chip cut at the edge reads as
+   "scroll for more" instead of broken layout. End padding lets the
+   last chip scroll fully clear of the fade. */
+.page-anchor-wrap { position: relative; }
+.page-anchor-wrap::after {
+  content: "\203A"; position: absolute; top: 0; right: 0; bottom: 0.5rem;
+  display: grid; place-items: center; width: 2rem; pointer-events: none;
+  color: var(--accent-strong); font-size: 1.4rem; font-weight: 700;
+  background: linear-gradient(to right, transparent, var(--surface) 55%);
+  opacity: 0; transition: opacity 150ms ease;
+}
+.page-anchor-wrap[data-scrollable="true"]:not([data-at-end="true"])::after { opacity: 1; }
 .page-anchor-nav {
-  display: flex; gap: 0.5rem; overflow-x: auto; padding: 0.25rem 0.1rem 0.5rem;
+  display: flex; gap: 0.5rem; overflow-x: auto;
+  padding: 0.25rem 2.25rem 0.5rem 0.1rem;
+  scroll-padding-inline: 0.25rem; scroll-snap-type: x proximity;
   scrollbar-width: thin; -webkit-overflow-scrolling: touch;
 }
 .page-anchor-nav a {
-  flex: 0 0 auto; display: inline-flex; align-items: center;
+  flex: 0 0 auto; display: inline-flex; align-items: center; scroll-snap-align: start;
   min-height: var(--touch-target); padding: 0.4rem 0.85rem;
   color: var(--accent-strong); background: var(--glass-panel-strong);
   border: 1px solid var(--border); border-radius: 999px;
@@ -4232,6 +4273,29 @@ select:not([hidden]) { display: block; }
   #activity-calendar .fc-daygrid-day-top { flex-direction: row; justify-content: center; }
   #activity-calendar .fc-daygrid-day-number { padding: 0.1rem 0.2rem; font-size: 0.8rem; }
   #activity-calendar .fc-daygrid-event { min-height: 1.35rem; margin: 0.1rem 0; }
-  #activity-calendar .fc-more-link { display: inline-flex; align-items: center; min-height: 1.5rem; font-size: 0.75rem; }
+  #activity-calendar .fc-more-link { display: inline-flex; align-items: center; min-height: 1.5rem; font-size: 0.75rem; white-space: nowrap; }
+  /* Phone day cells are ~44px wide: full titles wrapped one character
+     per line (overflow-wrap: anywhere). Show a colour dot + the short
+     label from data-short-label (content.js) on one line instead;
+     the full title stays in aria-label/title and in the details
+     panel opened by tapping the event. Overflow days keep the
+     "+N 項" more-link. */
+  #activity-calendar .fc-daygrid-event { white-space: nowrap; overflow: hidden; }
+  #activity-calendar .calendar-activity-label,
+  #activity-calendar .calendar-holiday-label {
+    display: block; overflow: hidden; white-space: nowrap;
+    overflow-wrap: normal; text-align: center;
+    font-size: 0; line-height: 1.35rem;
+  }
+  #activity-calendar .calendar-activity-label::before,
+  #activity-calendar .calendar-holiday-label::before {
+    content: ""; display: inline-block; width: 0.45rem; height: 0.45rem;
+    margin-right: 0.15rem; border-radius: 50%; background: currentColor;
+    vertical-align: middle;
+  }
+  #activity-calendar .calendar-activity-label::after,
+  #activity-calendar .calendar-holiday-label::after {
+    content: attr(data-short-label); font-size: 0.75rem; vertical-align: middle;
+  }
   .navigation-more-menu { width: min(22rem, calc(100vw - 1rem)); right: 0.5rem; }
 }
