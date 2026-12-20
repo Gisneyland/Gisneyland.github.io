@@ -30,36 +30,26 @@
     const toggle = document.getElementById('navigation-more-button');
     const menu = document.getElementById('navigation-more-menu');
     if (!navigation || !toggle || !menu) return;
-    let openedByHover = false;
     const editing = () => document.body.classList.contains('site-editor-editing');
 
     const closeMenu = () => {
       menu.hidden = true;
       toggle.setAttribute('aria-expanded', 'false');
-      openedByHover = false;
     };
 
-    const openMenu = byHover => {
+    const openMenu = () => {
       menu.hidden = false;
       toggle.setAttribute('aria-expanded', 'true');
-      openedByHover = byHover;
     };
 
-    // A tap/click always toggles. Previously a hover-opened menu (real
-    // mouse hover, or the emulated hover mobile browsers fire before
-    // the tap's click) treated the first click as "pin open", so
-    // tapping 更多 again appeared to do nothing.
+    // Click/tap toggle only — no hover-open. Hover-open (real mouse
+    // hover, or the emulated hover mobile browsers fire before the
+    // tap's click) opened the menu first, so the following click
+    // toggled it straight back closed and the first tap on 更多
+    // appeared to do nothing.
     toggle.addEventListener('click', () => {
-      if (menu.hidden) openMenu(false);
+      if (menu.hidden) openMenu();
       else closeMenu();
-    });
-
-    toggle.addEventListener('pointerenter', event => {
-      if (event.pointerType === 'mouse' && menu.hidden) openMenu(true);
-    });
-
-    navigation.addEventListener('pointerleave', event => {
-      if (event.pointerType === 'mouse' && openedByHover) closeMenu();
     });
 
     navigation.addEventListener('click', event => {
