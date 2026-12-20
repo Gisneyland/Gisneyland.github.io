@@ -579,7 +579,7 @@ a {
   margin-bottom: 1rem;
 }
 .news-filter-chip {
-  min-height: 44px;
+  min-height: var(--touch-target);
   padding: 0.45rem 0.85rem;
   color: var(--text);
   background: var(--glass-panel);
@@ -590,6 +590,8 @@ a {
   font-weight: 700;
   cursor: pointer;
 }
+.news-filter-chip:hover { background: var(--accent-soft); border-color: var(--accent); }
+.news-filter-chip:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .news-filter-chip[aria-pressed="true"] {
   color: var(--surface);
   background: var(--accent);
@@ -680,10 +682,11 @@ a {
   .news-filter-bar {
     flex-wrap: nowrap;
     overflow-x: auto;
-    padding-bottom: 0.25rem;
+    padding: 0.35rem 0.1rem;
+    scroll-padding-inline: 0.1rem; scroll-snap-type: x proximity;
     -webkit-overflow-scrolling: touch;
   }
-  .news-filter-chip { flex: 0 0 auto; }
+  .news-filter-chip { flex: 0 0 auto; scroll-snap-align: start; }
 }
 
 /* Upcoming outreach list (issue #64): token-based cards, single column
@@ -4238,28 +4241,46 @@ select:not([hidden]) { display: block; }
    while more chips are off-screen (site-chrome.js toggles
    data-at-end / data-scrollable), so a chip cut at the edge reads as
    "scroll for more" instead of broken layout. End padding lets the
-   last chip scroll fully clear of the fade. */
+   last chip scroll fully clear of the fade.
+   This is a <nav>, so Materialize's nav rule (coral #ee6e73 solid
+   background, fixed 56/64px height, 56px line-height, drop shadow)
+   applies unless reset -- the same reset .bottom-nav and
+   .questionnaire-section-nav already carry. Without it the row
+   rendered as a saturated coral rectangle behind the translucent
+   chips. The container now matches the cream rounded cards
+   (soft glass surface, border, card radius) and the chips use the
+   soft accent tint; accent-strong on accent-soft is 5.25:1 in
+   light mode and 6.98:1 in dark mode. */
 .page-anchor-wrap { position: relative; }
 .page-anchor-wrap::after {
-  content: "\203A"; position: absolute; top: 0; right: 0; bottom: 0.5rem;
+  content: "\203A"; position: absolute; top: 1px; right: 1px; bottom: 1px;
   display: grid; place-items: center; width: 2rem; pointer-events: none;
   color: var(--accent-strong); font-size: 1.4rem; font-weight: 700;
   background: linear-gradient(to right, transparent, var(--surface) 55%);
+  border-radius: 0 0.75rem 0.75rem 0;
   opacity: 0; transition: opacity 150ms ease;
 }
 .page-anchor-wrap[data-scrollable="true"]:not([data-at-end="true"])::after { opacity: 1; }
 .page-anchor-nav {
   display: flex; gap: 0.5rem; overflow-x: auto;
-  padding: 0.25rem 2.25rem 0.5rem 0.1rem;
-  scroll-padding-inline: 0.25rem; scroll-snap-type: x proximity;
+  height: auto; line-height: normal;
+  margin: 0; padding: 0.5rem 2.25rem 0.5rem 0.5rem;
+  color: var(--text); background: var(--glass-panel);
+  border: 1px solid var(--border); border-radius: 0.75rem;
+  box-shadow: none;
+  scroll-padding-inline: 0.5rem; scroll-snap-type: x proximity;
   scrollbar-width: thin; -webkit-overflow-scrolling: touch;
 }
 .page-anchor-nav a {
   flex: 0 0 auto; display: inline-flex; align-items: center; scroll-snap-align: start;
   min-height: var(--touch-target); padding: 0.4rem 0.85rem;
-  color: var(--accent-strong); background: var(--glass-panel-strong);
-  border: 1px solid var(--border); border-radius: 999px;
+  color: var(--accent-strong); background: var(--accent-soft);
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  border-radius: 999px;
   font-size: 0.9rem; font-weight: 700; text-decoration: none; white-space: nowrap;
+}
+.page-anchor-nav a:hover {
+  background: var(--surface); border-color: var(--accent);
 }
 .page-anchor-nav a:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 /* Event details get scroll margin so scrollIntoView clears the tools bar. */

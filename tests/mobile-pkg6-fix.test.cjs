@@ -196,8 +196,25 @@ test('4 錨點 chip：捲動提示狀態與切邊修復', () => {
   const page = read('pages/activity/index.html');
   assert.match(page, /<div class="page-anchor-wrap">\n<nav class="page-anchor-nav"/);
   assert.match(style, /\.page-anchor-wrap\[data-scrollable="true"\]:not\(\[data-at-end="true"\]\)::after \{ opacity: 1; \}/);
-  assert.match(style, /\.page-anchor-nav \{\n  display: flex; gap: 0\.5rem; overflow-x: auto;\n  padding: 0\.25rem 2\.25rem 0\.5rem 0\.1rem;/);
+  assert.match(style, /\.page-anchor-nav \{[\s\S]*?padding: 0\.5rem 2\.25rem 0\.5rem 0\.5rem;/);
   assert.match(style, /scroll-snap-type: x proximity;/);
+  // Materialize nav{} coral/height/shadow reset + soft card-like container:
+  // regression guard for the saturated orange rectangle behind the chips.
+  const anchorNav = style.match(/\.page-anchor-nav \{[^}]*\}/)[0];
+  assert.match(anchorNav, /height: auto; line-height: normal;/);
+  assert.match(anchorNav, /background: var\(--glass-panel\);/);
+  assert.match(anchorNav, /border: 1px solid var\(--border\); border-radius: 0\.75rem;/);
+  assert.match(anchorNav, /box-shadow: none;/);
+  assert.doesNotMatch(anchorNav, /#ee6e73|var\(--accent\)[;)]/);
+  const anchorChip = style.match(/\.page-anchor-nav a \{[^}]*\}/)[0];
+  assert.match(anchorChip, /min-height: var\(--touch-target\);/);
+  assert.match(anchorChip, /color: var\(--accent-strong\); background: var\(--accent-soft\);/);
+  assert.match(anchorChip, /border-radius: 999px;/);
+  assert.match(style, /\.page-anchor-nav a:focus-visible \{ outline: 3px solid var\(--focus\); outline-offset: 2px; \}/);
+  // Sibling chip row (news filters) shares the soft/focus/snap treatment.
+  assert.match(style, /\.news-filter-chip:hover \{ background: var\(--accent-soft\);/);
+  assert.match(style, /\.news-filter-chip:focus-visible \{ outline: 3px solid var\(--focus\); outline-offset: 2px; \}/);
+  assert.match(style, /\.news-filter-chip \{ flex: 0 0 auto; scroll-snap-align: start; \}/);
 });
 
 test('3 月曆手機格：色點＋短標籤單行、+N 與詳情點開保留', () => {
