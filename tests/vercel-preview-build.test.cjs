@@ -28,12 +28,24 @@ test('production Supabase settings are extracted and validated before replacemen
   });
   assert.throws(() => readProductionConfig('const SUPABASE_URL = "https://project-ref.supabase.co";'), /SUPABASE_ANON_KEY/);
   assert.throws(() => readProductionConfig(`const SUPABASE_URL = 'http://project-ref.supabase.co'; const SUPABASE_ANON_KEY = 'fixture';`), /valid hosted Supabase/);
+  for (const unsafeUrl of [
+    'https://project-ref.supabase.co.evil.example',
+    'https://user@project-ref.supabase.co',
+    'https://project-ref.supabase.co:8443',
+    'https://project-ref.supabase.co/path'
+  ]) {
+    assert.throws(() => readProductionConfig(`const SUPABASE_URL = '${unsafeUrl}'; const SUPABASE_ANON_KEY = 'fixture';`), /valid hosted Supabase/);
+  }
 });
 
 test('Preview stub cannot initialize or expose the production Supabase client', () => {
   const stub = createPreviewStub();
   assert.match(stub, /SUPABASE_PREVIEW_DISABLED = true/);
-  assert.doesNotMatch(stub, /createClient|SUPABASE_URL|SUPABASE_ANON_KEY|supabase\.co|sb_publishable_/);
+  assert.match(stub, /delete window\.questionnaireSupabase/);
+  assert.match(stub, /SUPABASE_FUNCTION_NAME = ""/);
+  assert.match(stub, /preview-safety-banner/);
+  assert.match(stub, /付款功能均已停用/);
+  assert.doesNotMatch(stub, /createClient|SUPABASE_URL =|SUPABASE_ANON_KEY|supabase\.co|sb_publishable_/);
 });
 
 test('artifact scan rejects the production URL, exact key, and publishable-key pattern', async t => {
@@ -54,4 +66,13 @@ test('artifact scan rejects the production URL, exact key, and publishable-key p
 
   await fs.writeFile(path.join(output, 'assets/js/leak.js'), `const token = 'sb_publishable_another_key_123456789';`);
   await assert.rejects(() => scanOutputDirectory(output, config), /Supabase publishable key pattern/);
+});
+
+test('artifact scan fails closed when the build output directory is missing', async t => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'vercel-preview-missing-'));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  await assert.rejects(
+    () => scanOutputDirectory(path.join(root, '_site'), readProductionConfig(productionSource)),
+    /ENOENT/
+  );
 });
