@@ -204,7 +204,7 @@ const client={
    const p=activeProfile(),canRead=p&&(p.account_role==='administrator'||(p.account_role==='screener'&&Array.isArray(p.permissions)&&p.permissions.includes('accounting.read')));
    if(!canRead)return {data:null,error:{code:'42501',message:'Accounting read permission required'}};
    const day=args.p_day;
-   if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(day||''))return {data:null,error:{code:'22023',message:'A valid accounting day is required'}};
+   if(!/^\d{4}-\d{2}-\d{2}$/.test(day||''))return {data:null,error:{code:'22023',message:'A valid accounting day is required'}};
    const rows=(db.cash_ledger_events||[]).filter(x=>new Date(x.recorded_at).toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'})===day).sort((a,b)=>Number(a.id)-Number(b.id));
    if(name==='get_accounting_cash_day_total')return {data:String(rows.reduce((sum,x)=>sum+Number(x.delta||0),0)),error:null};
    const after=Number(args.p_after_id||0);
