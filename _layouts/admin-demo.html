@@ -285,9 +285,10 @@ const client={
     const now=new Date(),current=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-01';
     if(month>=current)return {data:null,error:{code:'22023',message:'Only completed months can be closed'}};
     if(db.screening_reconciliation_closes.some(x=>String(x.month).slice(0,10)===month))return {data:null,error:{code:'23505',message:'This month is already closed'}};
-    const open=db.demo_reconciliation_items.filter(x=>!x.resolved&&String(x.occurred_at).slice(0,7)===month.slice(0,7)).length;
+    const openRows=db.demo_reconciliation_items.filter(x=>!x.resolved&&String(x.occurred_at).slice(0,7)===month.slice(0,7)),open=openRows.length,openItems={};
+    openRows.forEach(x=>openItems[x.item_kind]=(openItems[x.item_kind]||0)+1);
     if(open&&!args.p_acknowledge_open)return {data:null,error:{code:'22023',message:'Open reconciliation items require acknowledgement'}};
-    const report={month,screenings:{},stock:[],line_pay:{},cash:{received:1200,refunded:0},stock_counts:{lots_with_stock:1,counted_in_month:0,unresolved_variances:0},open_items:{receipt_unlinked:1,stock_unrecorded:1},resolved_items:db.demo_reconciliation_items.filter(x=>x.resolved).length,closed_at:new Date().toISOString(),closed_with_open_items:open};
+    const report={month,screenings:{},stock:[],line_pay:{},cash:{received:1200,refunded:0},stock_counts:{lots_with_stock:1,counted_in_month:0,unresolved_variances:0},open_items:openItems,resolved_items:db.demo_reconciliation_items.filter(x=>x.resolved&&String(x.occurred_at).slice(0,7)===month.slice(0,7)).length,closed_at:new Date().toISOString(),closed_with_open_items:open};
     db.screening_reconciliation_closes.push({month,closed_at:report.closed_at,open_items:open,snapshot:clone(report)});persist();return {data:report,error:null};
    }
   }
