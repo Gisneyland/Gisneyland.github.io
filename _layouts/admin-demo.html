@@ -150,10 +150,10 @@ const client={
   if(name==='admin_update_staff_profile'){const p=(db.admin_profiles||[]).find(x=>x.user_id===args.target_user_id);if(p){p.approval_status=args.target_status;p.account_role=args.target_role;p.permissions=args.target_permissions;p.screener_number=args.target_screener_number;persist();}return {data:null,error:null};}
   if(name==='volunteer_board')return {data:{groups:[],slots:[],members:[]},error:null};
   if(name==='volunteer_staff_options'||name==='volunteer_list_badges')return {data:[],error:null};
-  return {data:[],error:null};
+  return {data:null,error:{code:'DEMO_RPC_NOT_IMPLEMENTED',message:`Demo RPC not implemented: ${name}`}};
  },
  storage:{from:()=>({async remove(){return {data:[],error:null};},async upload(path,file){return {data:{path},error:null};},getPublicUrl:path=>({data:{publicUrl:'data:,'+path}})})},
- functions:{async invoke(){return {data:{demo:true},error:null};}}
+ functions:{async invoke(name){return {data:null,error:{code:'DEMO_FUNCTION_NOT_IMPLEMENTED',message:`Demo function not implemented: ${name}`}};}}
 };
 window.questionnaireSupabase=client;
 window.VOLUNTEER_VAPID_PUBLIC_KEY='';
