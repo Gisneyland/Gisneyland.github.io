@@ -1,19 +1,24 @@
-const assert = require('node:assert/strict');
-const fs = require('node:fs/promises');
-const path = require('node:path');
-const test = require('node:test');
-
-test('Preview Demo Admin is isolated from backend and provides local mock CRUD', async () => {
-  const html = await fs.readFile(path.join(__dirname, '..', 'pages/admin/demo.html'), 'utf8');
-  assert.match(html, /permalink: \/admin\/demo\//);
-  assert.match(html, /layout: null/);
-  assert.match(html, /Local Storage/);
-  assert.match(html, /gisneyland-preview-demo-admin-v1/);
-  assert.match(html, /新增資料/);
-  assert.match(html, /儲存修改/);
-  assert.match(html, /刪除本機假資料/);
-  assert.match(html, /還原預設假資料/);
-  assert.match(html, /一般工作人員（唯讀）/);
-  assert.match(html, /const permissions=/);
-  assert.doesNotMatch(html, /supabase-js|supabase-config|SUPABASE_URL|createClient|fetch\s*\(/i);
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const test=require('node:test');
+const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8');
+test('Demo admin reuses the exact admin shell, stylesheet cascade and panel includes',()=>{
+ const page=read('pages/admin/demo.html');
+ const layout=read('_layouts/admin-demo.html');
+ const real=read('pages/admin/index.html');
+ assert.match(page,/layout: admin-demo/);
+ for(const include of ['admin/shell-header.html','admin/login.html','admin/dashboard-nav.html','admin/panel-questionnaire.html','admin/panel-content.html','admin/panel-forms.html','admin/panel-finance.html','admin/panel-volunteer.html','admin/panel-operations.html','admin/panel-settings.html','admin/dialogs.html']) assert.ok(page.includes(include),include);
+ const css=layout.match(/<link rel="stylesheet"[^>]+>/g)||[];
+ const realCss=(read('_layouts/admin.html').match(/<link rel="stylesheet"[^>]+>/g)||[]);
+ assert.deepEqual(css,realCss,'Demo and real admin must share exact stylesheet order');
+ assert.doesNotMatch(layout,/supabase-js|supabase-config|supabase-data|staff-access|admin\.js/);
+ assert.match(layout,/admin-demo\.js/);
+ assert.match(real,/layout: admin/);
+});
+test('Demo controller persists only local fixture data and never calls backend',()=>{
+ const js=read('assets/js/admin-demo.js');
+ assert.match(js,/localStorage/);
+ assert.match(js,/DEMO/);
+ assert.doesNotMatch(js,/fetch\s*\(|createClient|SUPABASE_URL|questionnaireSupabase/);
 });
