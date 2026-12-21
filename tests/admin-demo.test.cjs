@@ -51,3 +51,18 @@ test('Demo triage provides a permission-scoped local staff approval queue',()=>{
  assert.match(layout,/DEMO_TRIAGE_PERMISSION_DENIED/);
  assert.match(layout,/Snooze days must be 1-30/);
 });
+
+test('Demo query upsert honours composite onConflict keys',()=>{
+ const layout=read('_layouts/admin-demo.html');
+ assert.match(layout,/upsert\(rows,options=\{\}\)/);
+ assert.match(layout,/String\(options\.onConflict\|\|'id'\)/);
+ assert.match(layout,/keys\.every\(key=>row\[key\]===item\[key\]\)/);
+});
+test('Demo calendar uses local fictional outreach fixtures instead of external functions',()=>{
+ const layout=read('_layouts/admin-demo.html');
+ const content=read('assets/js/admin-content.js');
+ assert.match(layout,/outreach_slot_changes:\[\]/);
+ assert.match(content,/if \(window\.GISNEYLAND_DEMO_MODE\)/);
+ assert.match(content,/新竹市（虛構）/);
+ assert.match(content,/supabase\.from\('outreach_slot_changes'\)/);
+});
