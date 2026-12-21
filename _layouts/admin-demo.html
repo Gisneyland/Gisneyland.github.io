@@ -165,6 +165,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  const role=document.getElementById('demo-role');
  if(role&&session){const selected=Object.keys(profiles).find(key=>profiles[key].user_id===session.user.id);if(selected)role.value=selected;}
  role?.addEventListener('change',()=>auth.signOut());
+ document.getElementById('demo-reset')?.addEventListener('click',()=>window.resetGisneylandDemo());
 });
 })();
 </script>
