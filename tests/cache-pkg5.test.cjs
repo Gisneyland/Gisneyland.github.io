@@ -101,7 +101,7 @@ test('skeleton/min-height CLS guards on news, calendar, commerce, screening', ()
 });
 
 test('images reserve aspect-ratio; srcset validated, never invented', () => {
-  assert.match(read('assets/css/commerce.css'), /\.commerce-image \{ aspect-ratio: 4 \/ 3; object-fit: contain;/);
+  assert.match(read('assets/css/commerce.css'), /\.commerce-image\s*\{[^}]*aspect-ratio:\s*4\s*\/\s*3;[^}]*object-fit:\s*contain;/s);
   assert.match(read('assets/js/public-commerce.js'), /decoding: 'async', width: 800, height: 600/);
   assert.match(read('assets/css/rich-content.css'), /\.rc-content img:not\(\[width\]\) \{ aspect-ratio: 4 \/ 3;/);
   const rich = read('assets/js/rich-content.js');
