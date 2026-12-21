@@ -67,7 +67,7 @@ const seed={
   {id:'DEMO-RESP-002',created_at:'2026-12-03T04:00:00Z',updated_at:'2026-12-03T04:00:00Z',status:'draft',language:'zh-TW',anonymous_consult_code:'DEMO-CODE-002',consult_uploads:[],task_progress:[],response_data:{screener:'DEMO-002',screening_place:'竹北市（虛構）',nationality:'VN',screening_interpretation:'pending',screening_at:'2026-12-03'}}
  ],
  payment_methods:[{id:'cash',label:'現金',enabled:true},{id:'line_pay',label:'LINE Pay（模擬）',enabled:false},{id:'bank_transfer',label:'銀行轉帳（模擬）',enabled:false}],
- screening_payment_orders:[],cash_ledger:[{id:'DEMO-CASH-001',amount:1200,description:'場地清潔費（假資料）',created_at:'2026-12-01T02:00:00Z'}],
+ screening_payment_orders:[],cash_ledger:[{id:'DEMO-CASH-001',amount:1200,description:'場地清潔費（假資料）',created_at:'2026-12-01T02:00:00Z'}],cash_ledger_receipts:[{receipt:'DEMO-CASH-001',gross:1200,refunded:0}],cash_ledger_events:[{id:'1',receipt:'DEMO-CASH-001',action:'receive',amount:1200,delta:1200,recorded_at:'2026-12-21T02:00:00Z',actor_id:'demo-admin'}],cash_ledger_requests:[],
  screening_kit_batches:[{id:'DEMO-KIT-001',name:'活動背心（假資料）',quantity:24,remaining_quantity:24}],
  forms:[{id:'DEMO-FORM-001',title:'志工報名表（假資料）',status:'published',created_at:'2026-12-01T00:00:00Z'}],
  external_links:[],screening_institutions:[],local_bureaus:[],event_attendance_sessions:[],attendance_records:[],resource_links:[],content_relations:[],triage_actions:[],outreach_slot_changes:[],volunteer_profiles:[{user_id:'demo-volunteer',display_name:'Demo 志工管理員',phone:null,created_at:'2026-12-01T00:00:00Z'}]
@@ -169,6 +169,48 @@ const client={
   }
   if(name==='volunteer_board')return {data:{groups:[],slots:[],members:[]},error:null};
   if(name==='volunteer_staff_options'||name==='volunteer_list_badges')return {data:[],error:null};
+  if(name==='record_cash_ledger_event'){
+   const p=activeProfile(),receipt=String(args.p_receipt||'').trim().toUpperCase(),action=args.p_action,amount=args.p_amount,requestId=args.p_request_id;
+   const has=(permission)=>p&&(p.account_role==='administrator'||(p.account_role==='screener'&&Array.isArray(p.permissions)&&p.permissions.includes(permission)));
+   if(!p||p.approval_status!=='approved'||!p.privacy_consent_at||!['administrator','screener'].includes(p.account_role))return {data:null,error:{code:'42501',message:'Approved staff required'}};
+   if(p.account_role==='screener'&&has('accounting.read')&&!has('questionnaire.read'))return {data:null,error:{code:'42501',message:'Accounting access is read-only'}};
+   if(['correct','refund'].includes(action)&&p.account_role!=='administrator')return {data:null,error:{code:'42501',message:'Administrator required'}};
+   if(!requestId||!/^[A-Z0-9-]{1,40}$/.test(receipt)||!['receive','correct','refund'].includes(action)||!Number.isInteger(amount)||amount<0||amount>9999999||(action!=='correct'&&amount===0))return {data:null,error:{code:'22023',message:'Invalid cash ledger event'}};
+   db.cash_ledger_requests=db.cash_ledger_requests||[];
+   const prior=db.cash_ledger_requests.find(x=>x.actor_id===p.user_id&&x.request_id===requestId);
+   if(prior){const event=db.cash_ledger_events.find(x=>String(x.id)===String(prior.event_id));return event&&event.receipt===receipt&&event.action===action&&event.amount===amount?{data:null,error:null}:{data:null,error:{code:'22023',message:'Cash ledger request already used with different input'}};}
+   db.cash_ledger_receipts=db.cash_ledger_receipts||[];
+   db.cash_ledger_events=db.cash_ledger_events||[];
+   let balance=db.cash_ledger_receipts.find(x=>x.receipt===receipt),delta=0;
+   if(action==='receive'){
+    if(balance)return {data:null,error:{code:'23505',message:'Cash receipt already exists'}};
+    balance={receipt,gross:amount,refunded:0};db.cash_ledger_receipts.push(balance);delta=amount;
+   }else{
+    if(!balance)return {data:null,error:{code:'P0002',message:'Cash receipt does not exist'}};
+    if(action==='correct'){
+     if(amount<balance.refunded)return {data:null,error:{code:'22023',message:'Corrected gross cannot be below cumulative refunds'}};
+     delta=amount-balance.gross;balance.gross=amount;
+    }else{
+     if(amount>balance.gross-balance.refunded)return {data:null,error:{code:'22023',message:'Refund cannot exceed remaining balance'}};
+     delta=-amount;balance.refunded+=amount;
+    }
+   }
+   const nextId=String(Math.max(0,...db.cash_ledger_events.map(x=>Number(x.id)||0))+1);
+   const event={id:nextId,receipt,action,amount,delta,recorded_at:new Date().toISOString(),actor_id:p.user_id};
+   db.cash_ledger_events.push(event);db.cash_ledger_requests.push({actor_id:p.user_id,request_id:requestId,event_id:nextId});persist();
+   return {data:null,error:null};
+  }
+  if(name==='get_accounting_cash_day_total'||name==='list_accounting_cash_events'){
+   const p=activeProfile(),canRead=p&&(p.account_role==='administrator'||(p.account_role==='screener'&&Array.isArray(p.permissions)&&p.permissions.includes('accounting.read')));
+   if(!canRead)return {data:null,error:{code:'42501',message:'Accounting read permission required'}};
+   const day=args.p_day;
+   if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(day||''))return {data:null,error:{code:'22023',message:'A valid accounting day is required'}};
+   const rows=(db.cash_ledger_events||[]).filter(x=>new Date(x.recorded_at).toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'})===day).sort((a,b)=>Number(a.id)-Number(b.id));
+   if(name==='get_accounting_cash_day_total')return {data:String(rows.reduce((sum,x)=>sum+Number(x.delta||0),0)),error:null};
+   const after=Number(args.p_after_id||0);
+   if(!Number.isInteger(after)||after<0)return {data:null,error:{code:'22023',message:'A nonnegative cursor is required'}};
+   return {data:rows.filter(x=>Number(x.id)>after).slice(0,250).map(x=>({...clone(x),donor_receipt_reference:null})),error:null};
+  }
   if(name==='triage_list'){
    const p=activeProfile();
    if(!p||p.approval_status!=='approved'||!p.privacy_consent_at)return {data:null,error:{code:'42501',message:'Approved staff required'}};
