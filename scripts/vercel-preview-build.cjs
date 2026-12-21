@@ -39,11 +39,11 @@ function assertRubyUtf8Filesystem(root, env) {
     throw new Error('Refusing to build: Ruby must use UTF-8 external and filesystem encodings (received '
       + (external || 'unknown') + ' / ' + (filesystem || 'unknown') + ').');
   }
-  process.stdout.write('Ruby encoding verified: external=' + external + ', filesystem=' + filesystem + '.\\n');
+  process.stdout.write('Ruby encoding verified: external=' + external + ', filesystem=' + filesystem + '.\n');
 }
 
 function extractLiteral(source, name) {
-  const pattern = new RegExp("(?:const|let|var)\\\\s+" + name + "\\\\s*=\\\\s*(['\\\"]) (.*?)\\\\1\\\\s*;".replace(" ", ""));
+  const pattern = new RegExp("(?:const|let|var)\\s+" + name + "\\s*=\\s*(['\"])(.*?)\\1\\s*;");
   const match = source.match(pattern);
   if (!match) throw new Error('Could not read ' + name + ' from the production Supabase config.');
   return match[2];
@@ -55,7 +55,7 @@ function readProductionConfig(source) {
   const parsed = new URL(url);
   if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.port
       || parsed.pathname !== '/' || parsed.search || parsed.hash
-      || !/^[a-z0-9-]+\\.supabase\\.co$/i.test(parsed.hostname)) {
+      || !/^[a-z0-9-]+\.supabase\.co$/i.test(parsed.hostname)) {
     throw new Error('SUPABASE_URL is not a valid hosted Supabase project URL.');
   }
   if (!key || key.startsWith('YOUR_')) {
@@ -87,7 +87,7 @@ function createPreviewStub() {
     '  else show();',
     '})();',
     ''
-  ].join('\\n');
+  ].join('\n');
 }
 
 async function scanOutputDirectory(outputDir, productionConfig) {
@@ -111,8 +111,8 @@ async function scanOutputDirectory(outputDir, productionConfig) {
   }
   await walk(outputDir);
   if (findings.length) {
-    const detail = findings.map(item => item.file + ': ' + item.reasons.join(', ')).join('\\n');
-    throw new Error('Preview artifact contains production Supabase configuration:\\n' + detail);
+    const detail = findings.map(item => item.file + ': ' + item.reasons.join(', ')).join('\n');
+    throw new Error('Preview artifact contains production Supabase configuration:\n' + detail);
   }
   return findings;
 }
@@ -141,12 +141,12 @@ async function main() {
   }
 
   await scanOutputDirectory(outputDir, productionConfig);
-  process.stdout.write('Preview build passed: production Supabase client/config is absent from _site.\\n');
+  process.stdout.write('Preview build passed: production Supabase client/config is absent from _site.\n');
 }
 
 if (require.main === module) {
   main().catch(error => {
-    process.stderr.write(String(error.stack || error) + '\\n');
+    process.stderr.write(String(error.stack || error) + '\n');
     process.exitCode = 1;
   });
 }
