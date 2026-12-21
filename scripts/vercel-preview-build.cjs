@@ -11,8 +11,39 @@ function assertPreviewEnvironment(env = process.env) {
   }
 }
 
+function createBuildEnvironment(env = process.env) {
+  return {
+    ...env,
+    LANG: 'C.UTF-8',
+    LC_ALL: 'C.UTF-8',
+    LC_CTYPE: 'C.UTF-8'
+  };
+}
+
+function assertRubyUtf8Filesystem(root, env) {
+  const result = spawnSync('bundle', [
+    'exec',
+    'ruby',
+    '-e',
+    'puts [Encoding.default_external.name, Encoding.find("filesystem").name].join("\\t")'
+  ], {
+    cwd: root,
+    env,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'inherit']
+  });
+  if (result.error) throw result.error;
+  if (result.status !== 0) throw new Error('Could not verify Ruby UTF-8 filesystem encoding.');
+  const [external, filesystem] = result.stdout.trim().split('\t');
+  if (!/UTF-8/i.test(external || '') || !/UTF-8/i.test(filesystem || '')) {
+    throw new Error('Refusing to build: Ruby must use UTF-8 external and filesystem encodings (received '
+      + (external || 'unknown') + ' / ' + (filesystem || 'unknown') + ').');
+  }
+  process.stdout.write('Ruby encoding verified: external=' + external + ', filesystem=' + filesystem + '.\\n');
+}
+
 function extractLiteral(source, name) {
-  const pattern = new RegExp("(?:const|let|var)\\s+" + name + "\\s*=\\s*(['\"])(.*?)\\1\\s*;");
+  const pattern = new RegExp("(?:const|let|var)\\\\s+" + name + "\\\\s*=\\\\s*(['\\\"]) (.*?)\\\\1\\\\s*;".replace(" ", ""));
   const match = source.match(pattern);
   if (!match) throw new Error('Could not read ' + name + ' from the production Supabase config.');
   return match[2];
@@ -24,7 +55,7 @@ function readProductionConfig(source) {
   const parsed = new URL(url);
   if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.port
       || parsed.pathname !== '/' || parsed.search || parsed.hash
-      || !/^[a-z0-9-]+\.supabase\.co$/i.test(parsed.hostname)) {
+      || !/^[a-z0-9-]+\\.supabase\\.co$/i.test(parsed.hostname)) {
     throw new Error('SUPABASE_URL is not a valid hosted Supabase project URL.');
   }
   if (!key || key.startsWith('YOUR_')) {
@@ -56,7 +87,7 @@ function createPreviewStub() {
     '  else show();',
     '})();',
     ''
-  ].join('\n');
+  ].join('\\n');
 }
 
 async function scanOutputDirectory(outputDir, productionConfig) {
@@ -80,8 +111,8 @@ async function scanOutputDirectory(outputDir, productionConfig) {
   }
   await walk(outputDir);
   if (findings.length) {
-    const detail = findings.map(item => item.file + ': ' + item.reasons.join(', ')).join('\n');
-    throw new Error('Preview artifact contains production Supabase configuration:\n' + detail);
+    const detail = findings.map(item => item.file + ': ' + item.reasons.join(', ')).join('\\n');
+    throw new Error('Preview artifact contains production Supabase configuration:\\n' + detail);
   }
   return findings;
 }
@@ -93,12 +124,14 @@ async function main() {
   const outputDir = path.join(root, '_site');
   const original = await fs.readFile(configPath, 'utf8');
   const productionConfig = readProductionConfig(original);
+  const buildEnv = createBuildEnvironment();
+  assertRubyUtf8Filesystem(root, buildEnv);
 
   try {
     await fs.writeFile(configPath, createPreviewStub(), 'utf8');
     const result = spawnSync('bundle', ['exec', 'jekyll', 'build'], {
       cwd: root,
-      env: process.env,
+      env: buildEnv,
       stdio: 'inherit'
     });
     if (result.error) throw result.error;
@@ -108,18 +141,20 @@ async function main() {
   }
 
   await scanOutputDirectory(outputDir, productionConfig);
-  process.stdout.write('Preview build passed: production Supabase client/config is absent from _site.\n');
+  process.stdout.write('Preview build passed: production Supabase client/config is absent from _site.\\n');
 }
 
 if (require.main === module) {
   main().catch(error => {
-    process.stderr.write(String(error.stack || error) + '\n');
+    process.stderr.write(String(error.stack || error) + '\\n');
     process.exitCode = 1;
   });
 }
 
 module.exports = {
   assertPreviewEnvironment,
+  createBuildEnvironment,
+  assertRubyUtf8Filesystem,
   readProductionConfig,
   createPreviewStub,
   scanOutputDirectory
