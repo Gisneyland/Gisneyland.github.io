@@ -107,3 +107,16 @@ test('Demo accounting payment lookup is local, permission-gated and validates da
  assert.match(layout,/p_before_created_at/);
  assert.match(layout,/next_cursor:candidates.length>50/);
 });
+
+
+test('Demo reconciliation actions are permission-gated and month close is irreversible',()=>{
+ const layout=read('_layouts/admin-demo.html');
+ assert.match(layout,/get_reconciliation_overview/);
+ assert.match(layout,/list_reconciliation_items/);
+ assert.match(layout,/set_reconciliation_resolution/);
+ assert.match(layout,/close_reconciliation_month/);
+ assert.match(layout,/Only completed months can be closed/);
+ assert.match(layout,/This month is already closed/);
+ assert.match(layout,/Open reconciliation items require acknowledgement/);
+ assert.match(layout,/Reconciliation administrator permission required/);
+});
