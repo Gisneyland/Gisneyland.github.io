@@ -70,7 +70,7 @@ const seed={
  screening_payment_orders:[],cash_ledger:[{id:'DEMO-CASH-001',amount:1200,description:'場地清潔費（假資料）',created_at:'2026-12-01T02:00:00Z'}],
  screening_kit_batches:[{id:'DEMO-KIT-001',name:'活動背心（假資料）',quantity:24,remaining_quantity:24}],
  forms:[{id:'DEMO-FORM-001',title:'志工報名表（假資料）',status:'published',created_at:'2026-12-01T00:00:00Z'}],
- external_links:[],screening_institutions:[],local_bureaus:[],event_attendance_sessions:[],attendance_records:[],resource_links:[],content_relations:[],triage_actions:[],outreach_slot_changes:[]
+ external_links:[],screening_institutions:[],local_bureaus:[],event_attendance_sessions:[],attendance_records:[],resource_links:[],content_relations:[],triage_actions:[],outreach_slot_changes:[],volunteer_profiles:[{user_id:'demo-volunteer',display_name:'Demo 志工管理員',phone:null,created_at:'2026-12-01T00:00:00Z'}]
 };
 let db;
 try{db=JSON.parse(localStorage.getItem(KEY))||JSON.parse(JSON.stringify(seed));}catch(_){db=JSON.parse(JSON.stringify(seed));}
@@ -158,6 +158,15 @@ const client={
  async rpc(name,args={}){
   if(name==='accept_staff_privacy_notice'){const p=activeProfile();if(p){p.privacy_consent_at=new Date().toISOString();p.privacy_notice_version=args.notice_version;persist();}return {data:null,error:null};}
   if(name==='admin_update_staff_profile'){const p=(db.admin_profiles||[]).find(x=>x.user_id===args.target_user_id);if(p){p.approval_status=args.target_status;p.account_role=args.target_role;p.permissions=args.target_permissions;p.screener_number=args.target_screener_number;persist();}return {data:null,error:null};}
+  if(name==='volunteer_my_summary'){
+   const p=activeProfile(),v=(db.volunteer_profiles||[]).find(x=>x.user_id===p?.user_id);
+   if(!v)return {data:null,error:{code:'42501',message:'Volunteer profile required'}};
+   return {data:{name:v.display_name||'Demo 志工',hours:0,shifts:0,badges:[]},error:null};
+  }
+  if(name==='volunteer_my_groups'||name==='volunteer_my_slots'||name==='volunteer_my_invites'){
+   const p=activeProfile(),v=(db.volunteer_profiles||[]).find(x=>x.user_id===p?.user_id);
+   return v?{data:[],error:null}:{data:null,error:{code:'42501',message:'Volunteer profile required'}};
+  }
   if(name==='volunteer_board')return {data:{groups:[],slots:[],members:[]},error:null};
   if(name==='volunteer_staff_options'||name==='volunteer_list_badges')return {data:[],error:null};
   if(name==='triage_list'){
