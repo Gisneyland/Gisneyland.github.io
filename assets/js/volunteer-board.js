@@ -13,7 +13,7 @@
     .vb-invite-meta{display:block;font-size:var(--text-xs,.82rem);color:var(--text-muted,inherit)}
     .vb-invite-state{border-radius:var(--radius-pill,999px);padding:.15rem .6rem;font-size:var(--text-xs,.82rem);background:var(--status-warning-bg,#ffedbd);color:var(--status-warning-text,#754e08)}
     .vb-invite-state.expired{background:var(--status-danger-bg,#f9dddd);color:var(--status-danger-text,#9f2525)}
-    @media(max-width:640px){.vb-row .vb-chip,.vb-invite-row .vb-chip{flex:1 1 7rem;justify-content:center}.vb-row input[type=email]{flex:1 1 100%}}
+    @media(max-width:640px){.vb-row button.vb-chip,.vb-invite-row button.vb-chip{flex:1 1 7rem;justify-content:center}.vb-row input[type=email]{flex:1 1 100%}}
     .vb-chip.lead{background:rgba(217,119,6,.35)}.vb-chip:active{transform:scale(.96)}.vb-chip:focus-visible{outline:3px solid #2563eb}
     .vb-invite-hint{margin:.2rem 0;font-size:.85rem;opacity:.8}.vb-invite-pending{margin:.4rem 0}.vb-bar{height:.5rem;border-radius:1rem;background:rgba(127,127,127,.25);overflow:hidden;flex:1 1 6rem}.vb-bar i{display:block;height:100%;background:#16a34a}.vb-bar.short i{background:#d97706}
     @media(prefers-reduced-motion:reduce){.vb-chip:active{transform:none}}`;
