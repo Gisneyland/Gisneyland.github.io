@@ -301,6 +301,6 @@ test('common admin tab selection initializes the volunteer portal', () => {
 
 test('volunteer board action chips expand into touch-friendly rows on narrow mobile viewports', () => {
   const board = read('assets/js/volunteer-board.js');
-  assert.match(board, /@media\(max-width:640px\)\{\.vb-row \.vb-chip,\.vb-invite-row \.vb-chip\{flex:1 1 7rem;justify-content:center\}/);
+  assert.match(board, /@media\(max-width:640px\)\{\.vb-row button\.vb-chip,\.vb-invite-row button\.vb-chip\{flex:1 1 7rem;justify-content:center\}/);
   assert.match(board, /\.vb-chip\{[^}]*min-height:var\(--touch-target,2\.75rem\)/);
 });
