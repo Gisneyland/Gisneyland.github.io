@@ -256,6 +256,41 @@ const client={
    const candidates=matches.filter(x=>!beforeAt||x.created_at<beforeAt||(x.created_at===beforeAt&&x.id<beforeId)),page=candidates.slice(0,50),confirmed=matches.filter(x=>x.confirmed_at),refunded=matches.reduce((n,x)=>n+Number(x.refunded_amount||0),0),gross=confirmed.reduce((n,x)=>n+Number(x.amount||0),0),last=page[page.length-1];
    return {data:{summary:{order_count:matches.length,pending_count:matches.filter(x=>!x.confirmed_at&&x.refunded_amount===0).length,confirmed_gross:gross,refunded_total:refunded,net:gross-refunded},orders:page.map(x=>({...clone(x),donor_receipt_reference:null})),next_cursor:candidates.length>50&&last?{created_at:last.created_at,id:last.id}:null},error:null};
   }
+  if(name==='get_reconciliation_overview'||name==='list_reconciliation_items'||name==='set_reconciliation_resolution'||name==='close_reconciliation_month'){
+   const p=activeProfile(),allowed=p&&p.approval_status==='approved'&&p.privacy_consent_at&&(p.account_role==='administrator'||(Array.isArray(p.permissions)&&p.permissions.includes('inventory.manage')));
+   if(!allowed)return {data:null,error:{code:'42501',message:'Reconciliation administrator permission required'}};
+   db.demo_reconciliation_items=db.demo_reconciliation_items||[
+    {item_kind:'receipt_unlinked',response_id:null,subject:'DEMO-RECEIPT-001',occurred_at:'2026-11-03T04:00:00Z',amount:500,paid:true,resolved:false,changed:false,note:null},
+    {item_kind:'stock_unrecorded',response_id:'DEMO-RESP-001',subject:'hiv',occurred_at:'2026-11-02T04:00:00Z',amount:null,paid:false,resolved:false,changed:false,note:null}
+   ];
+   db.screening_reconciliation_closes=db.screening_reconciliation_closes||[];
+   if(name==='get_reconciliation_overview'){
+    const open=db.demo_reconciliation_items.filter(x=>!x.resolved),counts={};open.forEach(x=>counts[x.item_kind]=(counts[x.item_kind]||0)+1);
+    return {data:{open_items:counts,changed_items:db.demo_reconciliation_items.filter(x=>x.changed).length,unclassified_methods:[],kits:[{kit:'hiv_1_month',available:12,pending_use:1},{kit:'hiv_3_months',available:0,pending_use:0},{kit:'syphilis_1_month',available:0,pending_use:0}],unresolved_stock_variances:0,closed_months:clone(db.screening_reconciliation_closes).slice(-12).reverse()},error:null};
+   }
+   if(name==='list_reconciliation_items'){
+    const month=args.p_month||null,include=Boolean(args.p_include_resolved),rows=db.demo_reconciliation_items.filter(x=>(include||!x.resolved)&&(!month||String(x.occurred_at).slice(0,7)===String(month).slice(0,7)));
+    return {data:{total:rows.length,items:clone(rows).slice(0,300)},error:null};
+   }
+   if(name==='set_reconciliation_resolution'){
+    const item=db.demo_reconciliation_items.find(x=>x.item_kind===args.p_item_kind&&String(x.response_id??'')===String(args.p_response_id??'')&&x.subject===args.p_subject),note=String(args.p_note||'').trim();
+    if(!item)return {data:null,error:{code:'P0002',message:'Reconciliation item no longer exists'}};
+    if(!note||note.length>300||/[\\x00-\\x1f\\x7f]/.test(note))return {data:null,error:{code:'22023',message:'A valid resolution note is required'}};
+    if(item.resolved===Boolean(args.p_resolved))return {data:null,error:{code:'23505',message:'Reconciliation item is already in this state'}};
+    item.resolved=Boolean(args.p_resolved);item.changed=false;item.note=note;persist();return {data:null,error:null};
+   }
+   if(name==='close_reconciliation_month'){
+    const month=String(args.p_month||'');
+    if(!/^\\d{4}-\\d{2}-01$/.test(month))return {data:null,error:{code:'22023',message:'A valid month start is required'}};
+    const now=new Date(),current=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-01';
+    if(month>=current)return {data:null,error:{code:'22023',message:'Only completed months can be closed'}};
+    if(db.screening_reconciliation_closes.some(x=>String(x.month).slice(0,10)===month))return {data:null,error:{code:'23505',message:'This month is already closed'}};
+    const open=db.demo_reconciliation_items.filter(x=>!x.resolved&&String(x.occurred_at).slice(0,7)===month.slice(0,7)).length;
+    if(open&&!args.p_acknowledge_open)return {data:null,error:{code:'22023',message:'Open reconciliation items require acknowledgement'}};
+    const report={month,screenings:{},stock:[],line_pay:{},cash:{received:1200,refunded:0},stock_counts:{lots_with_stock:1,counted_in_month:0,unresolved_variances:0},open_items:{receipt_unlinked:1,stock_unrecorded:1},resolved_items:db.demo_reconciliation_items.filter(x=>x.resolved).length,closed_at:new Date().toISOString(),closed_with_open_items:open};
+    db.screening_reconciliation_closes.push({month,closed_at:report.closed_at,open_items:open,snapshot:clone(report)});persist();return {data:report,error:null};
+   }
+  }
   if(name==='triage_list'){
    const p=activeProfile();
    if(!p||p.approval_status!=='approved'||!p.privacy_consent_at)return {data:null,error:{code:'42501',message:'Approved staff required'}};
