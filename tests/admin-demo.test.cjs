@@ -66,3 +66,11 @@ test('Demo calendar uses local fictional outreach fixtures instead of external f
  assert.match(content,/新竹市（虛構）/);
  assert.match(content,/supabase\.from\('outreach_slot_changes'\)/);
 });
+
+test('Demo volunteer portal distinguishes unregistered staff from its volunteer fixture',()=>{
+ const layout=read('_layouts/admin-demo.html');
+ assert.match(layout,/volunteer_profiles:\[\{user_id:'demo-volunteer'/);
+ assert.match(layout,/if\(name==='volunteer_my_summary'\)/);
+ assert.match(layout,/Volunteer profile required/);
+ assert.match(layout,/name==='volunteer_my_groups'\|\|name==='volunteer_my_slots'\|\|name==='volunteer_my_invites'/);
+});
