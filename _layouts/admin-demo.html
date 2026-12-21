@@ -239,6 +239,23 @@ const client={
    if(!Number.isInteger(after)||after<0)return {data:null,error:{code:'22023',message:'A nonnegative cursor is required'}};
    return {data:rows.filter(x=>Number(x.id)>after).slice(0,250).map(x=>({...clone(x),donor_receipt_reference:null})),error:null};
   }
+  if(name==='list_accounting_payment_orders'||name==='get_accounting_payment_order'){
+   const p=activeProfile(),canRead=p&&(p.account_role==='administrator'||(Array.isArray(p.permissions)&&p.permissions.includes('accounting.read')));
+   if(!canRead)return {data:null,error:{code:'42501',message:'Accounting read permission required'}};
+   if(!Array.isArray(db.screening_payment_orders)||!db.screening_payment_orders.length)db.screening_payment_orders=[
+    {id:'11111111-1111-4111-8111-111111111111',response_id:'DEMO-RESP-001',amount:800,currency:'TWD',transaction_id:'DEMO-LINEPAY-001',confirmed_at:'2026-12-02T05:00:00Z',refunded_amount:100,last_checked_at:'2026-12-02T05:10:00Z',created_at:'2026-12-02T04:30:00Z'},
+    {id:'22222222-2222-4222-8222-222222222222',response_id:'DEMO-RESP-002',amount:500,currency:'TWD',transaction_id:'DEMO-LINEPAY-002',confirmed_at:null,refunded_amount:0,last_checked_at:null,created_at:'2026-12-03T04:30:00Z'}
+   ];
+   const orders=db.screening_payment_orders;
+   if(name==='get_accounting_payment_order'){const row=orders.find(x=>x.id===args.p_order_id);return {data:row?{...clone(row),donor_receipt_reference:null}:null,error:null};}
+   const start=String(args.p_start_day||''),end=String(args.p_end_day||''),status=args.p_status,a=Date.parse(start+'T00:00:00Z'),b=Date.parse(end+'T00:00:00Z');
+   if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(start)||!/^\\d{4}-\\d{2}-\\d{2}$/.test(end)||!Number.isFinite(a)||!Number.isFinite(b)||b<a||b-a>30*86400000||!['all','pending','confirmed','partially_refunded','refunded'].includes(status))return {data:null,error:{code:'22023',message:'A range of up to 31 days and a valid status are required'}};
+   const beforeAt=args.p_before_created_at||null,beforeId=args.p_before_id||null;
+   if(Boolean(beforeAt)!==Boolean(beforeId)||(beforeAt&&(beforeAt<start+'T00:00:00'||beforeAt>=end+'T23:59:59.999')))return {data:null,error:{code:'22023',message:'An in-range timestamp and UUID cursor must be supplied together'}};
+   const matches=orders.filter(x=>x.created_at.slice(0,10)>=start&&x.created_at.slice(0,10)<=end).filter(x=>status==='all'||(status==='pending'&&!x.confirmed_at&&x.refunded_amount===0)||(status==='confirmed'&&x.confirmed_at&&x.refunded_amount===0)||(status==='partially_refunded'&&x.refunded_amount>0&&x.refunded_amount<x.amount)||(status==='refunded'&&x.refunded_amount===x.amount)).sort((x,y)=>y.created_at.localeCompare(x.created_at)||y.id.localeCompare(x.id));
+   const confirmed=matches.filter(x=>x.confirmed_at),refunded=matches.reduce((n,x)=>n+Number(x.refunded_amount||0),0),gross=confirmed.reduce((n,x)=>n+Number(x.amount||0),0);
+   return {data:{summary:{order_count:matches.length,pending_count:matches.filter(x=>!x.confirmed_at&&x.refunded_amount===0).length,confirmed_gross:gross,refunded_total:refunded,net:gross-refunded},orders:matches.slice(0,50).map(x=>({...clone(x),donor_receipt_reference:null})),next_cursor:null},error:null};
+  }
   if(name==='triage_list'){
    const p=activeProfile();
    if(!p||p.approval_status!=='approved'||!p.privacy_consent_at)return {data:null,error:{code:'42501',message:'Approved staff required'}};
