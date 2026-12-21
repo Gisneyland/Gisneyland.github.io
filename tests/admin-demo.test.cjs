@@ -74,3 +74,13 @@ test('Demo volunteer portal distinguishes unregistered staff from its volunteer 
  assert.match(layout,/Volunteer profile required/);
  assert.match(layout,/name==='volunteer_my_groups'\|\|name==='volunteer_my_slots'\|\|name==='volunteer_my_invites'/);
 });
+
+test('Demo cash ledger enforces role rules, request idempotency and daily totals',()=>{
+ const layout=read('_layouts/admin-demo.html');
+ assert.match(layout,/if\(name==='record_cash_ledger_event'\)/);
+ assert.match(layout,/Cash receipt already exists/);
+ assert.match(layout,/Cash ledger request already used with different input/);
+ assert.match(layout,/Accounting access is read-only/);
+ assert.match(layout,/if\(name==='get_accounting_cash_day_total'\|\|name==='list_accounting_cash_events'\)/);
+ assert.match(layout,/cash_ledger_events:\[/);
+});
