@@ -38,6 +38,6 @@ test('Demo fails loudly for unimplemented RPC and Edge Function workflows',()=>{
  assert.match(layout,/Demo RPC not implemented: \$\{name\}/);
  assert.match(layout,/DEMO_FUNCTION_NOT_IMPLEMENTED/);
  assert.match(layout,/Demo function not implemented: \$\{name\}/);
- assert.doesNotMatch(layout,/return \{data:\[\],error:null\};/);
- assert.doesNotMatch(layout,/return \{data:\{demo:true\},error:null\};/);
+ assert.match(layout,/async rpc\(name,args=\{\}\)\{[\s\S]*?return \{data:null,error:\{code:'DEMO_RPC_NOT_IMPLEMENTED'/);
+ assert.match(layout,/functions:\{async invoke\(name\)\{return \{data:null,error:\{code:'DEMO_FUNCTION_NOT_IMPLEMENTED'/);
 });
