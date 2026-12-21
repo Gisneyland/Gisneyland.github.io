@@ -93,9 +93,9 @@ test('public page hardcodes no account and renders only via the RPC', () => {
 
 test('public commerce images reserve a stable 4:3 frame without cropping', () => {
   const css = read('assets/css/commerce.css');
-  assert.match(css, /\\.commerce-image\\s*\\{[^}]*aspect-ratio:\\s*4\\s*\\/\\s*3/s);
-  assert.match(css, /\\.commerce-image\\s*\\{[^}]*object-fit:\\s*contain/s);
-  assert.match(css, /\\.commerce-image\\s*\\{[^}]*background:\\s*var\\(--surface-muted\\)/s);
+  assert.match(css, /\.commerce-image\s*\{[^}]*aspect-ratio:\s*4\s*\/\s*3/s);
+  assert.match(css, /\.commerce-image\s*\{[^}]*object-fit:\s*contain/s);
+  assert.match(css, /\.commerce-image\s*\{[^}]*background:\s*var\(--surface-muted\)/s);
 });
 
 test('commerce CSS uses tokens only (no hard-coded colors)', () => {
