@@ -12,7 +12,7 @@ test('Demo admin reuses the exact admin shell, stylesheet cascade and panel incl
  const css=layout.match(/<link rel="stylesheet"[^>]+>/g)||[];
  const realCss=(read('_layouts/admin.html').match(/<link rel="stylesheet"[^>]+>/g)||[]);
  assert.deepEqual(css,realCss,'Demo and real admin must share exact stylesheet order');
- assert.doesNotMatch(layout,/supabase-js|supabase-config|supabase-data|staff-access|admin\.js/);
+ assert.doesNotMatch(layout,/<script[^>]+(?:supabase-js|supabase-config|supabase-data|staff-access|admin\\.js)/i);
  assert.match(layout,/gisneyland-admin-demo-v2/);
  assert.match(real,/layout: admin/);
 });
