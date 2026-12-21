@@ -123,7 +123,7 @@ test('phase4 board: list and actions use touch tokens and wrap on narrow screens
   assert.match(board, /min-height:var\(--touch-target,2\.75rem\)/);
   assert.match(board, /\.vb-invite-row\{display:flex;flex-wrap:wrap/);
   assert.match(board, /overflow-wrap:anywhere/);
-  assert.match(board, /@media\(max-width:640px\)\{\.vb-row \.vb-chip,\.vb-invite-row \.vb-chip\{flex:1 1 7rem/);
+  assert.match(board, /@media\(max-width:640px\)\{\.vb-row button\.vb-chip,\.vb-invite-row button\.vb-chip\{flex:1 1 7rem/);
   assert.match(board, /var\(--status-warning-bg/);
   assert.doesNotMatch(board, /系統不會寄信/);
   assert.match(read('assets/js/admin-volunteers.js'), /待加入清單可重新寄送或撤銷/);
