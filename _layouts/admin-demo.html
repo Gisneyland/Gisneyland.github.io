@@ -43,72 +43,203 @@
   <main id="main-content" class="admin-main" tabindex="-1">
     {{ content }}
   </main>
-  <script defer src="{% include asset-url.html path='/assets/js/admin-ui.js' %}"></script>
-  <script defer src="{% include asset-url.html path='/assets/js/admin-nav.js' %}"></script>
-  <script defer>
+<script>
 (function(){
 'use strict';
-const $=id=>document.getElementById(id);
-const KEY='gisneyland-admin-demo-v2';
-const tabs=[...document.querySelectorAll('.admin-tab')];
-const panels=[...document.querySelectorAll('.admin-tab-panel')];
-const access={
- administrator:tabs.map(t=>t.id),
- content:['admin-tab-content','admin-tab-forms','admin-tab-settings'],
- finance:['admin-tab-finance','admin-tab-settings'],
- volunteer:['admin-tab-volunteer','admin-tab-inventory','admin-tab-attendance','admin-tab-settings'],
- staff:['admin-tab-questionnaire','admin-tab-content','admin-tab-forms','admin-tab-finance','admin-tab-volunteer','admin-tab-inventory','admin-tab-attendance']
+const KEY='gisneyland-admin-demo-data-v3',SESSION='gisneyland-admin-demo-session-v3';
+const permissions=['questionnaire.read','questionnaire.consultation','site_content.manage','inventory.manage','accounting.read','staff.manage'];
+const profiles={
+ administrator:{user_id:'demo-admin',email:'admin@example.test',nickname:'Demo 管理員',full_name:'測試管理員',approval_status:'approved',account_role:'administrator',permissions,privacy_consent_at:'2026-12-01T00:00:00Z',privacy_notice_version:'staff-privacy-2026-10-v1',screener_number:'DEMO-001'},
+ content:{user_id:'demo-content',email:'content@example.test',nickname:'Demo 內容管理員',approval_status:'approved',account_role:'screener',permissions:['site_content.manage'],privacy_consent_at:'2026-12-01T00:00:00Z',screener_number:'DEMO-002'},
+ finance:{user_id:'demo-finance',email:'finance@example.test',nickname:'Demo 財務人員',approval_status:'approved',account_role:'screener',permissions:['accounting.read'],privacy_consent_at:'2026-12-01T00:00:00Z',screener_number:'DEMO-003'},
+ volunteer:{user_id:'demo-volunteer',email:'volunteer@example.test',nickname:'Demo 志工管理員',approval_status:'approved',account_role:'screener',permissions:['site_content.manage','inventory.manage'],privacy_consent_at:'2026-12-01T00:00:00Z',screener_number:'DEMO-004'},
+ staff:{user_id:'demo-staff',email:'staff@example.test',nickname:'Demo 一般工作人員',approval_status:'approved',account_role:'screener',permissions:['questionnaire.read'],privacy_consent_at:'2026-12-01T00:00:00Z',screener_number:'DEMO-005'}
 };
-const fixtures={
- 'admin-panel-questionnaire':[['DEMO-001','2026-12-01','已完成'],['DEMO-002','2026-12-03','待處理']],
- 'admin-panel-content':[['冬季社群交流日','活動','草稿'],['年度成果回顧','新聞','已發布']],
- 'admin-panel-forms':[['志工報名表','12 筆（虛構）','開放中']],
- 'admin-panel-finance':[['DEMO-CASH-001','NT$ 1,200','已入帳'],['DEMO-RECEIPT-002','NT$ 500','待確認']],
- 'admin-panel-volunteer':[['林小安（假名）','入口引導','已排班'],['陳小明（假名）','場地支援','待確認']],
- 'admin-panel-inventory':[['活動背心','24 件（假資料）','可用'],['摺疊桌','8 張（假資料）','可用']],
- 'admin-panel-attendance':[['冬季社群交流日','志工 12 人（假資料）','尚未簽到']]
+const seed={
+ admin_profiles:Object.values(profiles),
+ site_content:[
+  {id:'demo-event-1',content_type:'event',title:'冬季社群交流日',category:'社群活動',summary:'Demo 活動資料',body:'此為虛構活動內容。',location:'新竹市',event_start:'2026-12-28',event_end:'2026-12-28',is_published:true,created_at:'2026-12-01T02:00:00Z',updated_at:'2026-12-01T02:00:00Z'},
+  {id:'demo-event-2',content_type:'event',title:'志工培訓工作坊',category:'培訓',summary:'Demo 活動草稿',body:'此為虛構活動內容。',location:'新竹縣',event_start:'2027-01-10',event_end:'2027-01-10',is_published:false,created_at:'2026-12-02T02:00:00Z',updated_at:'2026-12-02T02:00:00Z'},
+  {id:'demo-news-1',content_type:'news',title:'年度成果回顧',category:'公告',summary:'Demo 新聞資料',body:'此為虛構新聞內容。',is_published:true,created_at:'2026-12-03T02:00:00Z',updated_at:'2026-12-03T02:00:00Z'}
+ ],
+ questionnaire_responses:[
+  {id:'DEMO-RESP-001',created_at:'2026-12-02T04:00:00Z',updated_at:'2026-12-02T04:00:00Z',status:'submitted',language:'zh-TW',anonymous_consult_code:null,consult_uploads:[],task_progress:[],response_data:{screener:'DEMO-001',screening_place:'新竹市（虛構）',nationality:'TW',screening_interpretation:'negative',screening_at:'2026-12-02'}},
+  {id:'DEMO-RESP-002',created_at:'2026-12-03T04:00:00Z',updated_at:'2026-12-03T04:00:00Z',status:'draft',language:'zh-TW',anonymous_consult_code:'DEMO-CODE-002',consult_uploads:[],task_progress:[],response_data:{screener:'DEMO-002',screening_place:'竹北市（虛構）',nationality:'VN',screening_interpretation:'pending',screening_at:'2026-12-03'}}
+ ],
+ payment_methods:[{id:'cash',label:'現金',enabled:true},{id:'line_pay',label:'LINE Pay（模擬）',enabled:false},{id:'bank_transfer',label:'銀行轉帳（模擬）',enabled:false}],
+ screening_payment_orders:[],cash_ledger:[{id:'DEMO-CASH-001',amount:1200,description:'場地清潔費（假資料）',created_at:'2026-12-01T02:00:00Z'}],
+ screening_kit_batches:[{id:'DEMO-KIT-001',name:'活動背心（假資料）',quantity:24,remaining_quantity:24}],
+ forms:[{id:'DEMO-FORM-001',title:'志工報名表（假資料）',status:'published',created_at:'2026-12-01T00:00:00Z'}],
+ external_links:[],screening_institutions:[],local_bureaus:[],event_attendance_sessions:[],attendance_records:[],resource_links:[],content_relations:[]
 };
-let records;
-try{records=JSON.parse(localStorage.getItem(KEY))||fixtures;}catch(_){records=fixtures;}
-function persist(){try{localStorage.setItem(KEY,JSON.stringify(records));}catch(_){}}
-function showPanel(tabId){
- const panelId=tabId.replace('admin-tab-','admin-panel-');
- tabs.forEach(t=>{const selected=t.id===tabId;t.setAttribute('aria-selected',String(selected));t.tabIndex=selected?0:-1;});
- panels.forEach(p=>{p.hidden=p.id!==panelId;});
-}
-function renderFixtures(){
- Object.entries(fixtures).forEach(([id,rows])=>{
-  const panel=document.getElementById(id);if(!panel)return;
-  let section=panel.querySelector('[data-demo-fixtures]');
-  if(!section){section=document.createElement('section');section.className='admin-panel';section.dataset.demoFixtures='true';section.innerHTML='<h3>Demo 測試資料</h3><p class="admin-muted">虛構資料；所有操作僅留在目前瀏覽器。</p><div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>項目</th><th>內容</th><th>狀態</th></tr></thead><tbody></tbody></table></div>';panel.prepend(section);}
-  const body=section.querySelector('tbody');body.replaceChildren();
-  (records[id]||rows).forEach(row=>{const tr=document.createElement('tr');row.forEach(value=>{const td=document.createElement('td');td.textContent=value;tr.append(td);});body.append(tr);});
- });
-}
-function applyRole(){
- const allowed=access[$('demo-role').value]||[];
- tabs.forEach(t=>{t.hidden=!allowed.includes(t.id);});
- const selected=tabs.find(t=>t.getAttribute('aria-selected')==='true'&&!t.hidden)||tabs.find(t=>!t.hidden);
- if(selected)showPanel(selected.id);
- $('staff-access-gate').hidden=true;
-}
-document.addEventListener('DOMContentLoaded',()=>{
- const login=$('admin-login'),dashboard=$('admin-dashboard');
- if(login){
-  login.querySelectorAll('form').forEach(f=>f.hidden=true);
-  const heading=login.querySelector('h2');if(heading)heading.textContent='Demo 工作人員登入';
-  const intro=login.querySelector('p');if(intro)intro.textContent='請選擇上方模擬身分，再按下登入進入現行後台介面。此為本機 Demo，不會驗證真實帳號。';
-  const form=document.createElement('form');form.className='admin-form';form.innerHTML='<label for="demo-account">測試帳號</label><input id="demo-account" type="text" value="demo@example.test" autocomplete="off"><button class="admin-button" type="submit"><span class="material-icons notranslate" aria-hidden="true">login</span>進入 Demo 後台</button>';
-  login.append(form);
-  form.addEventListener('submit',event=>{event.preventDefault();login.hidden=true;dashboard.hidden=false;applyRole();renderFixtures();});
+let db;
+try{db=JSON.parse(localStorage.getItem(KEY))||JSON.parse(JSON.stringify(seed));}catch(_){db=JSON.parse(JSON.stringify(seed));}
+const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(db));}catch(_){}};
+const clone=v=>v==null?v:JSON.parse(JSON.stringify(v));
+let session=null;try{session=JSON.parse(localStorage.getItem(SESSION))||null;}catch(_){}
+const listeners=new Set();
+const notify=(event)=>listeners.forEach(fn=>{try{fn(event,session);}catch(_){}});
+function activeProfile(){return session?profiles[session.user.id.replace('demo-','')]||profiles.administrator:null;}
+function id(){return 'DEMO-'+Math.random().toString(36).slice(2,10).toUpperCase();}
+class Query{
+ constructor(table){this.table=table;this.action='select';this.payload=null;this.filters=[];this.sort=[];this.take=null;this.slice=null;this.wantSingle='';this.countMode=null;this.columns='*';}
+ select(columns='*',options={}){this.columns=columns;this.countMode=options.count||null;return this;}
+ insert(rows){this.action='insert';this.payload=Array.isArray(rows)?rows:[rows];return this;}
+ upsert(rows){this.action='upsert';this.payload=Array.isArray(rows)?rows:[rows];return this;}
+ update(patch){this.action='update';this.payload=patch;return this;}
+ delete(){this.action='delete';return this;}
+ eq(k,v){this.filters.push(r=>r[k]===v);return this;}
+ neq(k,v){this.filters.push(r=>r[k]!==v);return this;}
+ is(k,v){this.filters.push(r=>v===null?r[k]==null:r[k]===v);return this;}
+ not(k,op,v){this.filters.push(r=>op==='is'&&v===null?r[k]!=null:op==='eq'?r[k]!==v:true);return this;}
+ in(k,values){this.filters.push(r=>values.includes(r[k]));return this;}
+ gt(k,v){this.filters.push(r=>r[k]>v);return this;}
+ gte(k,v){this.filters.push(r=>r[k]>=v);return this;}
+ lt(k,v){this.filters.push(r=>r[k]<v);return this;}
+ lte(k,v){this.filters.push(r=>r[k]<=v);return this;}
+ ilike(k,v){const q=String(v).replaceAll('%','').toLowerCase();this.filters.push(r=>String(r[k]??'').toLowerCase().includes(q));return this;}
+ like(k,v){return this.ilike(k,v);}
+ contains(k,v){this.filters.push(r=>Array.isArray(r[k])?v.every(x=>r[k].includes(x)):false);return this;}
+ match(values){Object.entries(values).forEach(([k,v])=>this.eq(k,v));return this;}
+ or(){return this;}
+ order(k,opts={}){this.sort.push([k,opts.ascending!==false]);return this;}
+ limit(n){this.take=n;return this;}
+ range(a,b){this.slice=[a,b];return this;}
+ single(){this.wantSingle='single';return this.run();}
+ maybeSingle(){this.wantSingle='maybe';return this.run();}
+ then(resolve,reject){return this.run().then(resolve,reject);}
+ async run(){
+  let rows=db[this.table]||(db[this.table]=[]);
+  let selected=rows.filter(r=>this.filters.every(fn=>fn(r)));
+  if(this.action==='insert'||this.action==='upsert'){
+   const created=this.payload.map(item=>({...clone(item),id:item.id||id(),created_at:item.created_at||new Date().toISOString(),updated_at:new Date().toISOString()}));
+   if(this.action==='upsert'){created.forEach(item=>{const at=rows.findIndex(r=>r.id===item.id);if(at>=0)rows[at]={...rows[at],...item};else rows.push(item);});}
+   else rows.push(...created);
+   selected=created;
+  }else if(this.action==='update'){
+   selected.forEach(row=>Object.assign(row,clone(this.payload),{updated_at:new Date().toISOString()}));
+  }else if(this.action==='delete'){
+   const remove=new Set(selected);db[this.table]=rows.filter(r=>!remove.has(r));selected=Array.from(remove);
+  }
+  const count=selected.length;
+  this.sort.forEach(([key,ascending])=>selected.sort((a,b)=>String(a[key]??'').localeCompare(String(b[key]??''))*(ascending?1:-1)));
+  if(this.slice)selected=selected.slice(this.slice[0],this.slice[1]+1);
+  if(this.take!=null)selected=selected.slice(0,this.take);
+  const data=this.countMode==='exact'&&this.columns==='id'&&this.wantSingle===''?null:selected.map(clone);
+  if(this.wantSingle==='single'||this.wantSingle==='maybe')return {data:selected[0]?clone(selected[0]):null,error:null,count};
+  return {data,error:null,count};
  }
- $('demo-role')?.addEventListener('change',applyRole);
- $('demo-reset')?.addEventListener('click',()=>{records=fixtures;persist();renderFixtures();});
- tabs.forEach(tab=>tab.addEventListener('click',()=>showPanel(tab.id)));
-});
+}
+const auth={
+ async getSession(){return {data:{session:clone(session)},error:null};},
+ onAuthStateChange(fn){listeners.add(fn);return {data:{subscription:{unsubscribe:()=>listeners.delete(fn)}}};},
+ async signInWithPassword({email}){const role=document.getElementById('demo-role')?.value||'administrator';const profile=profiles[role]||profiles.administrator;const user={id:profile.user_id,email:email||profile.email,user_metadata:{}};session={access_token:'demo-local-token',token_type:'bearer',user};try{localStorage.setItem(SESSION,JSON.stringify(session));}catch(_){}notify('SIGNED_IN');return {data:{user,session:clone(session)},error:null};},
+ async signOut(){session=null;try{localStorage.removeItem(SESSION);}catch(_){}notify('SIGNED_OUT');return {error:null};},
+ async signUp(){return {data:{user:null,session:null},error:{message:'Demo 模式不建立新帳號'}};},
+ async signInWithOtp(){return {data:null,error:{message:'Demo 模式不寄送電子郵件'}};},
+ async verifyOtp(){return {data:null,error:{message:'Demo 模式不寄送電子郵件'}};},
+ async resetPasswordForEmail(){return {data:null,error:{message:'Demo 模式不寄送電子郵件'}};},
+ async updateUser(){return {data:{user:session?.user},error:null};}
+};
+const client={
+ auth,
+ from:table=>new Query(table),
+ async rpc(name,args={}){
+  if(name==='accept_staff_privacy_notice'){const p=activeProfile();if(p){p.privacy_consent_at=new Date().toISOString();p.privacy_notice_version=args.notice_version;persist();}return {data:null,error:null};}
+  if(name==='admin_update_staff_profile'){const p=(db.admin_profiles||[]).find(x=>x.user_id===args.target_user_id);if(p){p.approval_status=args.target_status;p.account_role=args.target_role;p.permissions=args.target_permissions;p.screener_number=args.target_screener_number;persist();}return {data:null,error:null};}
+  if(name==='volunteer_board')return {data:{groups:[],slots:[],members:[]},error:null};
+  if(name==='volunteer_staff_options'||name==='volunteer_list_badges')return {data:[],error:null};
+  return {data:[],error:null};
+ },
+ storage:{from:()=>({async remove(){return {data:[],error:null};},async upload(path,file){return {data:{path},error:null};},getPublicUrl:path=>({data:{publicUrl:'data:,'+path}})})},
+ functions:{async invoke(){return {data:{demo:true},error:null};}}
+};
+window.questionnaireSupabase=client;
+window.VOLUNTEER_VAPID_PUBLIC_KEY='';
+window.GISNEYLAND_DEMO_MODE=true;
+window.resetGisneylandDemo=()=>{db=clone(seed);persist();location.reload();};
 })();
-  </script>
+</script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-ui.js' %}"></script>
+    <!-- 載入效能（工作包3）：Leaflet/FullCalendar/lunar/OpenCC/astronomy 不再全載，
+         由 admin-lazy.js registry 在實際使用點 ensure() 懶載入（含 Leaflet CSS）。 -->
+    <script defer src="{% include asset-url.html path='/assets/js/admin-lazy.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-saved-views.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-batch.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-global-search.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-import.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-triage.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-content-versions.js' %}"></script>
 
+    <script defer src="{% include asset-url.html path='/assets/js/supabase-data.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/staff-access.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-staff.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/payment-methods.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-payment-methods.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-environment.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/calendar-model.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-calendar-ui.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-place-search.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-place-picker.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-event-place.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-opening-hours.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/site-editor-model.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/site-editor-rich.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/rich-content-model.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/rich-content.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-rich-editor.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/government-calendar.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-content.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/form-model.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-forms.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/external-tasks-model.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/cdc-upload-model.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-info-tip.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/screening-photo.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/screening-kits.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-nav.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/response-batch-model.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-response-format.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-response-batch.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/screening-plan-model.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-cash-ledger.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-kit-inventory.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/signature-pad.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/qr-code.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/attendance-model.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/health-pdf.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-attendance.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/volunteer-model.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/volunteer-board.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/volunteer-portal.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-volunteers.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/pos-model.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-pos.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/reconciliation-model.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-reconciliation.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/resource-center-model.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-master-list.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-resource-center.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/commerce-model.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-commerce.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-screening-documents.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-structure.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-onboarding.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-audit.js' %}"></script>
+    <!-- 後台結構第 2 期（Refs #65）：admin.js 拆分模組分組載入（皆 defer，
+         依序在 admin.js 之前註冊）；CDC 匯出模組、cdc-upload-xlsx 與 JSZip
+         不在此載入，首次點擊匯出按鈕才由 admin.js 懶載入。 -->
+    <script defer src="{% include asset-url.html path='/assets/js/admin-settings-account.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-settings-screening.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-settings-integration.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-records.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-screening-map.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-response-dialog.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-response-payments.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-response-editor.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-response-consultation.js' %}"></script>
+    {% include asset-hashes.html %}
+    <script defer src="{% include asset-url.html path='/assets/js/admin.js' %}"></script>
   <script defer src="{% include asset-url.html path='/assets/js/pwa.js' %}" data-sw="{{ '/sw.js' | relative_url }}"></script>
 </body>
 </html>
