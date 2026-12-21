@@ -41,3 +41,13 @@ test('Demo fails loudly for unimplemented RPC and Edge Function workflows',()=>{
  assert.match(layout,/async rpc\(name,args=\{\}\)\{[\s\S]*?return \{data:null,error:\{code:'DEMO_RPC_NOT_IMPLEMENTED'/);
  assert.match(layout,/functions:\{async invoke\(name\)\{return \{data:null,error:\{code:'DEMO_FUNCTION_NOT_IMPLEMENTED'/);
 });
+
+test('Demo triage provides a permission-scoped local staff approval queue',()=>{
+ const layout=read('_layouts/admin-demo.html');
+ assert.match(layout,/triage_actions:\[\]/);
+ assert.match(layout,/if\(name==='triage_list'\)/);
+ assert.match(layout,/kind:'staff_pending'/);
+ assert.match(layout,/if\(name==='triage_set_state'\)/);
+ assert.match(layout,/DEMO_TRIAGE_PERMISSION_DENIED/);
+ assert.match(layout,/Snooze days must be 1-30/);
+});
