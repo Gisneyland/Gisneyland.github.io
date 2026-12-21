@@ -31,3 +31,13 @@ test('Demo controller persists only local fixture data and never calls backend',
  assert.match(layout,/Demo mode blocks external network requests/);
  assert.doesNotMatch(layout,/createClient|SUPABASE_URL|adivkorccnvtboffzvfz\.supabase\.co/);
 });
+
+test('Demo fails loudly for unimplemented RPC and Edge Function workflows',()=>{
+ const layout=read('_layouts/admin-demo.html');
+ assert.match(layout,/DEMO_RPC_NOT_IMPLEMENTED/);
+ assert.match(layout,/Demo RPC not implemented: \$\{name\}/);
+ assert.match(layout,/DEMO_FUNCTION_NOT_IMPLEMENTED/);
+ assert.match(layout,/Demo function not implemented: \$\{name\}/);
+ assert.doesNotMatch(layout,/return \{data:\[\],error:null\};/);
+ assert.doesNotMatch(layout,/return \{data:\{demo:true\},error:null\};/);
+});
