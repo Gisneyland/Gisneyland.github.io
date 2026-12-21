@@ -70,7 +70,7 @@ const seed={
  screening_payment_orders:[],cash_ledger:[{id:'DEMO-CASH-001',amount:1200,description:'場地清潔費（假資料）',created_at:'2026-12-01T02:00:00Z'}],
  screening_kit_batches:[{id:'DEMO-KIT-001',name:'活動背心（假資料）',quantity:24,remaining_quantity:24}],
  forms:[{id:'DEMO-FORM-001',title:'志工報名表（假資料）',status:'published',created_at:'2026-12-01T00:00:00Z'}],
- external_links:[],screening_institutions:[],local_bureaus:[],event_attendance_sessions:[],attendance_records:[],resource_links:[],content_relations:[],triage_actions:[]
+ external_links:[],screening_institutions:[],local_bureaus:[],event_attendance_sessions:[],attendance_records:[],resource_links:[],content_relations:[],triage_actions:[],outreach_slot_changes:[]
 };
 let db;
 try{db=JSON.parse(localStorage.getItem(KEY))||JSON.parse(JSON.stringify(seed));}catch(_){db=JSON.parse(JSON.stringify(seed));}
@@ -82,10 +82,10 @@ const notify=(event)=>listeners.forEach(fn=>{try{fn(event,session);}catch(_){}})
 function activeProfile(){return session?Object.values(profiles).find(p=>p.user_id===session.user.id)||null:null;}
 function id(){return 'DEMO-'+Math.random().toString(36).slice(2,10).toUpperCase();}
 class Query{
- constructor(table){this.table=table;this.action='select';this.payload=null;this.filters=[];this.sort=[];this.take=null;this.slice=null;this.wantSingle='';this.countMode=null;this.columns='*';}
+ constructor(table){this.table=table;this.action='select';this.payload=null;this.filters=[];this.sort=[];this.take=null;this.slice=null;this.wantSingle='';this.countMode=null;this.columns='*';this.conflictColumns=null;}
  select(columns='*',options={}){this.columns=columns;this.countMode=options.count||null;return this;}
  insert(rows){this.action='insert';this.payload=Array.isArray(rows)?rows:[rows];return this;}
- upsert(rows){this.action='upsert';this.payload=Array.isArray(rows)?rows:[rows];return this;}
+ upsert(rows,options={}){this.action='upsert';this.payload=Array.isArray(rows)?rows:[rows];this.conflictColumns=String(options.onConflict||'id').split(',').map(x=>x.trim()).filter(Boolean);return this;}
  update(patch){this.action='update';this.payload=patch;return this;}
  delete(){this.action='delete';return this;}
  eq(k,v){this.filters.push(r=>r[k]===v);return this;}
@@ -112,10 +112,20 @@ class Query{
   let rows=db[this.table]||(db[this.table]=[]);
   let selected=rows.filter(r=>this.filters.every(fn=>fn(r)));
   if(this.action==='insert'||this.action==='upsert'){
-   const created=this.payload.map(item=>({...clone(item),id:item.id||id(),created_at:item.created_at||new Date().toISOString(),updated_at:new Date().toISOString()}));
-   if(this.action==='upsert'){created.forEach(item=>{const at=rows.findIndex(r=>r.id===item.id);if(at>=0)rows[at]={...rows[at],...item};else rows.push(item);});}
-   else rows.push(...created);
-   selected=created;
+   const now=new Date().toISOString();
+   if(this.action==='upsert'){
+    const created=[];
+    this.payload.forEach(raw=>{
+     const item=clone(raw),keys=this.conflictColumns||['id'];
+     const at=rows.findIndex(row=>keys.every(key=>row[key]===item[key]));
+     if(at>=0){rows[at]={...rows[at],...item,updated_at:now};created.push(clone(rows[at]));}
+     else{const row={...item,id:item.id||id(),created_at:item.created_at||now,updated_at:now};rows.push(row);created.push(clone(row));}
+    });
+    selected=created;
+   }else{
+    const created=this.payload.map(item=>({...clone(item),id:item.id||id(),created_at:item.created_at||now,updated_at:now}));
+    rows.push(...created);selected=created;
+   }
   }else if(this.action==='update'){
    selected.forEach(row=>Object.assign(row,clone(this.payload),{updated_at:new Date().toISOString()}));
   }else if(this.action==='delete'){
