@@ -11,9 +11,8 @@ const {
   scanOutputDirectory
 } = require('../scripts/vercel-preview-build.cjs');
 
-const productionSource = \`const SUPABASE_URL = 'https://project-ref.supabase.co';
-const SUPABASE_ANON_KEY = 'sb_publishable_fixture_key_123456789';
-\`;
+const productionSource = "const SUPABASE_URL = 'https://project-ref.supabase.co';\n"
+  + "const SUPABASE_ANON_KEY = 'sb_publishable_fixture_key_123456789';\n";
 
 test('Preview guard fails closed outside the Vercel Preview environment', () => {
   assert.doesNotThrow(() => assertPreviewEnvironment({ VERCEL_ENV: 'preview' }));
@@ -43,14 +42,18 @@ test('production Supabase settings are extracted and validated before replacemen
     key: 'sb_publishable_fixture_key_123456789'
   });
   assert.throws(() => readProductionConfig('const SUPABASE_URL = "https://project-ref.supabase.co";'), /SUPABASE_ANON_KEY/);
-  assert.throws(() => readProductionConfig(\`const SUPABASE_URL = 'http://project-ref.supabase.co'; const SUPABASE_ANON_KEY = 'fixture';\`), /valid hosted Supabase/);
+  assert.throws(
+    () => readProductionConfig('const SUPABASE_URL = "http://project-ref.supabase.co"; const SUPABASE_ANON_KEY = "fixture";'),
+    /valid hosted Supabase/
+  );
   for (const unsafeUrl of [
     'https://project-ref.supabase.co.evil.example',
     'https://user@project-ref.supabase.co',
     'https://project-ref.supabase.co:8443',
     'https://project-ref.supabase.co/path'
   ]) {
-    assert.throws(() => readProductionConfig(\`const SUPABASE_URL = '\${unsafeUrl}'; const SUPABASE_ANON_KEY = 'fixture';\`), /valid hosted Supabase/);
+    const source = 'const SUPABASE_URL = "' + unsafeUrl + '"; const SUPABASE_ANON_KEY = "fixture";';
+    assert.throws(() => readProductionConfig(source), /valid hosted Supabase/);
   }
 });
 
@@ -75,13 +78,13 @@ test('artifact scan rejects the production URL, exact key, and publishable-key p
   await fs.writeFile(path.join(output, 'index.html'), '<main>Preview content</main>');
   await assert.doesNotReject(() => scanOutputDirectory(output, config));
 
-  await fs.writeFile(path.join(output, 'assets/js/leak.js'), \`const endpoint = '\${config.url}';\`);
+  await fs.writeFile(path.join(output, 'assets/js/leak.js'), "const endpoint = '" + config.url + "';");
   await assert.rejects(() => scanOutputDirectory(output, config), /production Supabase project URL/);
 
-  await fs.writeFile(path.join(output, 'assets/js/leak.js'), \`const token = '\${config.key}';\`);
+  await fs.writeFile(path.join(output, 'assets/js/leak.js'), "const token = '" + config.key + "';");
   await assert.rejects(() => scanOutputDirectory(output, config), /production Supabase publishable\/anon key/);
 
-  await fs.writeFile(path.join(output, 'assets/js/leak.js'), \`const token = 'sb_publishable_another_key_123456789';\`);
+  await fs.writeFile(path.join(output, 'assets/js/leak.js'), "const token = 'sb_publishable_another_key_123456789';");
   await assert.rejects(() => scanOutputDirectory(output, config), /Supabase publishable key pattern/);
 });
 
