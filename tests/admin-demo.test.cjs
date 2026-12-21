@@ -13,12 +13,12 @@ test('Demo admin reuses the exact admin shell, stylesheet cascade and panel incl
  const realCss=(read('_layouts/admin.html').match(/<link rel="stylesheet"[^>]+>/g)||[]);
  assert.deepEqual(css,realCss,'Demo and real admin must share exact stylesheet order');
  assert.doesNotMatch(layout,/supabase-js|supabase-config|supabase-data|staff-access|admin\.js/);
- assert.match(layout,/admin-demo\.js/);
+ assert.match(layout,/gisneyland-admin-demo-v2/);
  assert.match(real,/layout: admin/);
 });
 test('Demo controller persists only local fixture data and never calls backend',()=>{
- const js=read('assets/js/admin-demo.js');
- assert.match(js,/localStorage/);
- assert.match(js,/DEMO/);
- assert.doesNotMatch(js,/fetch\s*\(|createClient|SUPABASE_URL|questionnaireSupabase/);
+ const layout=read('_layouts/admin-demo.html');
+ assert.match(layout,/localStorage/);
+ assert.match(layout,/DEMO/);
+ assert.doesNotMatch(layout,/fetch\s*\(|createClient|SUPABASE_URL|questionnaireSupabase/);
 });
