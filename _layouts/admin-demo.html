@@ -68,7 +68,7 @@ const seed={
  ],
  payment_methods:[{id:'cash',label:'現金',enabled:true},{id:'line_pay',label:'LINE Pay（模擬）',enabled:false},{id:'bank_transfer',label:'銀行轉帳（模擬）',enabled:false}],
  screening_payment_orders:[],cash_ledger:[{id:'DEMO-CASH-001',amount:1200,description:'場地清潔費（假資料）',created_at:'2026-12-01T02:00:00Z'}],cash_ledger_receipts:[{receipt:'DEMO-CASH-001',gross:1200,refunded:0}],cash_ledger_events:[{id:'1',receipt:'DEMO-CASH-001',action:'receive',amount:1200,delta:1200,recorded_at:'2026-12-21T02:00:00Z',actor_id:'demo-admin'}],cash_ledger_requests:[],
- screening_kit_batches:[{id:'DEMO-KIT-001',name:'活動背心（假資料）',quantity:24,remaining_quantity:24}],
+ screening_kit_batches:[{id:'DEMO-KIT-001',name:'活動背心（假資料）',quantity:24,remaining_quantity:24}],resource_categories:[{id:'DEMO-CAT-PRODUCT',domain:'product',label:'篩檢用品',color:'#2563eb',sort_order:1,enabled:true}],catalog_items:[{id:'DEMO-PRODUCT-001',label:'HIV 快篩試劑（假資料）',unit:'盒',category_id:'DEMO-CAT-PRODUCT',price:null,sellable:false,enabled:true,created_at:'2026-12-01T00:00:00Z'}],screening_stock_lots:[{id:'DEMO-LOT-001',kit:'hiv_1_month',lot:'DEMO-HIV-2026',available:12,catalog_item_id:null,purchase_order:'DEMO-PO-001',supplier_invoice:'DEMO-INV-001'}],screening_stock_movements:[],screening_stock_response_links:[],
  forms:[{id:'DEMO-FORM-001',title:'志工報名表（假資料）',status:'published',created_at:'2026-12-01T00:00:00Z'}],
  external_links:[],screening_institutions:[],local_bureaus:[],event_attendance_sessions:[],attendance_records:[],resource_links:[],content_relations:[],triage_actions:[],outreach_slot_changes:[],volunteer_profiles:[{user_id:'demo-volunteer',display_name:'Demo 志工管理員',phone:null,created_at:'2026-12-01T00:00:00Z'}]
 };
@@ -169,6 +169,34 @@ const client={
   }
   if(name==='volunteer_board')return {data:{groups:[],slots:[],members:[]},error:null};
   if(name==='volunteer_staff_options'||name==='volunteer_list_badges')return {data:[],error:null};
+  if(name==='list_screening_stock_lots'||name==='get_screening_stock_usage'){
+   const p=activeProfile(),canConsult=p&&(p.account_role==='administrator'||(p.account_role==='screener'&&Array.isArray(p.permissions)&&p.permissions.includes('questionnaire.read')&&p.permissions.includes('questionnaire.consultation')));
+   if(!canConsult)return {data:null,error:{code:'42501',message:'Questionnaire consultation permission required'}};
+   if(name==='list_screening_stock_lots')return {data:(db.screening_stock_lots||[]).filter(x=>Number(x.available)>0).map(x=>({id:x.id,kit:x.kit,lot:x.lot,available:x.available})).sort((a,b)=>a.kit.localeCompare(b.kit)||a.lot.localeCompare(b.lot)),error:null};
+   const responseId=Number(args.p_response_id);
+   if(!Number.isSafeInteger(responseId)||responseId<1)return {data:null,error:{code:'22023',message:'A valid response ID is required'}};
+   const links=db.screening_stock_response_links||[],movements=db.screening_stock_movements||[],lots=db.screening_stock_lots||[];
+   return {data:links.filter(x=>Number(x.response_id)===responseId).map(link=>{const movement=movements.find(x=>x.id===link.movement_id),lot=lots.find(x=>x.id===movement?.lot_id);return movement&&lot?{id:movement.id,lot_id:lot.id,kit:lot.kit,lot:lot.lot,delta:movement.delta,action:movement.action,created_at:movement.created_at}:null;}).filter(Boolean),error:null};
+  }
+  if(name==='assign_stock_lot_item'){
+   const p=activeProfile(),canManage=p&&(p.account_role==='administrator'||(p.account_role==='screener'&&Array.isArray(p.permissions)&&p.permissions.includes('inventory.manage')));
+   if(!canManage)return {data:null,error:{code:'42501',message:'Inventory permission required'}};
+   const item=(db.catalog_items||[]).find(x=>x.id===args.p_item_id&&x.enabled);
+   if(!item)return {data:null,error:{code:'P0002',message:'Product does not exist or is retired'}};
+   const lot=(db.screening_stock_lots||[]).find(x=>x.id===args.p_lot_id);
+   if(!lot)return {data:null,error:{code:'P0002',message:'Stock lot does not exist'}};
+   lot.catalog_item_id=item.id;persist();return {data:null,error:null};
+  }
+  if(name==='get_center_health'){
+   const p=activeProfile();if(!p||p.account_role!=='administrator')return {data:null,error:{code:'42501',message:'Administrator required'}};
+   const lots=db.screening_stock_lots||[],items=db.catalog_items||[];
+   return {data:[
+    {key:'methods_unclassified',count:0},{key:'methods_without_account',count:0},{key:'accounts_without_code',count:0},{key:'methods_on_retired_account',count:0},
+    {key:'lots_without_product',count:lots.filter(x=>Number(x.available)>0&&!x.catalog_item_id).length},
+    {key:'stock_on_retired_product',count:lots.filter(x=>Number(x.available)>0&&x.catalog_item_id&&!items.some(i=>i.id===x.catalog_item_id&&i.enabled)).length},
+    {key:'stock_variances',count:0},{key:'open_reconciliation_items',count:0},{key:'links_to_retired_resources',count:0},{key:'events_without_category',count:0}
+   ],error:null};
+  }
   if(name==='record_cash_ledger_event'){
    const p=activeProfile(),receipt=String(args.p_receipt||'').trim().toUpperCase(),action=args.p_action,amount=args.p_amount,requestId=args.p_request_id;
    const has=(permission)=>p&&(p.account_role==='administrator'||(p.account_role==='screener'&&Array.isArray(p.permissions)&&p.permissions.includes(permission)));
