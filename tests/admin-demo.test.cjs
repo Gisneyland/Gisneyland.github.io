@@ -12,6 +12,8 @@ test('Demo admin reuses the exact admin shell, stylesheet cascade and panel incl
  const css=layout.match(/<link rel="stylesheet"[^>]+>/g)||[];
  const realCss=(read('_layouts/admin.html').match(/<link rel="stylesheet"[^>]+>/g)||[]);
  assert.deepEqual(css,realCss,'Demo and real admin must share exact stylesheet order');
+ const scripts=html=>[...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map(match=>match[1]).filter(src=>!src.includes('supabase-js')&&!src.includes('supabase-config'));
+ assert.deepEqual(scripts(layout),scripts(read('_layouts/admin.html')),'Demo must load the same admin modules in the same order; only the Supabase SDK/config are replaced');
  assert.doesNotMatch(layout,/<script[^>]+(?:supabase-js|supabase-config)/i);
  assert.match(layout,/supabase-data\.js/);
  assert.match(layout,/staff-access\.js/);
@@ -26,5 +28,6 @@ test('Demo controller persists only local fixture data and never calls backend',
  assert.match(layout,/window\.questionnaireSupabase=client/);
  assert.match(layout,/async signInWithPassword/);
  assert.match(layout,/async signOut/);
+ assert.match(layout,/Demo mode blocks external network requests/);
  assert.doesNotMatch(layout,/createClient|SUPABASE_URL|adivkorccnvtboffzvfz\.supabase\.co/);
 });
