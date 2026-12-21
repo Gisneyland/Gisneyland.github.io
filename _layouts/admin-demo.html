@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="utf-8">
+{% assign page_noindex = true %}{% include seo.html %}
+  <meta name="theme-color" content="#243b53">
+  <link rel="manifest" href="{{ '/manifest.webmanifest' | relative_url }}">
+  <link rel="apple-touch-icon" href="{{ '/assets/images/icon-192.png' | relative_url }}">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="{% include asset-url.html path='/assets/js/admin-theme.js' %}"></script>
+  <link rel="icon" type="image/x-icon" href="{{ '/assets/images/favicon.ico' | relative_url }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons&display=block" rel="stylesheet">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/style.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-tokens.css' %}">
+  <!-- 後台結構第 3 期（Refs #65）：admin.css 依原順序拆分，載入順序即原 cascade，勿調換。 -->
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-base.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-dashboard.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-panels.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-screening-plan.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-response.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-content-calendar.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-staff.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-records-tools.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-dialog.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-overrides.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-nav.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-tables.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-pos.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-resource.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-commerce.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-mobile.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-forms.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-audit.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-productivity.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-import.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-triage.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/rich-content.css' %}">
+</head>
+<body class="admin-body">
+  <a class="skip-link" href="#main-content">跳到主要內容</a>
+  <main id="main-content" class="admin-main" tabindex="-1">
+    {{ content }}
+  </main>
+  <script defer src="{% include asset-url.html path='/assets/js/admin-ui.js' %}"></script>
+  <script defer src="{% include asset-url.html path='/assets/js/admin-nav.js' %}"></script>
+  <script defer src="{% include asset-url.html path='/assets/js/admin-demo.js' %}"></script>
+  <script defer src="{% include asset-url.html path='/assets/js/pwa.js' %}" data-sw="{{ '/sw.js' | relative_url }}"></script>
+</body>
+</html>
