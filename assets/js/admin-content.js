@@ -290,6 +290,22 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   async function loadOutreach() {
+    if (window.GISNEYLAND_DEMO_MODE) {
+      try {
+        const { data, error } = await supabase.from('outreach_slot_changes').select('*');
+        if (error) throw error;
+        const base = [{ date: '2026-12-28', startTime: '10:00', endTime: '12:00', place: { label: '新竹市（虛構）' }, cancelled: false }];
+        outreachSlots = base.map(slot => {
+          const change = (data || []).find(item => item.slot_date === slot.date && item.start_time === `${slot.startTime}:00` && item.end_time === `${slot.endTime}:00` && item.place_label === slot.place.label);
+          return { ...slot, cancelled: change?.is_cancelled ?? false, newStartTime: change?.new_start_time?.slice(0, 5) || null, newEndTime: change?.new_end_time?.slice(0, 5) || null, note: change?.note || '' };
+        });
+      } catch {
+        outreachSlots = [];
+        showStatus(contentStatus, 'Demo 外展時段假資料載入失敗；現有內容未更新。', true);
+      }
+      renderCalendar();
+      return;
+    }
     const baseUrl = window.SUPABASE_URL || supabase.supabaseUrl;
     try {
       const response = await fetch(`${baseUrl}/functions/v1/public-calendar-feed?format=json&_=${Date.now()}`, { cache: 'no-store' });
