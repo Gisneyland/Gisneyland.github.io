@@ -1,92 +1,35 @@
 ---
-layout: null
+layout: admin-demo
+title: 後台管理｜Demo 沙盒
 permalink: /admin/demo/
-title: Demo 管理後台
 ---
-<!doctype html>
-<html lang="zh-Hant">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex,nofollow">
-<title>Demo 管理後台｜Gisneyland Preview</title>
-<style>
-:root{color-scheme:light;--ink:#172b3a;--muted:#607080;--line:#dce4eb;--paper:#f4f7fa;--brand:#234b68;--accent:#e7a83e;--danger:#a52b36}
-*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Noto Sans TC",sans-serif}
-header{background:var(--brand);color:#fff;padding:1.2rem max(1rem,calc((100vw - 1180px)/2));display:flex;justify-content:space-between;gap:1rem;align-items:center;flex-wrap:wrap}
-header h1{font-size:1.25rem;margin:0}header p{margin:.2rem 0 0;color:#dce9f1;font-size:.9rem}
-main{max-width:1180px;margin:1.2rem auto;padding:0 1rem}
-.notice{border:1px solid #e5c46a;background:#fff7db;color:#604b12;border-radius:12px;padding:1rem;margin-bottom:1rem}
-.toolbar,.panel,.stats{background:#fff;border:1px solid var(--line);border-radius:14px;padding:1rem;margin-bottom:1rem}
-.toolbar{display:flex;gap:.8rem;align-items:end;flex-wrap:wrap}.field{display:grid;gap:.3rem;min-width:180px;flex:1}
-label{font-weight:650;font-size:.9rem}input,select,button{font:inherit;border-radius:8px}input,select{width:100%;padding:.65rem .7rem;border:1px solid #b9c8d5;background:#fff;color:var(--ink)}
-button{border:0;background:var(--brand);color:#fff;padding:.65rem .9rem;cursor:pointer;font-weight:650}button.secondary{background:#e9eff4;color:var(--ink)}button.danger{background:#a52b36}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #e7a83e;outline-offset:2px}
-.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.7rem}.stat{background:#f3f6f9;border-radius:10px;padding:.8rem}.stat strong{display:block;font-size:1.5rem}.stat span{color:var(--muted);font-size:.85rem}
-.tabs{display:flex;gap:.45rem;flex-wrap:wrap;margin-bottom:1rem}.tabs button[aria-pressed=true]{background:#e7a83e;color:#2d2618}
-.panel-head{display:flex;justify-content:space-between;gap:1rem;align-items:center;flex-wrap:wrap}.panel h2{margin:0;font-size:1.15rem}.muted{color:var(--muted);font-size:.9rem}
-.table-wrap{overflow:auto;margin-top:.8rem}table{border-collapse:collapse;width:100%;min-width:620px}th,td{text-align:left;padding:.7rem;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:.85rem;color:var(--muted);background:#f7f9fb}
-.actions{display:flex;gap:.4rem;flex-wrap:wrap}.actions button{font-size:.85rem;padding:.4rem .6rem}.tag{display:inline-block;background:#edf2f6;border-radius:999px;padding:.15rem .55rem;font-size:.8rem}
-.editor{display:grid;grid-template-columns:2fr 1fr auto;gap:.6rem;align-items:end;margin-top:1rem;padding-top:1rem;border-top:1px solid var(--line)}
-#status{min-height:1.5rem;color:#245c3c;font-size:.9rem}footer{color:var(--muted);font-size:.85rem;padding:1rem 0 2rem}
-@media(max-width:650px){main{padding:0 .7rem}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.editor{grid-template-columns:1fr}.toolbar{align-items:stretch}.toolbar .field{min-width:100%}header{align-items:flex-start}}
-</style>
-</head>
-<body>
-<header><div><h1>Gisneyland｜Demo 管理後台</h1><p>Preview 專用沙盒・虛構資料・不連接正式服務</p></div><a href="/" style="color:#fff">返回網站</a></header>
-<main>
-<section class="notice" role="status"><strong>安全提醒：</strong>這是純前端展示沙盒。角色切換只模擬權限，不是身分驗證；所有新增、修改、刪除只存在目前瀏覽器的 Local Storage。此頁不載入 Supabase SDK，也不會送出真實付款、通知或信件。</section>
-<section class="toolbar" aria-label="測試設定">
-<div class="field"><label for="role">模擬登入角色</label><select id="role"><option value="admin">系統管理員（全部模組）</option><option value="content">活動內容管理員</option><option value="finance">財務人員</option><option value="volunteer">志工管理員</option><option value="staff">一般工作人員（唯讀）</option></select></div>
-<div class="field"><label for="search">搜尋目前資料</label><input id="search" type="search" placeholder="輸入名稱、狀態或備註"></div>
-<button id="reset" class="secondary" type="button">還原預設假資料</button>
-<button id="clear" class="danger" type="button">清空本機測試資料</button>
+
+{%- comment -%}
+Admin panels are Jekyll includes under _includes/admin/ (#109 工作包7
+template 化): each panel is owned and edited separately, this page only
+assembles them in order. Rendered HTML is unchanged; the dashboard and
+shell sections opened in dashboard-nav/shell-header close below.
+{%- endcomment -%}
+{% include admin/shell-header.html %}
+<div id="demo-role-bar" class="admin-panel" style="margin-bottom:1rem">
+  <label for="demo-role">Demo 模擬身分</label>
+  <select id="demo-role"><option value="administrator">系統管理員</option><option value="content">內容活動管理員</option><option value="finance">財務管理員</option><option value="volunteer">志工管理員</option><option value="staff">一般工作人員（唯讀）</option></select>
+  <button id="demo-reset" class="admin-button secondary" type="button">重設假資料</button>
+  <p class="admin-muted">與現行後台共用相同版型、導覽、面板及響應式樣式；僅資料層使用本機假資料，不連接 Supabase 或外部交易服務。</p>
+</div>
+
+{% include admin/login.html %}
+
+{% include admin/dashboard-nav.html %}
+{% include admin/panel-questionnaire.html %}
+{% include admin/panel-content.html %}
+{% include admin/settings-captures.html %}
+{% include admin/panel-forms.html %}
+{% include admin/panel-finance.html %}
+{% include admin/panel-volunteer.html %}
+{% include admin/panel-operations.html %}
+{% include admin/panel-settings.html %}
+  </section>
 </section>
-<section class="stats" aria-label="資料摘要"><div class="stat"><strong id="count">0</strong><span>目前模組資料</span></div><div class="stat"><strong id="role-name">系統管理員</strong><span>目前模擬角色</span></div><div class="stat"><strong>LOCAL</strong><span>資料儲存位置</span></div><div class="stat"><strong>0</strong><span>正式服務連線</span></div></section>
-<nav class="tabs" id="tabs" aria-label="管理模組"></nav>
-<section class="panel">
-<div class="panel-head"><div><h2 id="module-title">活動</h2><p class="muted" id="module-help">假資料操作區</p></div><span class="tag">DEMO DATA</span></div>
-<div class="table-wrap"><table><thead><tr><th>名稱／項目</th><th>狀態</th><th>備註</th><th>操作</th></tr></thead><tbody id="rows"></tbody></table></div>
-<form id="editor" class="editor">
-<div class="field"><label for="item-name">名稱／項目</label><input id="item-name" maxlength="100" required placeholder="輸入測試項目"></div>
-<div class="field"><label for="item-status">狀態</label><select id="item-status"><option>草稿</option><option>進行中</option><option>待確認</option><option>已完成</option><option>已取消</option></select></div>
-<button id="save" type="submit">新增資料</button>
-</form>
-<p id="status" role="status" aria-live="polite"></p>
-</section>
-<footer>測試提示：可切換角色、搜尋資料、建立／編輯／刪除項目、重整頁面確認資料保留，再按「還原預設假資料」重置。這不是正式後台，請勿輸入真實個資。</footer>
-</main>
-<script>
-(function(){
-'use strict';
-const KEY='gisneyland-preview-demo-admin-v1';
-const modules=[
-{id:'events',label:'活動',role:'content',items:[['冬季社群交流日','進行中','示範活動・虛構資料'],['志工培訓工作坊','草稿','尚未公開'],['春季公益市集','待確認','場地待確認']]},
-{id:'news',label:'新聞',role:'content',items:[['年度成果回顧','草稿','示範新聞'],['志工招募公告','已完成','僅供測試']]},
-{id:'volunteers',label:'志工排班',role:'volunteer',items:[['林小安｜入口引導','已完成','假名・A 組'],['陳小明｜場地支援','進行中','假名・B 組'],['王小美｜報到櫃台','待確認','假名・C 組']]},
-{id:'inventory',label:'庫存',role:'volunteer',items:[['活動背心','進行中','數量：24（假資料）'],['摺疊桌','待確認','數量：8（假資料）'],['文宣品','已完成','數量：120（假資料）']]},
-{id:'cash',label:'現金帳',role:'finance',items:[['場地清潔費','已完成','NT$ 1,200（模擬）'],['文具採購','待確認','NT$ 480（模擬）']]},
-{id:'receipts',label:'收據','role':'finance',items:[['DEMO-R-001','已完成','NT$ 500（虛構收據）'],['DEMO-R-002','草稿','NT$ 1,000（虛構收據）']]}
-];
-const roleLabels={admin:'系統管理員',content:'活動內容管理員',finance:'財務人員',volunteer:'志工管理員',staff:'一般工作人員'};
-const permissions={admin:['events','news','volunteers','inventory','cash','receipts'],content:['events','news'],finance:['cash','receipts'],volunteer:['volunteers','inventory'],staff:['events','news','volunteers','inventory','cash','receipts']};
-const cloneDefaults=()=>modules.reduce((all,m)=>{all[m.id]=m.items.map((v,i)=>({id:m.id+'-'+(i+1),name:v[0],status:v[1],note:v[2]}));return all;},{});
-const $=id=>document.getElementById(id);
-let data=load(),active='events',editing=null;
-function load(){try{const value=JSON.parse(localStorage.getItem(KEY));if(value&&typeof value==='object')return value;}catch(_){}return cloneDefaults();}
-function persist(){try{localStorage.setItem(KEY,JSON.stringify(data));}catch(_){announce('瀏覽器無法儲存資料；本次操作可能無法跨重整保留。');}}
-function announce(message){$('status').textContent=message;}
-function allowed(id){return permissions[$('role').value].includes(id);}
-function currentModule(){return modules.find(m=>m.id===active);}
-function renderTabs(){const tabs=$('tabs');tabs.replaceChildren();modules.filter(m=>allowed(m.id)).forEach(m=>{const b=document.createElement('button');b.type='button';b.textContent=m.label;b.setAttribute('aria-pressed',String(m.id===active));b.addEventListener('click',()=>{active=m.id;editing=null;render();});tabs.append(b);});if(!allowed(active)){active=modules.find(m=>allowed(m.id))?.id||'events';}}
-function renderRows(){const body=$('rows');body.replaceChildren();const q=$('search').value.trim().toLocaleLowerCase();const list=(data[active]||[]).filter(x=>(x.name+' '+x.status+' '+x.note).toLocaleLowerCase().includes(q));$('count').textContent=String(list.length);list.forEach(item=>{const tr=document.createElement('tr');[item.name,item.status,item.note].forEach(value=>{const td=document.createElement('td');td.textContent=value;tr.append(td);});const td=document.createElement('td');const actions=document.createElement('div');actions.className='actions';if($('role').value!=='staff'){const edit=document.createElement('button');edit.type='button';edit.className='secondary';edit.textContent='編輯';edit.addEventListener('click',()=>{editing=item.id;$('item-name').value=item.name;$('item-status').value=item.status;$('save').textContent='儲存修改';$('item-name').focus();});const del=document.createElement('button');del.type='button';del.className='danger';del.textContent='刪除';del.addEventListener('click',()=>{if(!window.confirm('確定刪除此筆假資料？'))return;data[active]=data[active].filter(x=>x.id!==item.id);persist();renderRows();announce('已刪除本機假資料。');});actions.append(edit,del);}else{actions.textContent='唯讀';}td.append(actions);tr.append(td);body.append(tr);});if(!list.length){const tr=document.createElement('tr');const td=document.createElement('td');td.colSpan=4;td.textContent='沒有符合條件的假資料。';tr.append(td);body.append(tr);}}
-function render(){renderTabs();const m=currentModule();$('module-title').textContent=m.label;$('module-help').textContent='此模組只使用本機虛構資料；角色權限為前端模擬。';$('role-name').textContent=roleLabels[$('role').value];$('editor').hidden=$('role').value==='staff';$('save').textContent=editing?'儲存修改':'新增資料';renderRows();}
-$('role').addEventListener('change',()=>{editing=null;render();announce('已切換模擬角色：'+roleLabels[$('role').value]+'。');});
-$('search').addEventListener('input',renderRows);
-$('editor').addEventListener('submit',event=>{event.preventDefault();if($('role').value==='staff'||!allowed(active)){announce('目前角色沒有此模組的寫入權限。');return;}const name=$('item-name').value.trim();if(!name)return;const items=data[active]||(data[active]=[]);if(editing){const target=items.find(x=>x.id===editing);if(target){target.name=name;target.status=$('item-status').value;announce('已更新本機假資料。');}}else{items.unshift({id:'demo-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7),name:name,status:$('item-status').value,note:'新增的測試資料・DEMO'});announce('已新增本機假資料。');}editing=null;$('item-name').value='';$('save').textContent='新增資料';persist();renderRows();});
-$('reset').addEventListener('click',()=>{if(!window.confirm('將所有模組還原為預設假資料？'))return;data=cloneDefaults();persist();editing=null;$('item-name').value='';render();announce('已還原預設假資料。');});
-$('clear').addEventListener('click',()=>{if(!window.confirm('清空目前瀏覽器中的 Demo 資料？'))return;data=cloneDefaults();Object.keys(data).forEach(k=>data[k]=[]);persist();editing=null;render();announce('已清空本機測試資料。');});
-render();
-})();
-</script>
-</body>
-</html>
+
+{% include admin/dialogs.html %}
