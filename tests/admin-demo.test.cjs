@@ -84,3 +84,14 @@ test('Demo cash ledger enforces role rules, request idempotency and daily totals
  assert.match(layout,/if\(name==='get_accounting_cash_day_total'\|\|name==='list_accounting_cash_events'\)/);
  assert.match(layout,/cash_ledger_events:\[/);
 });
+
+test('Demo inventory fixtures enforce stock consultation and inventory-management permissions',()=>{
+ const layout=read('_layouts/admin-demo.html');
+ assert.match(layout,/screening_stock_lots:\[\{id:'DEMO-LOT-001'/);
+ assert.match(layout,/if\(name==='list_screening_stock_lots'\|\|name==='get_screening_stock_usage'\)/);
+ assert.match(layout,/Questionnaire consultation permission required/);
+ assert.match(layout,/if\(name==='assign_stock_lot_item'\)/);
+ assert.match(layout,/Inventory permission required/);
+ assert.match(layout,/if\(name==='get_center_health'\)/);
+ assert.match(layout,/lots_without_product/);
+});
