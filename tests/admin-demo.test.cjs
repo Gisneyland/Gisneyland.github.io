@@ -12,7 +12,10 @@ test('Demo admin reuses the exact admin shell, stylesheet cascade and panel incl
  const css=layout.match(/<link rel="stylesheet"[^>]+>/g)||[];
  const realCss=(read('_layouts/admin.html').match(/<link rel="stylesheet"[^>]+>/g)||[]);
  assert.deepEqual(css,realCss,'Demo and real admin must share exact stylesheet order');
- assert.doesNotMatch(layout,/<script[^>]+(?:supabase-js|supabase-config|supabase-data|staff-access|admin\\.js)/i);
+ assert.doesNotMatch(layout,/<script[^>]+(?:supabase-js|supabase-config)/i);
+ assert.match(layout,/supabase-data\.js/);
+ assert.match(layout,/staff-access\.js/);
+ assert.match(layout,/admin\.js/);
  assert.match(layout,/gisneyland-admin-demo-v2/);
  assert.match(real,/layout: admin/);
 });
@@ -20,5 +23,8 @@ test('Demo controller persists only local fixture data and never calls backend',
  const layout=read('_layouts/admin-demo.html');
  assert.match(layout,/localStorage/);
  assert.match(layout,/DEMO/);
- assert.doesNotMatch(layout,/fetch\s*\(|createClient|SUPABASE_URL|questionnaireSupabase/);
+ assert.match(layout,/window\.questionnaireSupabase=client/);
+ assert.match(layout,/async signInWithPassword/);
+ assert.match(layout,/async signOut/);
+ assert.doesNotMatch(layout,/createClient|SUPABASE_URL|adivkorccnvtboffzvfz\.supabase\.co/);
 });
