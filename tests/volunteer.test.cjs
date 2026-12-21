@@ -191,19 +191,25 @@ test('portal invalidation prevents in-flight responses and stale reloads from re
 test('invited non-active members can accept invitations and checked-in shifts remain available for checkout', async () => {
   const now = Date.parse('2026-12-20T07:00:00Z');
   class Clock extends Date { static now() { return now; } }
-  const groups = ['pending', 'removed', 'active'].map((my_status, index) => ({ id: String(index), label: my_status, my_status, color: 'blue' }));
-  const slots = [
-    { slot_id: 'checkout', event: 'service', group: 'group', my_status: 'confirmed', arrived_at: '2026-12-20T02:00:00Z', starts_at: '2026-12-20T02:00:00Z', ends_at: '2026-12-20T06:00:00Z' },
-    { slot_id: 'expired', event: 'expired', group: 'group', my_status: 'confirmed', arrived_at: '2026-12-19T02:00:00Z', starts_at: '2026-12-19T02:00:00Z', ends_at: '2026-12-19T06:00:00Z' }
-  ];
-  const h = portalHarness(portalData({ volunteer_my_groups: groups, volunteer_my_slots: slots, volunteer_my_invites: ['0', '1', '2'] }), { Date: Clock });
-  await h.root.VolunteerPortal.start(h.box);
-  const buttons = descendants(h.box).filter(el => el.ariaLabel === '加入');
-  assert.equal(buttons.length, 2);
-  await buttons[0].listeners.click();
-  assert.ok(h.calls.some(call => Array.isArray(call) && call[0] === 'volunteer_join_group' && call[1].p_group === '0'));
-  assert.ok(find(h.box, el => el.ariaLabel === '簽退'));
-  assert.equal(find(h.box, el => el.tag === 'strong' && el.textContent?.startsWith('expired')), undefined);
+  const originalNow = Date.now;
+  Date.now = () => now;
+  try {
+    const groups = ['pending', 'removed', 'active'].map((my_status, index) => ({ id: String(index), label: my_status, my_status, color: 'blue' }));
+    const slots = [
+      { slot_id: 'checkout', event: 'service', group: 'group', my_status: 'confirmed', arrived_at: '2026-12-20T02:00:00Z', starts_at: '2026-12-20T02:00:00Z', ends_at: '2026-12-20T06:00:00Z' },
+      { slot_id: 'expired', event: 'expired', group: 'group', my_status: 'confirmed', arrived_at: '2026-12-19T02:00:00Z', starts_at: '2026-12-19T02:00:00Z', ends_at: '2026-12-19T06:00:00Z' }
+    ];
+    const h = portalHarness(portalData({ volunteer_my_groups: groups, volunteer_my_slots: slots, volunteer_my_invites: ['0', '1', '2'] }), { Date: Clock });
+    await h.root.VolunteerPortal.start(h.box);
+    const buttons = descendants(h.box).filter(el => el.ariaLabel === '加入');
+    assert.equal(buttons.length, 2);
+    await buttons[0].listeners.click();
+    assert.ok(h.calls.some(call => Array.isArray(call) && call[0] === 'volunteer_join_group' && call[1].p_group === '0'));
+    assert.ok(find(h.box, el => el.ariaLabel === '簽退'));
+    assert.equal(find(h.box, el => el.tag === 'strong' && el.textContent?.startsWith('expired')), undefined);
+  } finally {
+    Date.now = originalNow;
+  }
 });
 
 test('registration and error views offer logout', async () => {
