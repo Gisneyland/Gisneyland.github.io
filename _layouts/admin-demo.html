@@ -157,9 +157,15 @@ const client={
 };
 window.questionnaireSupabase=client;
 window.VOLUNTEER_VAPID_PUBLIC_KEY='';
+const realFetch=window.fetch.bind(window);
+window.fetch=(input,options)=>{const raw=typeof input==='string'?input:input?.url||String(input);let url;try{url=new URL(raw,location.href);}catch(_){return Promise.reject(new Error('Demo network request blocked'));}if(url.origin!==location.origin)return Promise.reject(new Error('Demo mode blocks external network requests'));return realFetch(input,options);};
 window.GISNEYLAND_DEMO_MODE=true;
 window.resetGisneylandDemo=()=>{db=clone(seed);persist();location.reload();};
-document.addEventListener('DOMContentLoaded',()=>document.getElementById('demo-role')?.addEventListener('change',()=>auth.signOut()));
+document.addEventListener('DOMContentLoaded',()=>{
+ const role=document.getElementById('demo-role');
+ if(role&&session){const selected=Object.keys(profiles).find(key=>profiles[key].user_id===session.user.id);if(selected)role.value=selected;}
+ role?.addEventListener('change',()=>auth.signOut());
+});
 })();
 </script>
     <script defer src="{% include asset-url.html path='/assets/js/admin-ui.js' %}"></script>
