@@ -79,7 +79,7 @@ const clone=v=>v==null?v:JSON.parse(JSON.stringify(v));
 let session=null;try{session=JSON.parse(localStorage.getItem(SESSION))||null;}catch(_){}
 const listeners=new Set();
 const notify=(event)=>listeners.forEach(fn=>{try{fn(event,session);}catch(_){}});
-function activeProfile(){return session?profiles[session.user.id.replace('demo-','')]||profiles.administrator:null;}
+function activeProfile(){return session?Object.values(profiles).find(p=>p.user_id===session.user.id)||null:null;}
 function id(){return 'DEMO-'+Math.random().toString(36).slice(2,10).toUpperCase();}
 class Query{
  constructor(table){this.table=table;this.action='select';this.payload=null;this.filters=[];this.sort=[];this.take=null;this.slice=null;this.wantSingle='';this.countMode=null;this.columns='*';}
@@ -126,6 +126,7 @@ class Query{
   if(this.slice)selected=selected.slice(this.slice[0],this.slice[1]+1);
   if(this.take!=null)selected=selected.slice(0,this.take);
   const data=this.countMode==='exact'&&this.columns==='id'&&this.wantSingle===''?null:selected.map(clone);
+  if(this.action!=='select')persist();
   if(this.wantSingle==='single'||this.wantSingle==='maybe')return {data:selected[0]?clone(selected[0]):null,error:null,count};
   return {data,error:null,count};
  }
@@ -158,6 +159,7 @@ window.questionnaireSupabase=client;
 window.VOLUNTEER_VAPID_PUBLIC_KEY='';
 window.GISNEYLAND_DEMO_MODE=true;
 window.resetGisneylandDemo=()=>{db=clone(seed);persist();location.reload();};
+document.addEventListener('DOMContentLoaded',()=>document.getElementById('demo-role')?.addEventListener('change',()=>auth.signOut()));
 })();
 </script>
     <script defer src="{% include asset-url.html path='/assets/js/admin-ui.js' %}"></script>
