@@ -104,5 +104,6 @@ test('Demo accounting payment lookup is local, permission-gated and validates da
  assert.match(layout,/Accounting read permission required/);
  assert.match(layout,/DEMO-LINEPAY-001/);
  assert.match(layout,/p_start_day/);
- assert.match(layout,/p_before_created_at/);\n assert.match(layout,/next_cursor:candidates.length>50/);
+ assert.match(layout,/p_before_created_at/);
+ assert.match(layout,/next_cursor:candidates.length>50/);
 });
