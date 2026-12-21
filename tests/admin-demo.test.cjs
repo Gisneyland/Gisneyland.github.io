@@ -18,7 +18,7 @@ test('Demo admin reuses the exact admin shell, stylesheet cascade and panel incl
  assert.match(layout,/supabase-data\.js/);
  assert.match(layout,/staff-access\.js/);
  assert.match(layout,/admin\.js/);
- assert.match(layout,/gisneyland-admin-demo-v2/);
+ assert.match(layout,/gisneyland-admin-demo-data-v3/);
  assert.match(real,/layout: admin/);
 });
 test('Demo controller persists only local fixture data and never calls backend',()=>{
