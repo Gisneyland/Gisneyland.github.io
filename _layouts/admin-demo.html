@@ -281,8 +281,8 @@ const client={
    }
    if(name==='close_reconciliation_month'){
     const month=String(args.p_month||'');
-    if(!/^\\d{4}-\\d{2}-01$/.test(month))return {data:null,error:{code:'22023',message:'A valid month start is required'}};
-    const now=new Date(),current=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-01';
+    if(!/^\\d{4}-(0[1-9]|1[0-2])-01$/.test(month))return {data:null,error:{code:'22023',message:'A valid month start is required'}};
+    const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit'}).formatToParts(new Date()),year=parts.find(x=>x.type==='year').value,monthNumber=parts.find(x=>x.type==='month').value,current=year+'-'+monthNumber+'-01';
     if(month>=current)return {data:null,error:{code:'22023',message:'Only completed months can be closed'}};
     if(db.screening_reconciliation_closes.some(x=>String(x.month).slice(0,10)===month))return {data:null,error:{code:'23505',message:'This month is already closed'}};
     const openRows=db.demo_reconciliation_items.filter(x=>!x.resolved&&String(x.occurred_at).slice(0,7)===month.slice(0,7)),open=openRows.length,openItems={};
