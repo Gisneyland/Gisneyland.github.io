@@ -253,8 +253,8 @@ const client={
    const beforeAt=args.p_before_created_at||null,beforeId=args.p_before_id||null;
    if(Boolean(beforeAt)!==Boolean(beforeId)||(beforeAt&&(beforeAt<start+'T00:00:00'||beforeAt>=end+'T23:59:59.999')))return {data:null,error:{code:'22023',message:'An in-range timestamp and UUID cursor must be supplied together'}};
    const matches=orders.filter(x=>x.created_at.slice(0,10)>=start&&x.created_at.slice(0,10)<=end).filter(x=>status==='all'||(status==='pending'&&!x.confirmed_at&&x.refunded_amount===0)||(status==='confirmed'&&x.confirmed_at&&x.refunded_amount===0)||(status==='partially_refunded'&&x.refunded_amount>0&&x.refunded_amount<x.amount)||(status==='refunded'&&x.refunded_amount===x.amount)).sort((x,y)=>y.created_at.localeCompare(x.created_at)||y.id.localeCompare(x.id));
-   const confirmed=matches.filter(x=>x.confirmed_at),refunded=matches.reduce((n,x)=>n+Number(x.refunded_amount||0),0),gross=confirmed.reduce((n,x)=>n+Number(x.amount||0),0);
-   return {data:{summary:{order_count:matches.length,pending_count:matches.filter(x=>!x.confirmed_at&&x.refunded_amount===0).length,confirmed_gross:gross,refunded_total:refunded,net:gross-refunded},orders:matches.slice(0,50).map(x=>({...clone(x),donor_receipt_reference:null})),next_cursor:null},error:null};
+   const candidates=matches.filter(x=>!beforeAt||x.created_at<beforeAt||(x.created_at===beforeAt&&x.id<beforeId)),page=candidates.slice(0,50),confirmed=matches.filter(x=>x.confirmed_at),refunded=matches.reduce((n,x)=>n+Number(x.refunded_amount||0),0),gross=confirmed.reduce((n,x)=>n+Number(x.amount||0),0),last=page[page.length-1];
+   return {data:{summary:{order_count:matches.length,pending_count:matches.filter(x=>!x.confirmed_at&&x.refunded_amount===0).length,confirmed_gross:gross,refunded_total:refunded,net:gross-refunded},orders:page.map(x=>({...clone(x),donor_receipt_reference:null})),next_cursor:candidates.length>50&&last?{created_at:last.created_at,id:last.id}:null},error:null};
   }
   if(name==='triage_list'){
    const p=activeProfile();
