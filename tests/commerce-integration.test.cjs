@@ -91,6 +91,13 @@ test('public page hardcodes no account and renders only via the RPC', () => {
   assert.match(layout, /page\.url == '\/support\/'[\s\S]*public-commerce\.js/);
 });
 
+test('public commerce images reserve a stable 4:3 frame without cropping', () => {
+  const css = read('assets/css/commerce.css');
+  assert.match(css, /\\.commerce-image\\s*\\{[^}]*aspect-ratio:\\s*4\\s*\\/\\s*3/s);
+  assert.match(css, /\\.commerce-image\\s*\\{[^}]*object-fit:\\s*contain/s);
+  assert.match(css, /\\.commerce-image\\s*\\{[^}]*background:\\s*var\\(--surface-muted\\)/s);
+});
+
 test('commerce CSS uses tokens only (no hard-coded colors)', () => {
   for (const file of ['assets/css/admin-commerce.css', 'assets/css/commerce.css']) {
     assert.doesNotMatch(read(file), /#[0-9a-fA-F]{3,8}\b|rgba?\(/);
