@@ -95,3 +95,14 @@ test('Demo inventory fixtures enforce stock consultation and inventory-managemen
  assert.match(layout,/if\(name==='get_center_health'\)/);
  assert.match(layout,/lots_without_product/);
 });
+
+
+test('Demo accounting payment lookup is local, permission-gated and validates date filters',()=>{
+ const layout=read('_layouts/admin-demo.html');
+ assert.match(layout,/list_accounting_payment_orders/);
+ assert.match(layout,/get_accounting_payment_order/);
+ assert.match(layout,/Accounting read permission required/);
+ assert.match(layout,/DEMO-LINEPAY-001/);
+ assert.match(layout,/p_start_day/);
+ assert.match(layout,/next_cursor:null/);
+});
