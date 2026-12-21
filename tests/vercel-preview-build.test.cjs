@@ -5,14 +5,15 @@ const path = require('node:path');
 const test = require('node:test');
 const {
   assertPreviewEnvironment,
+  createBuildEnvironment,
   readProductionConfig,
   createPreviewStub,
   scanOutputDirectory
 } = require('../scripts/vercel-preview-build.cjs');
 
-const productionSource = `const SUPABASE_URL = 'https://project-ref.supabase.co';
+const productionSource = \`const SUPABASE_URL = 'https://project-ref.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_fixture_key_123456789';
-`;
+\`;
 
 test('Preview guard fails closed outside the Vercel Preview environment', () => {
   assert.doesNotThrow(() => assertPreviewEnvironment({ VERCEL_ENV: 'preview' }));
@@ -21,20 +22,35 @@ test('Preview guard fails closed outside the Vercel Preview environment', () => 
   }
 });
 
+test('Jekyll build environment explicitly uses UTF-8 locales', () => {
+  const env = createBuildEnvironment({
+    PATH: '/usr/bin',
+    LANG: 'C',
+    LC_ALL: 'C',
+    LC_CTYPE: 'POSIX',
+    VERCEL_ENV: 'preview'
+  });
+  assert.equal(env.PATH, '/usr/bin');
+  assert.equal(env.VERCEL_ENV, 'preview');
+  assert.equal(env.LANG, 'C.UTF-8');
+  assert.equal(env.LC_ALL, 'C.UTF-8');
+  assert.equal(env.LC_CTYPE, 'C.UTF-8');
+});
+
 test('production Supabase settings are extracted and validated before replacement', () => {
   assert.deepEqual(readProductionConfig(productionSource), {
     url: 'https://project-ref.supabase.co',
     key: 'sb_publishable_fixture_key_123456789'
   });
   assert.throws(() => readProductionConfig('const SUPABASE_URL = "https://project-ref.supabase.co";'), /SUPABASE_ANON_KEY/);
-  assert.throws(() => readProductionConfig(`const SUPABASE_URL = 'http://project-ref.supabase.co'; const SUPABASE_ANON_KEY = 'fixture';`), /valid hosted Supabase/);
+  assert.throws(() => readProductionConfig(\`const SUPABASE_URL = 'http://project-ref.supabase.co'; const SUPABASE_ANON_KEY = 'fixture';\`), /valid hosted Supabase/);
   for (const unsafeUrl of [
     'https://project-ref.supabase.co.evil.example',
     'https://user@project-ref.supabase.co',
     'https://project-ref.supabase.co:8443',
     'https://project-ref.supabase.co/path'
   ]) {
-    assert.throws(() => readProductionConfig(`const SUPABASE_URL = '${unsafeUrl}'; const SUPABASE_ANON_KEY = 'fixture';`), /valid hosted Supabase/);
+    assert.throws(() => readProductionConfig(\`const SUPABASE_URL = '\${unsafeUrl}'; const SUPABASE_ANON_KEY = 'fixture';\`), /valid hosted Supabase/);
   }
 });
 
@@ -59,13 +75,13 @@ test('artifact scan rejects the production URL, exact key, and publishable-key p
   await fs.writeFile(path.join(output, 'index.html'), '<main>Preview content</main>');
   await assert.doesNotReject(() => scanOutputDirectory(output, config));
 
-  await fs.writeFile(path.join(output, 'assets/js/leak.js'), `const endpoint = '${config.url}';`);
+  await fs.writeFile(path.join(output, 'assets/js/leak.js'), \`const endpoint = '\${config.url}';\`);
   await assert.rejects(() => scanOutputDirectory(output, config), /production Supabase project URL/);
 
-  await fs.writeFile(path.join(output, 'assets/js/leak.js'), `const token = '${config.key}';`);
+  await fs.writeFile(path.join(output, 'assets/js/leak.js'), \`const token = '\${config.key}';\`);
   await assert.rejects(() => scanOutputDirectory(output, config), /production Supabase publishable\/anon key/);
 
-  await fs.writeFile(path.join(output, 'assets/js/leak.js'), `const token = 'sb_publishable_another_key_123456789';`);
+  await fs.writeFile(path.join(output, 'assets/js/leak.js'), \`const token = 'sb_publishable_another_key_123456789';\`);
   await assert.rejects(() => scanOutputDirectory(output, config), /Supabase publishable key pattern/);
 });
 
