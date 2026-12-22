@@ -85,6 +85,18 @@
   // Count 0 / failed / no permission -> item omitted entirely.
   function renderTodos(mount, items) {
     const shown = items.filter(item => item && item.count > 0 && tabVisible(item.tab));
+    const total = shown.reduce((sum, item) => sum + (Number(item.count) || 0), 0);
+    const indicator = document.getElementById('admin-todo-indicator');
+    const menuCount = document.getElementById('admin-header-todos-count');
+    const todoButton = document.getElementById('admin-header-todos-open');
+    if (indicator) indicator.hidden = total <= 0;
+    if (menuCount) { menuCount.textContent = String(total); menuCount.hidden = total <= 0; }
+    if (todoButton) todoButton.hidden = total <= 0;
+    const moreButton = document.getElementById('admin-header-more-toggle');
+    if (moreButton) {
+      moreButton.setAttribute('aria-label', total > 0 ? `更多後台工具，有 ${total} 項待辦` : '更多後台工具');
+      moreButton.title = total > 0 ? `更多（${total} 項待辦）` : '更多';
+    }
     if (!shown.length) { mount.hidden = true; mount.replaceChildren(); return; }
     const title = el('h2', '待辦提醒', 'admin-todos-title');
     const row = el('div', '', 'admin-todos-row');
@@ -186,6 +198,9 @@
   document.addEventListener('DOMContentLoaded', () => {
     const guideMount = document.getElementById('admin-onboarding');
     const todoMount = document.getElementById('admin-todos');
+    const moreButton = document.getElementById('admin-header-more-toggle');
+    const moreMenu = document.getElementById('admin-header-more-menu');
+    const todoButton = document.getElementById('admin-header-todos-open');
     if (!guideMount || !todoMount || !root.AdminUI) return;
     let generation = 0;
     let profile = null;
@@ -211,11 +226,66 @@
       }).observe(badge, { childList: true, characterData: true, subtree: true });
     }
 
-    const openGuide = () => {
-      renderGuide(guideMount);
-      guideMount.scrollIntoView({ block: 'start' });
-      guideMount.querySelector('button')?.focus({ preventScroll: true });
+    const closeMoreMenu = () => {
+      if (!moreMenu || !moreButton) return;
+      moreMenu.hidden = true;
+      moreButton.setAttribute('aria-expanded', 'false');
     };
+    const closeCards = () => {
+      guideMount.hidden = true;
+      todoMount.hidden = true;
+      guideMount.setAttribute('aria-hidden', 'true');
+      todoMount.setAttribute('aria-hidden', 'true');
+    };
+    const closeToolbar = () => {
+      closeMoreMenu();
+      closeCards();
+    };
+    const openGuide = () => {
+      const opening = guideMount.hidden;
+      closeCards();
+      closeMoreMenu();
+      if (opening) {
+        renderGuide(guideMount);
+        guideMount.hidden = false;
+        guideMount.setAttribute('aria-hidden', 'false');
+        guideMount.querySelector('button')?.focus({ preventScroll: true });
+      }
+    };
+    const openTodos = () => {
+      if (todoMount.hidden) {
+        closeCards();
+        closeMoreMenu();
+        if (todoItems.some(item => item && item.count > 0 && tabVisible(item.tab))) {
+          todoMount.hidden = false;
+          todoMount.setAttribute('aria-hidden', 'false');
+          todoMount.querySelector('button')?.focus({ preventScroll: true });
+        }
+      } else closeCards();
+    };
+    if (moreButton && moreMenu) {
+      moreButton.addEventListener('click', () => {
+        const opening = moreMenu.hidden;
+        closeCards();
+        moreMenu.hidden = !opening;
+        moreButton.setAttribute('aria-expanded', String(opening));
+        if (opening) moreMenu.querySelector('[role="menuitem"]:not([hidden])')?.focus();
+      });
+      moreMenu.addEventListener('click', event => {
+        if (event.target.closest('#admin-header-todos-open')) openTodos();
+      });
+    }
+    if (todoButton) todoButton.addEventListener('click', openTodos);
+    document.addEventListener('click', event => {
+      if (!event.target.closest('.admin-header-actions')) closeToolbar();
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key !== 'Escape') return;
+      const wasOpen = (moreMenu && !moreMenu.hidden) || !guideMount.hidden || !todoMount.hidden;
+      if (!wasOpen) return;
+      closeToolbar();
+      moreButton?.focus({ preventScroll: true });
+    }, true);
     ['admin-guide-open', 'admin-guide-open-settings'].forEach(id => {
       const button = document.getElementById(id);
       if (button) button.addEventListener('click', openGuide);
@@ -230,22 +300,29 @@
       const helpButton = document.getElementById('admin-guide-open');
       if (helpButton) helpButton.hidden = !approved;
       if (!approved) {
-        guideMount.hidden = true; guideMount.replaceChildren();
-        todoMount.hidden = true; todoMount.replaceChildren();
+        closeToolbar();
+        guideMount.replaceChildren();
+        todoMount.replaceChildren();
+        if (moreButton) moreButton.hidden = true;
         return;
       }
+      if (moreButton) moreButton.hidden = false;
       // Tabs are shown/hidden by admin.js in the same event turn;
       // defer one frame so visibility (permission) is settled.
       requestAnimationFrame(() => {
-        if (!dismissed()) renderGuide(guideMount);
+        // The guide is deliberately on-demand; it no longer occupies
+        // dashboard space on every first login.
+        guideMount.hidden = true;
         refreshTodos();
       });
     });
     root.questionnaireSupabase?.auth?.onAuthStateChange(event => {
       if (event === 'SIGNED_OUT') {
         profile = null; generation += 1; todoItems = [];
-        guideMount.hidden = true; guideMount.replaceChildren();
-        todoMount.hidden = true; todoMount.replaceChildren();
+        closeToolbar();
+        guideMount.replaceChildren();
+        todoMount.replaceChildren();
+        if (moreButton) moreButton.hidden = true;
       }
     });
   });
