@@ -30,9 +30,6 @@
     const sub = document.getElementById(id.replace('admin-tab-', 'admin-subtab-'));
     return Boolean(sub && !sub.hidden && !sub.disabled);
   };
-  const dismissed = () => {
-    try { return localStorage.getItem(KEY) === '1'; } catch { return false; }
-  };
   const remember = () => {
     try { localStorage.setItem(KEY, '1'); } catch { /* storage unavailable */ }
   };
@@ -277,9 +274,23 @@
         moreButton.setAttribute('aria-expanded', String(opening));
         if (opening) moreMenu.querySelector('[role="menuitem"]:not([hidden])')?.focus();
       });
+      moreMenu.addEventListener('keydown', event => {
+        const items = [...moreMenu.querySelectorAll('[role="menuitem"]:not([hidden])')];
+        if (!items.length) return;
+        const index = items.indexOf(document.activeElement);
+        let next = null;
+        if (event.key === 'ArrowDown') next = items[(index + 1 + items.length) % items.length];
+        else if (event.key === 'ArrowUp') next = items[(index - 1 + items.length) % items.length];
+        else if (event.key === 'Home') next = items[0];
+        else if (event.key === 'End') next = items[items.length - 1];
+        if (next) { event.preventDefault(); next.focus(); }
+      });
     }
     if (todoButton) todoButton.addEventListener('click', openTodos);
     document.addEventListener('click', event => {
+      if (!event.target.closest('.admin-header-actions')) closeToolbar();
+    });
+    document.addEventListener('focusin', event => {
       if (!event.target.closest('.admin-header-actions')) closeToolbar();
     });
     document.addEventListener('keydown', event => {
