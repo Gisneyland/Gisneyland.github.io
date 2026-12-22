@@ -120,3 +120,35 @@ test('Demo reconciliation actions are permission-gated and month close is irreve
  assert.match(layout,/Open reconciliation items require acknowledgement/);
  assert.match(layout,/Reconciliation administrator permission required/);
 });
+
+test('Demo POS provides local fictional products, stock, and isolated shift fixtures',()=>{
+ const layout=read('_layouts/admin-demo.html');
+ assert.match(layout,/pos_shifts:\[\]/);
+ assert.match(layout,/pos_sales:\[\]/);
+ assert.match(layout,/pos_sale_items:\[\]/);
+ assert.match(layout,/pos_stock_movements:\[/);
+ assert.match(layout,/DEMO-POS-001/);
+ assert.match(layout,/DEMO-POS-002/);
+ assert.match(layout,/sellable:true/);
+});
+test('Demo POS implements the complete local register RPC contract',()=>{
+ const layout=read('_layouts/admin-demo.html');
+ for(const rpc of ['pos_current_shift','pos_open_shift','pos_list_items','pos_checkout','pos_shift_summary','pos_void_sale','pos_restock','pos_close_shift','pos_open_shift_alerts']) {
+  assert.ok(layout.includes("name==='"+rpc+"'"),rpc);
+ }
+ assert.match(layout,/Open your own shift first/);
+ assert.match(layout,/A shift is already open/);
+ assert.match(layout,/Insufficient stock/);
+ assert.match(layout,/Cash receipt already exists/);
+ assert.match(layout,/Administrator required/);
+ assert.match(layout,/Stock cannot go below zero/);
+ assert.match(layout,/DEMO-P/);
+});
+test('Demo POS enforces local idempotency, inventory permissions, and shift ownership',()=>{
+ const layout=read('_layouts/admin-demo.html');
+ assert.match(layout,/x\.cashier_id===p\.user_id&&x\.request_id===request/);
+ assert.match(layout,/p\.account_role!=='administrator'&&shift\.opened_by!==p\.user_id/);
+ assert.match(layout,/permissions\.includes\('inventory\.manage'\)/);
+ assert.match(layout,/sale\.voided_at/);
+ assert.match(layout,/shift\.closed_at/);
+});
