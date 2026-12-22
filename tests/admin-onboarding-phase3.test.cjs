@@ -193,6 +193,6 @@ test('compact header toolbar: search stays available, actions and cards are on d
 
 test('global search renders result indices without assigning the read-only dataset property', () => {
   const search = read('assets/js/admin-global-search.js');
-  assert.match(search, /button\\.dataset\\.index\\s*=\\s*String\\(index\\)/);
-  assert.doesNotMatch(search, /dataset:\\s*\\{\\s*index:/);
+  assert.ok(search.includes('button.dataset.index = String(index)'));
+  assert.ok(!search.includes('dataset: { index:'));
 });
