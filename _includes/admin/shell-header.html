@@ -5,25 +5,48 @@
       <h1 id="admin-title">後台管理</h1>
       <p class="admin-subtitle">工作人員後台與志工專區共用入口，登入後依帳號自動分流。</p>
     </div>
-    <div class="admin-header-actions">
-      <button id="global-search-button" class="admin-button secondary" type="button" aria-label="全域搜尋（Ctrl+K）" title="全域搜尋（Ctrl+K）" hidden>
-        <span class="material-icons notranslate" translate="no" aria-hidden="true">search</span>
-        <span class="admin-search-label">搜尋</span>
-      </button>
-      <button id="theme-toggle-button" class="admin-button secondary icon-only" type="button" aria-label="切換主題" title="切換主題">
-        <span class="material-icons notranslate" translate="no" aria-hidden="true">brightness_auto</span>
-      </button>
-      <a id="admin-home-button" class="admin-button secondary icon-only" href="{{ '/' | relative_url }}" aria-label="回到首頁" title="回到首頁">
-        <span class="material-icons notranslate" translate="no" aria-hidden="true">home</span>
-      </a>
-      <a id="open-questionnaire-button" class="admin-button secondary icon-only" href="{{ '/hiva/' | relative_url }}" target="_blank" rel="noopener" aria-label="回到問卷（在新分頁開啟）" title="回到問卷（在新分頁開啟）" hidden>
-        <span class="material-icons notranslate" translate="no" aria-hidden="true">assignment</span>
-      </a>
-      <button id="admin-guide-open" class="admin-button secondary icon-only" type="button" aria-label="開啟首次使用引導" title="首次使用引導" hidden>
-        <span class="material-icons notranslate" translate="no" aria-hidden="true">help_outline</span>
-      </button>
-      <button id="sign-out-button" class="admin-button secondary icon-only" type="button" aria-label="登出" title="登出" hidden>
-        <span class="material-icons notranslate" translate="no" aria-hidden="true">logout</span>
-      </button>
+    <div class="admin-header-actions admin-toolbar" aria-label="後台工具列">
+      <form id="admin-header-search-form" class="admin-header-search" role="search">
+        <label class="visually-hidden" for="admin-header-search-input">搜尋後台資料</label>
+        <input id="admin-header-search-input" class="admin-header-search-input" type="search"
+          placeholder="搜尋…" autocomplete="off" maxlength="60" aria-label="搜尋後台資料" />
+        <button id="global-search-button" class="admin-button secondary icon-only" type="submit"
+          aria-label="搜尋" title="搜尋" hidden>
+          <span class="material-icons notranslate" translate="no" aria-hidden="true">search</span>
+        </button>
+      </form>
+      <div class="admin-header-more-wrap">
+        <button id="admin-header-more-toggle" class="admin-button secondary icon-only admin-header-more-toggle"
+          type="button" aria-label="更多後台工具" aria-controls="admin-header-more-menu"
+          aria-expanded="false" title="更多">
+          <span class="material-icons notranslate" translate="no" aria-hidden="true">more_horiz</span>
+          <span id="admin-todo-indicator" class="admin-todo-indicator" aria-hidden="true" hidden></span>
+        </button>
+        <div id="admin-header-more-menu" class="admin-header-more-menu" role="menu" aria-label="更多後台工具" hidden>
+          <button id="theme-toggle-button" class="admin-header-menu-item" type="button" role="menuitem">
+            <span class="material-icons notranslate" translate="no" aria-hidden="true">brightness_auto</span>切換主題
+          </button>
+          <a id="admin-home-button" class="admin-header-menu-item" href="{{ '/' | relative_url }}" role="menuitem">
+            <span class="material-icons notranslate" translate="no" aria-hidden="true">home</span>回到首頁
+          </a>
+          <a id="open-questionnaire-button" class="admin-header-menu-item" href="{{ '/hiva/' | relative_url }}"
+            target="_blank" rel="noopener" role="menuitem" hidden>
+            <span class="material-icons notranslate" translate="no" aria-hidden="true">assignment</span>回到問卷
+          </a>
+          <button id="admin-header-todos-open" class="admin-header-menu-item" type="button" role="menuitem" aria-haspopup="true">
+            <span class="material-icons notranslate" translate="no" aria-hidden="true">notifications</span>
+            <span>待辦提醒</span><span id="admin-header-todos-count" class="admin-header-menu-count" hidden></span>
+          </button>
+          <button id="admin-guide-open" class="admin-header-menu-item" type="button" role="menuitem"
+            aria-label="開啟首次使用引導" title="首次使用引導" hidden>
+            <span class="material-icons notranslate" translate="no" aria-hidden="true">help_outline</span>使用說明
+          </button>
+          <button id="sign-out-button" class="admin-header-menu-item" type="button" role="menuitem" hidden>
+            <span class="material-icons notranslate" translate="no" aria-hidden="true">logout</span>登出
+          </button>
+        </div>
+      </div>
+      <section id="admin-onboarding" class="admin-header-popover admin-guide-popover" aria-label="後台使用說明" hidden></section>
+      <section id="admin-todos" class="admin-header-popover admin-todos" aria-label="待辦提醒" hidden></section>
     </div>
   </div>
