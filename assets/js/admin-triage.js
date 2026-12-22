@@ -356,7 +356,7 @@
     const { mount, data } = current;
     const items = data.items || [];
     const deferred = data.deferred || [];
-    updateQueueCount(items.length);
+    updateQueueCount(items.length + deferred.length);
     const output = root.AdminUI.statusBanner(current.status.text, current.status.kind);
     output.hidden = !current.status.text;
     const card = node('section', '', { className: 'triage-card' });
@@ -429,7 +429,7 @@
     const button = document.getElementById('admin-header-triage-open');
     const badge = document.getElementById('admin-header-triage-count');
     if (!button || !badge) return;
-    button.hidden = false;
+    button.hidden = !failed && !(count > 0);
     badge.textContent = failed ? '!' : String(count || 0);
     badge.hidden = !failed && !(count > 0);
     button.setAttribute('aria-label', failed
