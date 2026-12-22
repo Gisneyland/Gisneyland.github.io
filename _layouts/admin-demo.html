@@ -67,7 +67,7 @@ const seed={
   {id:'DEMO-RESP-002',created_at:'2026-12-03T04:00:00Z',updated_at:'2026-12-03T04:00:00Z',status:'draft',language:'zh-TW',anonymous_consult_code:'DEMO-CODE-002',consult_uploads:[],task_progress:[],response_data:{screener:'DEMO-002',screening_place:'竹北市（虛構）',nationality:'VN',screening_interpretation:'pending',screening_at:'2026-12-03'}}
  ],
  payment_methods:[{id:'cash',label:'現金',enabled:true},{id:'line_pay',label:'LINE Pay（模擬）',enabled:false},{id:'bank_transfer',label:'銀行轉帳（模擬）',enabled:false}],
- screening_payment_orders:[],cash_ledger:[{id:'DEMO-CASH-001',amount:1200,description:'場地清潔費（假資料）',created_at:'2026-12-01T02:00:00Z'}],cash_ledger_receipts:[{receipt:'DEMO-CASH-001',gross:1200,refunded:0}],cash_ledger_events:[{id:'1',receipt:'DEMO-CASH-001',action:'receive',amount:1200,delta:1200,recorded_at:'2026-12-21T02:00:00Z',actor_id:'demo-admin'}],cash_ledger_requests:[],
+ screening_payment_orders:[],screening_cash_document_links:[],screening_line_pay_donor_receipt_links:[],cash_ledger:[{id:'DEMO-CASH-001',amount:1200,description:'場地清潔費（假資料）',created_at:'2026-12-01T02:00:00Z'}],cash_ledger_receipts:[{receipt:'DEMO-CASH-001',gross:1200,refunded:0}],cash_ledger_events:[{id:'1',receipt:'DEMO-CASH-001',action:'receive',amount:1200,delta:1200,recorded_at:'2026-12-21T02:00:00Z',actor_id:'demo-admin'}],cash_ledger_requests:[],
  screening_kit_batches:[{id:'DEMO-KIT-001',name:'活動背心（假資料）',quantity:24,remaining_quantity:24}],resource_categories:[{id:'DEMO-CAT-PRODUCT',domain:'product',label:'篩檢用品',color:'#2563eb',sort_order:1,enabled:true}],catalog_items:[{id:'DEMO-PRODUCT-001',label:'HIV 快篩試劑（假資料）',unit:'盒',category_id:'DEMO-CAT-PRODUCT',price:null,sellable:false,enabled:true,created_at:'2026-12-01T00:00:00Z'},{id:'DEMO-POS-001',label:'彩虹徽章（假資料）',unit:'個',category_id:'DEMO-CAT-PRODUCT',price:100,sellable:true,enabled:true,created_at:'2026-12-01T00:00:00Z'},{id:'DEMO-POS-002',label:'帆布袋（假資料）',unit:'個',category_id:'DEMO-CAT-PRODUCT',price:250,sellable:true,enabled:true,created_at:'2026-12-01T00:00:00Z'}],screening_stock_lots:[{id:'DEMO-LOT-001',kit:'hiv_1_month',lot:'DEMO-HIV-2026',available:12,catalog_item_id:null,purchase_order:'DEMO-PO-001',supplier_invoice:'DEMO-INV-001'}],screening_stock_movements:[],screening_stock_response_links:[],
 pos_shifts:[],pos_sales:[],pos_sale_items:[],pos_stock_movements:[{id:'DEMO-POS-STOCK-001',item_id:'DEMO-POS-001',delta:18,reason:'restock',actor_id:'demo-admin',recorded_at:'2026-12-20T02:00:00Z'},{id:'DEMO-POS-STOCK-002',item_id:'DEMO-POS-002',delta:8,reason:'restock',actor_id:'demo-admin',recorded_at:'2026-12-20T02:00:00Z'}],
  forms:[{id:'DEMO-FORM-001',title:'志工報名表（假資料）',status:'published',created_at:'2026-12-01T00:00:00Z'}],
@@ -244,8 +244,8 @@ const client={
    const p=activeProfile(),canRead=p&&(p.account_role==='administrator'||(Array.isArray(p.permissions)&&p.permissions.includes('accounting.read')));
    if(!canRead)return {data:null,error:{code:'42501',message:'Accounting read permission required'}};
    if(!Array.isArray(db.screening_payment_orders)||!db.screening_payment_orders.length)db.screening_payment_orders=[
-    {id:'11111111-1111-4111-8111-111111111111',response_id:'DEMO-RESP-001',amount:800,currency:'TWD',transaction_id:'DEMO-LINEPAY-001',confirmed_at:'2026-12-02T05:00:00Z',refunded_amount:100,last_checked_at:'2026-12-02T05:10:00Z',created_at:'2026-12-02T04:30:00Z'},
-    {id:'22222222-2222-4222-8222-222222222222',response_id:'DEMO-RESP-002',amount:500,currency:'TWD',transaction_id:'DEMO-LINEPAY-002',confirmed_at:null,refunded_amount:0,last_checked_at:null,created_at:'2026-12-03T04:30:00Z'}
+    {id:'11111111-1111-4111-8111-111111111111',response_id:'DEMO-RESP-001',amount:800,currency:'TWD',transaction_id:'DEMO-LINEPAY-001',provider:'line_pay',kind:'hiv',confirmed_at:'2026-12-02T05:00:00Z',refunded_amount:100,last_checked_at:'2026-12-02T05:10:00Z',created_at:'2026-12-02T04:30:00Z'},
+    {id:'22222222-2222-4222-8222-222222222222',response_id:'DEMO-RESP-002',amount:500,currency:'TWD',transaction_id:'DEMO-LINEPAY-002',provider:'line_pay',kind:'syphilis',confirmed_at:null,refunded_amount:0,last_checked_at:null,created_at:'2026-12-03T04:30:00Z'}
    ];
    const orders=db.screening_payment_orders;
    if(name==='get_accounting_payment_order'){const row=orders.find(x=>x.id===args.p_order_id);return {data:row?{...clone(row),donor_receipt_reference:null}:null,error:null};}
@@ -292,6 +292,57 @@ const client={
     const report={month,screenings:{},stock:[],line_pay:{},cash:{received:1200,refunded:0},stock_counts:{lots_with_stock:1,counted_in_month:0,unresolved_variances:0},open_items:openItems,resolved_items:db.demo_reconciliation_items.filter(x=>x.resolved&&String(x.occurred_at).slice(0,7)===month.slice(0,7)).length,closed_at:new Date().toISOString(),closed_with_open_items:open};
     db.screening_reconciliation_closes.push({month,closed_at:report.closed_at,open_items:open,snapshot:clone(report)});persist();return {data:report,error:null};
    }
+  }
+  if(name==='get_screening_document_links'){
+   const p=activeProfile(),responseId=String(args.p_response_id??'');
+   if(!p||p.account_role!=='administrator'||p.approval_status!=='approved'||!p.privacy_consent_at)return {data:null,error:{code:'42501',message:'Approved administrator with privacy consent required'}};
+   if(!db.questionnaire_responses.some(x=>String(x.id)===responseId))return {data:null,error:{code:'P0002',message:'Questionnaire not found'}};
+   const link=(db.screening_cash_document_links||[]).find(x=>String(x.response_id)===responseId);
+   const receipt=link&&(db.cash_ledger_receipts||[]).find(x=>x.receipt===link.cash_receipt);
+   const cash=link&&receipt?{receipt:receipt.receipt,gross:receipt.gross,refunded:receipt.refunded,donor_receipt_reference:link.donor_receipt_reference||null}:null;
+   const linePay=(db.screening_payment_orders||[]).filter(x=>String(x.response_id)===responseId&&x.provider==='line_pay').map(order=>{
+    const donor=(db.screening_line_pay_donor_receipt_links||[]).find(x=>x.order_id===order.id&&String(x.response_id)===responseId);
+    return {id:order.id,kind:order.kind||'hiv',amount:order.amount,confirmed_at:order.confirmed_at,refunded_amount:order.refunded_amount||0,donor_receipt_reference:donor?.donor_receipt_reference||null};
+   });
+   return {data:{cash,line_pay:linePay},error:null};
+  }
+  if(name==='set_screening_cash_document_link'){
+   const p=activeProfile(),responseId=String(args.p_response_id??''),expected=args.p_expected_receipt??null,raw=args.p_cash_receipt;
+   if(!p||p.account_role!=='administrator'||p.approval_status!=='approved'||!p.privacy_consent_at)return {data:null,error:{code:'42501',message:'Approved administrator with privacy consent required'}};
+   if(!db.questionnaire_responses.some(x=>String(x.id)===responseId))return {data:null,error:{code:'P0002',message:'Questionnaire not found'}};
+   const receipt=raw==null?null:String(raw).trim().toUpperCase();
+   if(receipt!==null&&!/^[A-Z0-9-]{1,40}$/.test(receipt))return {data:null,error:{code:'22023',message:'Invalid cash receipt number'}};
+   db.screening_cash_document_links=db.screening_cash_document_links||[];
+   const current=db.screening_cash_document_links.find(x=>String(x.response_id)===responseId);
+   const currentReceipt=current?.cash_receipt??null;
+   if(currentReceipt===receipt)return {data:null,error:null};
+   if(currentReceipt!==(expected??null)||(currentReceipt!==null&&receipt!==null))return {data:null,error:{code:'55000',message:'Cash receipt link has changed or must first be removed'}};
+   if(receipt===null){db.screening_cash_document_links=db.screening_cash_document_links.filter(x=>String(x.response_id)!==responseId);persist();return {data:null,error:null};}
+   if(!(db.cash_ledger_receipts||[]).some(x=>x.receipt===receipt))return {data:null,error:{code:'P0002',message:'Existing cash receipt required'}};
+   if(db.screening_cash_document_links.some(x=>x.cash_receipt===receipt))return {data:null,error:{code:'23505',message:'Cash receipt already linked to another questionnaire'}};
+   db.screening_cash_document_links.push({response_id:responseId,cash_receipt:receipt,donor_receipt_reference:null});persist();return {data:null,error:null};
+  }
+  if(name==='set_screening_donor_receipt_reference'){
+   const p=activeProfile(),responseId=String(args.p_response_id??''),cashReceipt=args.p_cash_receipt??null,orderId=args.p_order_id??null,raw=args.p_reference;
+   if(!p||p.account_role!=='administrator'||p.approval_status!=='approved'||!p.privacy_consent_at)return {data:null,error:{code:'42501',message:'Approved administrator with privacy consent required'}};
+   if(Boolean(cashReceipt)===Boolean(orderId))return {data:null,error:{code:'22023',message:'Exactly one payment target is required'}};
+   if(!db.questionnaire_responses.some(x=>String(x.id)===responseId))return {data:null,error:{code:'P0002',message:'Questionnaire not found'}};
+   const reference=raw==null?null:String(raw).trim();
+   if(reference!==null&&!/^[A-Za-z0-9][A-Za-z0-9-]{0,39}$/.test(reference))return {data:null,error:{code:'22023',message:'Invalid donor receipt reference'}};
+   if(cashReceipt!==null){
+    const link=(db.screening_cash_document_links||[]).find(x=>String(x.response_id)===responseId&&x.cash_receipt===cashReceipt);
+    if(!link)return {data:null,error:{code:'P0002',message:'Cash receipt is not linked to this questionnaire'}};
+    link.donor_receipt_reference=reference;persist();return {data:null,error:null};
+   }
+   const order=(db.screening_payment_orders||[]).find(x=>x.id===orderId&&String(x.response_id)===responseId&&x.provider==='line_pay');
+   if(!order)return {data:null,error:{code:'P0002',message:'LINE Pay order is not linked to this questionnaire'}};
+   db.screening_line_pay_donor_receipt_links=db.screening_line_pay_donor_receipt_links||[];
+   const existing=db.screening_line_pay_donor_receipt_links.find(x=>x.order_id===orderId);
+   if(existing&&String(existing.response_id)!==responseId)return {data:null,error:{code:'P0002',message:'LINE Pay order is not linked to this questionnaire'}};
+   if(reference===null)db.screening_line_pay_donor_receipt_links=db.screening_line_pay_donor_receipt_links.filter(x=>x.order_id!==orderId);
+   else if(existing)existing.donor_receipt_reference=reference;
+   else db.screening_line_pay_donor_receipt_links.push({order_id:orderId,response_id:responseId,donor_receipt_reference:reference});
+   persist();return {data:null,error:null};
   }
   if(name==='pos_current_shift'){
    const p=activeProfile();
