@@ -153,3 +153,39 @@ test('phase3: inventory doc records completion and pending decisions', () => {
     assert.match(doc, new RegExp(word));
   }
 });
+
+
+test('compact header toolbar: search stays available, actions and cards are on demand', () => {
+  const header = read('_includes/admin/shell-header.html');
+  const nav = read('_includes/admin/dashboard-nav.html');
+  const css = read('assets/css/admin-productivity.css');
+  const search = read('assets/js/admin-global-search.js');
+
+  assert.match(header, /id="admin-header-search-form"[^>]*hidden/);
+  assert.match(header, /id="admin-header-search-input"/);
+  assert.match(header, /id="global-search-button"[^>]*type="submit"/);
+  assert.match(header, /id="admin-header-more-toggle"[^>]*aria-expanded="false"[^>]*hidden/);
+  assert.match(header, /id="admin-header-more-menu"[^>]*role="menu"[^>]*hidden/);
+  assert.match(header, /id="admin-todo-indicator"[^>]*hidden/);
+  assert.match(header, /id="admin-header-todos-open"/);
+  assert.match(header, /id="admin-onboarding"[^>]*hidden/);
+  assert.match(header, /id="admin-todos"[^>]*hidden/);
+  assert.doesNotMatch(nav, /id="admin-onboarding"|id="admin-todos"/);
+
+  assert.match(onboarding, /admin-todo-indicator/);
+  assert.match(onboarding, /admin-header-todos-count/);
+  assert.match(onboarding, /aria-expanded/);
+  assert.match(onboarding, /event.key !== 'Escape'/);
+  assert.match(onboarding, /closeToolbar/);
+  assert.match(onboarding, /mount.setAttribute('aria-hidden', 'true')/);
+  assert.match(search, /admin-header-search-input/);
+  assert.match(search, /headerForm?.addEventListener('submit'/);
+  assert.match(search, /if (input.value) runSearch(input.value)/);
+
+  for (const selector of ['.admin-toolbar', '.admin-header-search-input',
+    '.admin-header-more-menu', '.admin-header-popover', '.admin-todo-indicator']) {
+    assert.ok(css.includes(selector), selector);
+  }
+  assert.match(css, /:focus-visible/);
+  assert.match(css, /@media (max-width: 640px)/);
+});
