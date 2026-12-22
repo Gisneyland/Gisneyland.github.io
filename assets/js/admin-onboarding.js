@@ -204,6 +204,8 @@
     const moreButton = document.getElementById('admin-header-more-toggle');
     const moreMenu = document.getElementById('admin-header-more-menu');
     const todoButton = document.getElementById('admin-header-todos-open');
+    const triagePopover = document.getElementById('admin-triage-popover');
+    const triageButton = document.getElementById('admin-header-triage-open');
     if (!guideMount || !todoMount || !root.AdminUI) return;
     let generation = 0;
     let profile = null;
@@ -239,6 +241,7 @@
       todoMount.hidden = true;
       guideMount.setAttribute('aria-hidden', 'true');
       todoMount.setAttribute('aria-hidden', 'true');
+      if (triagePopover) triagePopover.hidden = true;
     };
     const closeToolbar = () => {
       closeMoreMenu();
@@ -287,6 +290,15 @@
       });
     }
     if (todoButton) todoButton.addEventListener('click', openTodos);
+    if (triageButton && triagePopover) {
+      triageButton.addEventListener('click', () => {
+        const opening = triagePopover.hidden;
+        closeCards();
+        closeMoreMenu();
+        triagePopover.hidden = !opening;
+        if (opening) triagePopover.querySelector('button:not([disabled])')?.focus({ preventScroll: true });
+      });
+    }
     document.addEventListener('click', event => {
       if (!event.target.closest('.admin-header-actions')) closeToolbar();
     });
@@ -314,6 +326,7 @@
       todoItems = [];
       const helpButton = document.getElementById('admin-guide-open');
       if (helpButton) helpButton.hidden = !approved;
+      if (triageButton) triageButton.hidden = !approved;
       if (!approved) {
         closeToolbar();
         guideMount.replaceChildren();
