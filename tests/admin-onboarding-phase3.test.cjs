@@ -198,6 +198,7 @@ test('compact header toolbar: search stays available, actions and cards are on d
   assert.match(css, /@media \(max-width: 640px\)/);
   assert.match(css, /Put the heading and toolbar on separate rows/);
   assert.match(css, /position: fixed/);
+  assert.match(css, /#admin-triage-popover\\s*\\{\\s*position:\\s*fixed;/);
   const triage = read('assets/js/admin-triage.js');
   assert.match(triage, /document\.getElementById\('admin-triage'\)/);
   assert.match(triage, /updateQueueCount\(items\.length \+ deferred\.length\)/);
