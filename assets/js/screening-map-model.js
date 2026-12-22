@@ -241,6 +241,36 @@
     return 3;
   }
 
+  // Keep the minute-granular countdown ticker completely stopped while the
+  // document is backgrounded. Re-entering the page refreshes once immediately
+  // and then resumes the single interval.
+  function createVisibilityTicker(callback, intervalMs, documentRef, timers) {
+    let timer = null;
+    const start = () => {
+      if (!documentRef.hidden && timer === null) timer = timers.setInterval(callback, intervalMs);
+    };
+    const stop = () => {
+      if (timer === null) return;
+      timers.clearInterval(timer);
+      timer = null;
+    };
+    const onVisibilityChange = () => {
+      if (documentRef.hidden) stop();
+      else {
+        callback();
+        start();
+      }
+    };
+    documentRef.addEventListener('visibilitychange', onVisibilityChange);
+    start();
+    return {
+      stop() {
+        stop();
+        documentRef.removeEventListener?.('visibilitychange', onVisibilityChange);
+      }
+    };
+  }
+
   function collectPlaces({ center, settings, holidays, slots, records, now, calendar }) {
     const entries = [
       centerEntry({ center, settings, holidays, now, calendar }),
@@ -254,6 +284,6 @@
 
   return {
     taipeiTime, dateKey, validCoordinates, navigationUrl,
-    countdownLabel, centerEntry, outreachEntries, eventEntries, collectPlaces
+    countdownLabel, centerEntry, outreachEntries, eventEntries, collectPlaces, createVisibilityTicker
   };
 });
