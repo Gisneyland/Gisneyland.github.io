@@ -503,7 +503,6 @@
       input.focus();
     }
 
-    openButton.addEventListener('click', event => { event.preventDefault(); openDialog(); });
     headerForm?.addEventListener('submit', event => {
       event.preventDefault();
       if (!approved(profile)) return;
