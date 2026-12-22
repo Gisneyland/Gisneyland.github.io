@@ -187,5 +187,5 @@ test('compact header toolbar: search stays available, actions and cards are on d
     assert.ok(css.includes(selector), selector);
   }
   assert.match(css, /:focus-visible/);
-  assert.match(css, /@media (max-width: 640px)/);
+  assert.match(css, /@media \(max-width: 640px\)/);
 });
