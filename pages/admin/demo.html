@@ -11,12 +11,18 @@ assembles them in order. Rendered HTML is unchanged; the dashboard and
 shell sections opened in dashboard-nav/shell-header close below.
 {%- endcomment -%}
 {% include admin/shell-header.html %}
-<div id="demo-role-bar" class="admin-panel" style="margin-bottom:1rem">
-  <label for="demo-role">Demo 模擬身分</label>
-  <select id="demo-role"><option value="administrator">系統管理員</option><option value="content">內容活動管理員</option><option value="finance">財務管理員</option><option value="volunteer">志工管理員</option><option value="staff">一般工作人員（唯讀）</option></select>
-  <button id="demo-reset" class="admin-button secondary" type="button">重設假資料</button>
-  <p class="admin-muted">與現行後台共用相同版型、導覽、面板及響應式樣式；僅資料層使用本機假資料，不連接 Supabase 或外部交易服務。</p>
-</div>
+<section id="demo-role-bar" class="admin-panel admin-demo-tools" aria-label="測試工具" style="margin-bottom:1rem">
+  <div class="admin-demo-tools-heading">
+    <div><p class="eyebrow">PREVIEW ONLY</p><h2>測試工具</h2><p class="admin-muted">所有操作只會使用此瀏覽器的虛構資料，不會連接正式資料庫或外部服務。</p></div>
+    <span id="demo-mode-status" class="admin-demo-mode-status" role="status" aria-live="polite">尚未登入測試身分</span>
+  </div>
+  <div class="admin-demo-tools-controls">
+    <label for="demo-role">切換權限視角</label>
+    <select id="demo-role"><option value="administrator">系統管理員（全部權限）</option><option value="content">內容活動管理員</option><option value="finance">財務管理員</option><option value="volunteer">志工管理員</option><option value="staff">一般工作人員（唯讀）</option></select>
+    <button id="demo-quick-login" class="admin-button" type="button">直接進入測試後台</button>
+    <button id="demo-reset" class="admin-button secondary" type="button">重設假資料</button>
+  </div>
+</section>
 
 {% include admin/login.html %}
 
@@ -33,3 +39,32 @@ shell sections opened in dashboard-nav/shell-header close below.
 </section>
 
 {% include admin/dialogs.html %}
+
+<style>
+.admin-demo-tools{display:grid;gap:var(--space-3);border:1px solid var(--border)}
+.admin-demo-tools-heading,.admin-demo-tools-controls{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);flex-wrap:wrap}
+.admin-demo-tools-heading h2{margin:0}.admin-demo-tools-heading .eyebrow{margin:0 0 var(--space-1)}
+.admin-demo-tools-heading .admin-muted{margin:var(--space-1) 0 0}
+.admin-demo-mode-status{display:inline-flex;align-items:center;min-height:var(--touch-target);padding:.25rem .75rem;border-radius:var(--radius-pill);background:var(--surface-muted);color:var(--text);font-size:var(--text-sm);font-weight:700}
+.admin-demo-tools-controls{justify-content:flex-start}.admin-demo-tools-controls label{font-weight:700}
+.admin-demo-tools-controls select{min-height:var(--touch-target);min-width:min(18rem,100%);padding:var(--space-2) var(--space-3);border:1px solid var(--border);border-radius:var(--radius-md);background:var(--surface);color:var(--text);font:inherit}
+@media(max-width:640px){.admin-demo-tools-controls{align-items:stretch}.admin-demo-tools-controls select,.admin-demo-tools-controls .admin-button{width:100%}.admin-demo-mode-status{max-width:100%}}
+</style>
+<script>
+(function(){
+'use strict';
+const personas={administrator:{id:'demo-admin',email:'admin@example.test'},content:{id:'demo-content',email:'content@example.test'},finance:{id:'demo-finance',email:'finance@example.test'},volunteer:{id:'demo-volunteer',email:'volunteer@example.test'},staff:{id:'demo-staff',email:'staff@example.test'}};
+document.addEventListener('DOMContentLoaded',()=>{
+ const role=document.getElementById('demo-role'),quick=document.getElementById('demo-quick-login'),form=document.getElementById('login-form');
+ const email=document.getElementById('admin-email'),password=document.getElementById('admin-password');
+ const login=document.getElementById('admin-login'),dashboard=document.getElementById('admin-dashboard'),status=document.getElementById('demo-mode-status');
+ const setStatus=profile=>{const active=profile&&Object.values(personas).find(p=>p.id===profile.user_id);if(active&&role)role.value=Object.keys(personas).find(k=>personas[k]===active)||role.value;if(status)status.textContent=active?`測試模式｜目前視角：${profile.nickname}（已核准）`:'尚未登入測試身分';if(quick)quick.hidden=Boolean(active);};
+ const submit=()=>{const persona=personas[role?.value]||personas.administrator;document.querySelector('[data-admin-login-mode="password"]')?.click();email.value=persona.email;password.value='demo-only-password';form.requestSubmit();};
+ quick?.addEventListener('click',submit);
+ role?.addEventListener('change',async event=>{event.stopImmediatePropagation();const {data:{session}}=await window.questionnaireSupabase.auth.getSession();if(!session)return;await window.questionnaireSupabase.auth.signOut();login.hidden=false;dashboard.hidden=true;submit();});
+ document.addEventListener('staff-profile-ready',event=>setStatus(event.detail));
+ document.getElementById('demo-reset')?.addEventListener('click',event=>{event.stopImmediatePropagation();try{localStorage.removeItem('gisneyland-admin-demo-session-v3');}catch(_){}window.resetGisneylandDemo?.();});
+ window.questionnaireSupabase?.auth.getSession().then(({data:{session}})=>{if(session){const key=Object.keys(personas).find(k=>personas[k].id===session.user.id);if(key&&role)role.value=key;}});
+});
+})();
+</script>
