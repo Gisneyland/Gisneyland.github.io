@@ -507,8 +507,21 @@
 .admin-header-popover .admin-guide-tasks .admin-button,
 .admin-header-popover .admin-todo-chip { min-height: var(--touch-target); }
 @media (max-width: 640px) {
-  .admin-toolbar { width: 100%; min-width: 0; }
-  .admin-header-search { flex-basis: 0; }
+  /* Put the heading and toolbar on separate rows instead of squeezing controls. */
+  .admin-header { flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+  .admin-header > div:first-child { flex: 1 1 100%; width: 100%; }
+  .admin-toolbar, .admin-header-actions { flex: 1 1 100%; width: 100%; min-width: 0; }
+  .admin-header-search { flex: 1 1 0; min-width: 0; }
   .admin-header-search-input { min-width: 0; }
-  .admin-header-popover { width: min(34rem, calc(100vw - 2rem)); }
+  .admin-header-more-wrap { flex: 0 0 auto; margin-left: auto; }
+  .admin-header-more-toggle { min-width: var(--touch-target); }
+  .admin-header-popover {
+    position: fixed;
+    top: auto;
+    right: 1rem;
+    bottom: auto;
+    width: min(34rem, calc(100vw - 2rem));
+    max-height: min(70dvh, 38rem);
+  }
+  .admin-header-more-menu { position: absolute; right: 0; }
 }
