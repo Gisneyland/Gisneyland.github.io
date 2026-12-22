@@ -10,7 +10,7 @@ const html = readAdminHtml();
 const onboarding = read('assets/js/admin-onboarding.js');
 
 test('phase3: guide mounts, reopen entries and script order', () => {
-  assert.match(html, /id="admin-onboarding" hidden/);
+  assert.match(html, /id="admin-onboarding"[^>]*hidden/);
   assert.match(html, /id="admin-todos"[^>]*aria-label="待辦提醒" hidden/);
   assert.match(html, /id="admin-guide-open"[^>]*aria-label="開啟首次使用引導"/);
   assert.match(html, /id="admin-guide-open-settings"[^>]*>重新開啟首次使用引導</);
