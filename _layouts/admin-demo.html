@@ -68,7 +68,8 @@ const seed={
  ],
  payment_methods:[{id:'cash',label:'現金',enabled:true},{id:'line_pay',label:'LINE Pay（模擬）',enabled:false},{id:'bank_transfer',label:'銀行轉帳（模擬）',enabled:false}],
  screening_payment_orders:[],cash_ledger:[{id:'DEMO-CASH-001',amount:1200,description:'場地清潔費（假資料）',created_at:'2026-12-01T02:00:00Z'}],cash_ledger_receipts:[{receipt:'DEMO-CASH-001',gross:1200,refunded:0}],cash_ledger_events:[{id:'1',receipt:'DEMO-CASH-001',action:'receive',amount:1200,delta:1200,recorded_at:'2026-12-21T02:00:00Z',actor_id:'demo-admin'}],cash_ledger_requests:[],
- screening_kit_batches:[{id:'DEMO-KIT-001',name:'活動背心（假資料）',quantity:24,remaining_quantity:24}],resource_categories:[{id:'DEMO-CAT-PRODUCT',domain:'product',label:'篩檢用品',color:'#2563eb',sort_order:1,enabled:true}],catalog_items:[{id:'DEMO-PRODUCT-001',label:'HIV 快篩試劑（假資料）',unit:'盒',category_id:'DEMO-CAT-PRODUCT',price:null,sellable:false,enabled:true,created_at:'2026-12-01T00:00:00Z'}],screening_stock_lots:[{id:'DEMO-LOT-001',kit:'hiv_1_month',lot:'DEMO-HIV-2026',available:12,catalog_item_id:null,purchase_order:'DEMO-PO-001',supplier_invoice:'DEMO-INV-001'}],screening_stock_movements:[],screening_stock_response_links:[],
+ screening_kit_batches:[{id:'DEMO-KIT-001',name:'活動背心（假資料）',quantity:24,remaining_quantity:24}],resource_categories:[{id:'DEMO-CAT-PRODUCT',domain:'product',label:'篩檢用品',color:'#2563eb',sort_order:1,enabled:true}],catalog_items:[{id:'DEMO-PRODUCT-001',label:'HIV 快篩試劑（假資料）',unit:'盒',category_id:'DEMO-CAT-PRODUCT',price:null,sellable:false,enabled:true,created_at:'2026-12-01T00:00:00Z'},{id:'DEMO-POS-001',label:'彩虹徽章（假資料）',unit:'個',category_id:'DEMO-CAT-PRODUCT',price:100,sellable:true,enabled:true,created_at:'2026-12-01T00:00:00Z'},{id:'DEMO-POS-002',label:'帆布袋（假資料）',unit:'個',category_id:'DEMO-CAT-PRODUCT',price:250,sellable:true,enabled:true,created_at:'2026-12-01T00:00:00Z'}],screening_stock_lots:[{id:'DEMO-LOT-001',kit:'hiv_1_month',lot:'DEMO-HIV-2026',available:12,catalog_item_id:null,purchase_order:'DEMO-PO-001',supplier_invoice:'DEMO-INV-001'}],screening_stock_movements:[],screening_stock_response_links:[],
++ pos_shifts:[],pos_sales:[],pos_sale_items:[],pos_stock_movements:[{id:'DEMO-POS-STOCK-001',item_id:'DEMO-POS-001',delta:18,reason:'restock',actor_id:'demo-admin',recorded_at:'2026-12-20T02:00:00Z'},{id:'DEMO-POS-STOCK-002',item_id:'DEMO-POS-002',delta:8,reason:'restock',actor_id:'demo-admin',recorded_at:'2026-12-20T02:00:00Z'}],
  forms:[{id:'DEMO-FORM-001',title:'志工報名表（假資料）',status:'published',created_at:'2026-12-01T00:00:00Z'}],
  external_links:[],screening_institutions:[],local_bureaus:[],event_attendance_sessions:[],attendance_records:[],resource_links:[],content_relations:[],triage_actions:[],outreach_slot_changes:[],volunteer_profiles:[{user_id:'demo-volunteer',display_name:'Demo 志工管理員',phone:null,created_at:'2026-12-01T00:00:00Z'}]
 };
@@ -291,6 +292,94 @@ const client={
     const report={month,screenings:{},stock:[],line_pay:{},cash:{received:1200,refunded:0},stock_counts:{lots_with_stock:1,counted_in_month:0,unresolved_variances:0},open_items:openItems,resolved_items:db.demo_reconciliation_items.filter(x=>x.resolved&&String(x.occurred_at).slice(0,7)===month.slice(0,7)).length,closed_at:new Date().toISOString(),closed_with_open_items:open};
     db.screening_reconciliation_closes.push({month,closed_at:report.closed_at,open_items:open,snapshot:clone(report)});persist();return {data:report,error:null};
    }
+  }
+  if(name==='pos_current_shift'){
+   const p=activeProfile();
+   if(!p||p.approval_status!=='approved'||!p.privacy_consent_at)return {data:null,error:{code:'42501',message:'Approved staff with privacy consent required'}};
+   const shift=(db.pos_shifts||[]).find(x=>x.opened_by===p.user_id&&!x.closed_at);
+   return {data:shift?.id||null,error:null};
+  }
+  if(name==='pos_open_shift'){
+   const p=activeProfile(),location=String(args.p_location||'').trim(),float=args.p_float;
+   if(!p||p.approval_status!=='approved'||!p.privacy_consent_at)return {data:null,error:{code:'42501',message:'Approved staff with privacy consent required'}};
+   if(!location||location.length>40||/[\\x00-\\x1f\\x7f]/.test(location)||!Number.isInteger(float)||float<0||float>999999)return {data:null,error:{code:'22023',message:'Invalid shift'}};
+   db.pos_shifts=db.pos_shifts||[];
+   if(db.pos_shifts.some(x=>x.opened_by===p.user_id&&!x.closed_at))return {data:null,error:{code:'23505',message:'A shift is already open'}};
+   if(args.p_content_id&&!db.site_content.some(x=>x.id===args.p_content_id))return {data:null,error:{code:'23503',message:'Unknown event'}};
+   const shift={id:id(),opened_by:p.user_id,opened_at:new Date().toISOString(),location,content_id:args.p_content_id||null,opening_float:float,closed_at:null,closed_by:null,expected_cash:null,counted_cash:null};
+   db.pos_shifts.push(shift);persist();return {data:shift.id,error:null};
+  }
+  if(name==='pos_list_items'){
+   const p=activeProfile();
+   if(!p||p.approval_status!=='approved'||!p.privacy_consent_at)return {data:null,error:{code:'42501',message:'Approved staff with privacy consent required'}};
+   const items=(db.catalog_items||[]).filter(x=>x.enabled&&x.sellable&&Number.isInteger(x.price));
+   return {data:items.map(item=>({id:item.id,label:item.label,unit:item.unit,price:item.price,color:(db.resource_categories||[]).find(c=>c.id===item.category_id)?.color||'#64748b',on_hand:(db.pos_stock_movements||[]).filter(x=>x.item_id===item.id).reduce((n,x)=>n+Number(x.delta||0),0)})),error:null};
+  }
+  if(name==='pos_checkout'){
+   const p=activeProfile(),shift=(db.pos_shifts||[]).find(x=>x.id===args.p_shift),request=String(args.p_request_id||''),tender=args.p_tender,items=args.p_items,received=args.p_received;
+   if(!p||p.approval_status!=='approved'||!p.privacy_consent_at)return {data:null,error:{code:'42501',message:'Approved staff with privacy consent required'}};
+   if(!/^[0-9a-f-]{36}$/i.test(request)||!Array.isArray(items)||items.length<1||items.length>50||!['cash','transfer','line_pay','other'].includes(tender))return {data:null,error:{code:'22023',message:'Invalid sale'}};
+   db.pos_sales=db.pos_sales||[];db.pos_sale_items=db.pos_sale_items||[];db.pos_stock_movements=db.pos_stock_movements||[];
+   const prior=db.pos_sales.find(x=>x.cashier_id===p.user_id&&x.request_id===request);
+   if(prior)return {data:{sale_id:prior.id,receipt_no:prior.receipt_no,total:prior.total,change:prior.tender==='cash'?prior.received-prior.total:0},error:null};
+   if(!shift||shift.closed_at||shift.opened_by!==p.user_id)return {data:null,error:{code:'22023',message:'Open your own shift first'}};
+   const seen=new Set();let total=0;const lines=[];
+   for(const line of items){
+    const item=(db.catalog_items||[]).find(x=>x.id===line.item_id&&x.enabled&&x.sellable);
+    const qty=line.qty;
+    if(!item||!Number.isInteger(qty)||qty<1||qty>999||seen.has(line.item_id))return {data:null,error:{code:'22023',message:'Invalid sale line'}};
+    seen.add(line.item_id);
+    const stock=db.pos_stock_movements.filter(x=>x.item_id===item.id).reduce((n,x)=>n+Number(x.delta||0),0);
+    if(stock<qty)return {data:null,error:{code:'22023',message:'Insufficient stock'}};
+    total+=item.price*qty;lines.push({item,qty});
+   }
+   if(total>9999999||(tender==='cash'&&(!Number.isInteger(received)||received<total||received>9999999)))return {data:null,error:{code:'22023',message:'Invalid sale total or received cash'}};
+   const seq=db.pos_sales.length+1,receiptNo='DEMO-P'+String(seq).padStart(5,'0'),saleId=id();
+   const sale={id:saleId,shift_id:shift.id,receipt_no:receiptNo,cashier_id:p.user_id,request_id:request,tender,total,received:tender==='cash'?received:null,created_at:new Date().toISOString(),voided_at:null,voided_by:null,void_reason:null};
+   db.pos_sales.push(sale);
+   lines.forEach(({item,qty})=>{db.pos_sale_items.push({sale_id:saleId,item_id:item.id,label:item.label,unit_price:item.price,qty});db.pos_stock_movements.push({id:id(),item_id:item.id,delta:-qty,reason:'sale',sale_id:saleId,actor_id:p.user_id,recorded_at:new Date().toISOString()});});
+   persist();return {data:{sale_id:saleId,receipt_no:receiptNo,total,change:tender==='cash'?received-total:0},error:null};
+  }
+  if(name==='pos_shift_summary'){
+   const p=activeProfile(),shift=(db.pos_shifts||[]).find(x=>x.id===args.p_shift);
+   if(!p||p.approval_status!=='approved'||!p.privacy_consent_at)return {data:null,error:{code:'42501',message:'Approved staff with privacy consent required'}};
+   if(!shift)return {data:null,error:{code:'P0002',message:'Unknown shift'}};
+   if(p.account_role!=='administrator'&&shift.opened_by!==p.user_id)return {data:null,error:{code:'42501',message:'Not your shift'}};
+   const sales=db.pos_sales.filter(x=>x.shift_id===shift.id),active=sales.filter(x=>!x.voided_at),cash=active.filter(x=>x.tender==='cash').reduce((n,x)=>n+x.total,0);
+   const byTender={};active.forEach(x=>byTender[x.tender]=(byTender[x.tender]||0)+x.total);
+   return {data:{shift_id:shift.id,location:shift.location,opened_at:shift.opened_at,closed_at:shift.closed_at,opening_float:shift.opening_float,counted_cash:shift.counted_cash,by_tender:byTender,sale_count:active.length,void_count:sales.length-active.length,expected_cash:shift.opening_float+cash,sales:sales.slice().sort((a,b)=>b.created_at.localeCompare(a.created_at)).slice(0,100).map(x=>({id:x.id,receipt_no:x.receipt_no,tender:x.tender,total:x.total,created_at:x.created_at,voided:Boolean(x.voided_at)}))},error:null};
+  }
+  if(name==='pos_void_sale'){
+   const p=activeProfile(),sale=(db.pos_sales||[]).find(x=>x.id===args.p_sale),reason=String(args.p_reason||'').trim();
+   if(!p||p.approval_status!=='approved'||!p.privacy_consent_at||p.account_role!=='administrator')return {data:null,error:{code:'42501',message:'Administrator required'}};
+   const shift=sale&&db.pos_shifts.find(x=>x.id===sale.shift_id);
+   if(!sale||sale.voided_at||!shift||shift.closed_at)return {data:null,error:{code:'22023',message:'Sale cannot be voided'}};
+   if(!reason||reason.length>100||/[\\x00-\\x1f\\x7f]/.test(reason))return {data:null,error:{code:'22023',message:'Void reason required'}};
+   sale.voided_at=new Date().toISOString();sale.voided_by=p.user_id;sale.void_reason=reason;
+   db.pos_sale_items.filter(x=>x.sale_id===sale.id).forEach(line=>db.pos_stock_movements.push({id:id(),item_id:line.item_id,delta:line.qty,reason:'void',sale_id:sale.id,actor_id:p.user_id,recorded_at:new Date().toISOString()}));
+   persist();return {data:null,error:null};
+  }
+  if(name==='pos_restock'){
+   const p=activeProfile(),item=(db.catalog_items||[]).find(x=>x.id===args.p_item&&x.enabled),delta=args.p_delta,reason=args.p_reason;
+   const canManage=p&&(p.account_role==='administrator'||(p.account_role==='screener'&&Array.isArray(p.permissions)&&p.permissions.includes('inventory.manage')));
+   if(!canManage)return {data:null,error:{code:'42501',message:'Inventory permission required'}};
+   if(!item||!Number.isInteger(delta)||delta===0||Math.abs(delta)>99999||!['restock','adjust'].includes(reason)||(reason==='restock'&&delta<0))return {data:null,error:{code:'22023',message:'Invalid stock movement'}};
+   const stock=db.pos_stock_movements.filter(x=>x.item_id===item.id).reduce((n,x)=>n+Number(x.delta||0),0);
+   if(stock+delta<0)return {data:null,error:{code:'22023',message:'Stock cannot go below zero'}};
+   db.pos_stock_movements.push({id:id(),item_id:item.id,delta,reason,actor_id:p.user_id,recorded_at:new Date().toISOString()});persist();return {data:null,error:null};
+  }
+  if(name==='pos_close_shift'){
+   const p=activeProfile(),shift=(db.pos_shifts||[]).find(x=>x.id===args.p_shift),counted=args.p_counted;
+   if(!p||p.approval_status!=='approved'||!p.privacy_consent_at)return {data:null,error:{code:'42501',message:'Approved staff with privacy consent required'}};
+   if(!shift||shift.closed_at||!Number.isInteger(counted)||counted<0||counted>9999999)return {data:null,error:{code:'22023',message:'Shift cannot be closed'}};
+   if(p.account_role!=='administrator'&&shift.opened_by!==p.user_id)return {data:null,error:{code:'42501',message:'Not your shift'}};
+   const expected=shift.opening_float+db.pos_sales.filter(x=>x.shift_id===shift.id&&!x.voided_at&&x.tender==='cash').reduce((n,x)=>n+x.total,0);
+   shift.closed_at=new Date().toISOString();shift.closed_by=p.user_id;shift.expected_cash=expected;shift.counted_cash=counted;persist();
+   return {data:{expected_cash:expected,counted_cash:counted,variance:counted-expected},error:null};
+  }
+  if(name==='pos_open_shift_alerts'){
+   const p=activeProfile();if(!p||p.account_role!=='administrator'||p.approval_status!=='approved'||!p.privacy_consent_at)return {data:null,error:{code:'42501',message:'Administrator required'}};
+   const cutoff=Date.now()-86400000;return {data:db.pos_shifts.filter(x=>!x.closed_at&&Date.parse(x.opened_at)<cutoff).length,error:null};
   }
   if(name==='triage_list'){
    const p=activeProfile();
