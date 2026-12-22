@@ -275,9 +275,6 @@
         moreButton.setAttribute('aria-expanded', String(opening));
         if (opening) moreMenu.querySelector('[role="menuitem"]:not([hidden])')?.focus();
       });
-      moreMenu.addEventListener('click', event => {
-        if (event.target.closest('#admin-header-todos-open')) openTodos();
-      });
     }
     if (todoButton) todoButton.addEventListener('click', openTodos);
     document.addEventListener('click', event => {
