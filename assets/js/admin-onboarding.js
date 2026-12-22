@@ -86,6 +86,7 @@
   // Todo items: { key, label, count, tab, target, onOpen }.
   // Count 0 / failed / no permission -> item omitted entirely.
   function renderTodos(mount, items) {
+    const wasOpen = !mount.hidden;
     const shown = items.filter(item => item && item.count > 0 && tabVisible(item.tab));
     const total = shown.reduce((sum, item) => sum + (Number(item.count) || 0), 0);
     const indicator = document.getElementById('admin-todo-indicator');
@@ -99,7 +100,7 @@
       moreButton.setAttribute('aria-label', total > 0 ? `更多後台工具，有 ${total} 項待辦` : '更多後台工具');
       moreButton.title = total > 0 ? `更多（${total} 項待辦）` : '更多';
     }
-    if (!shown.length) { mount.hidden = true; mount.replaceChildren(); return; }
+    if (!shown.length) { mount.hidden = true; mount.setAttribute('aria-hidden', 'true'); mount.replaceChildren(); return; }
     const title = el('h2', '待辦提醒', 'admin-todos-title');
     const row = el('div', '', 'admin-todos-row');
     shown.forEach(item => {
@@ -117,7 +118,8 @@
       row.append(button);
     });
     mount.replaceChildren(title, row);
-    mount.hidden = false;
+    mount.hidden = !wasOpen;
+    mount.setAttribute('aria-hidden', String(!wasOpen));
   }
 
   async function collectTodos(profile, badgeCount) {
