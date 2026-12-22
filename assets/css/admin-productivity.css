@@ -490,6 +490,8 @@
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
+/* Triage coordinates are calculated in viewport space by JS. */
+#admin-triage-popover { position: fixed; }
 .admin-header-popover {
   top: calc(100% + var(--space-2));
   width: min(34rem, calc(100vw - 2rem));
