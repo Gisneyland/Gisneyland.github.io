@@ -179,6 +179,9 @@ test('compact header toolbar: search stays available, actions and cards are on d
   assert.match(onboarding, /admin-header-todos-count/);
   assert.match(onboarding, /admin-header-triage-open/);
   assert.match(onboarding, /triagePopover/);
+  assert.match(onboarding, /triagePopover && !triagePopover.hidden/);
+  assert.match(onboarding, /positionTriagePopover/);
+  assert.match(onboarding, /aria-controls', 'admin-triage-popover'/);
   assert.match(onboarding, /aria-expanded/);
   assert.match(onboarding, /event.key !== 'Escape'/);
   assert.match(onboarding, /closeToolbar/);
@@ -197,7 +200,8 @@ test('compact header toolbar: search stays available, actions and cards are on d
   assert.match(css, /position: fixed/);
   const triage = read('assets/js/admin-triage.js');
   assert.match(triage, /document\.getElementById\('admin-triage'\)/);
-  assert.match(triage, /updateQueueCount\(items\.length\)/);
+  assert.match(triage, /updateQueueCount\(items\.length \+ deferred\.length\)/);
+  assert.match(triage, /button\.hidden = !failed && !\(count > 0\)/);
   assert.doesNotMatch(triage, /todos\.after\(mount\)/);
 });
 
