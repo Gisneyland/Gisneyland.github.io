@@ -296,7 +296,9 @@
     if (todoButton) todoButton.addEventListener('click', openTodos);
     const positionTriagePopover = () => {
       if (!triagePopover || triagePopover.hidden || !triageButton) return;
-      const anchor = triageButton.getBoundingClientRect();
+      // The trigger lives inside the More menu, which is closed before the
+      // popover opens. Anchor to the persistent More toggle, not the hidden item.
+      const anchor = (moreButton || triageButton).getBoundingClientRect();
       const gap = 8;
       const margin = 16;
       const width = Math.min(544, window.innerWidth - margin * 2);
