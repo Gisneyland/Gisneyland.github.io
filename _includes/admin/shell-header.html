@@ -33,6 +33,10 @@
             target="_blank" rel="noopener" role="menuitem" hidden>
             <span class="material-icons notranslate" translate="no" aria-hidden="true">assignment</span>回到問卷
           </a>
+          <button id="admin-header-triage-open" class="admin-header-menu-item" type="button" role="menuitem" aria-haspopup="true" hidden>
+            <span class="material-icons notranslate" translate="no" aria-hidden="true">inbox</span>
+            <span>待處理佇列</span><span id="admin-header-triage-count" class="admin-header-menu-count" hidden></span>
+          </button>
           <button id="admin-header-todos-open" class="admin-header-menu-item" type="button" role="menuitem" aria-haspopup="true">
             <span class="material-icons notranslate" translate="no" aria-hidden="true">notifications</span>
             <span>待辦提醒</span><span id="admin-header-todos-count" class="admin-header-menu-count" hidden></span>
@@ -48,5 +52,8 @@
       </div>
       <section id="admin-onboarding" class="admin-header-popover admin-guide-popover" aria-label="後台使用說明" hidden></section>
       <section id="admin-todos" class="admin-header-popover admin-todos" aria-label="待辦提醒" hidden></section>
+      <section id="admin-triage-popover" class="admin-header-popover admin-triage-popover" aria-label="待處理佇列" hidden>
+        <div id="admin-triage" aria-label="待處理佇列" hidden></div>
+      </section>
     </div>
   </div>
