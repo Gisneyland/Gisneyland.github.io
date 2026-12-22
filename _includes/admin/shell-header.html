@@ -6,7 +6,7 @@
       <p class="admin-subtitle">工作人員後台與志工專區共用入口，登入後依帳號自動分流。</p>
     </div>
     <div class="admin-header-actions admin-toolbar" aria-label="後台工具列">
-      <form id="admin-header-search-form" class="admin-header-search" role="search">
+      <form id="admin-header-search-form" class="admin-header-search" role="search" hidden>
         <label class="visually-hidden" for="admin-header-search-input">搜尋後台資料</label>
         <input id="admin-header-search-input" class="admin-header-search-input" type="search"
           placeholder="搜尋…" autocomplete="off" maxlength="60" aria-label="搜尋後台資料" />
@@ -18,7 +18,7 @@
       <div class="admin-header-more-wrap">
         <button id="admin-header-more-toggle" class="admin-button secondary icon-only admin-header-more-toggle"
           type="button" aria-label="更多後台工具" aria-controls="admin-header-more-menu"
-          aria-expanded="false" title="更多">
+          aria-expanded="false" title="更多" hidden>
           <span class="material-icons notranslate" translate="no" aria-hidden="true">more_horiz</span>
           <span id="admin-todo-indicator" class="admin-todo-indicator" aria-hidden="true" hidden></span>
         </button>
