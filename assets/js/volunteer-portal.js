@@ -219,7 +219,7 @@
       }), head];
     const section = (title, glyph, ...children) => { const el = node('section'); const h = node('h2'); h.append(icon(glyph), node('span', ` ${title}`)); el.append(h, ...children); return el; };
     out_.push(section(`${summary.data.name} 的成就`, 'military_tech', summaryView(summary.data)));
-    out_.push(section('我的任務', 'assignment', ...(upcoming.length ? upcoming.map(slot => slotCard(slot, db, reload, say, 'mine')) : [root.AdminUI.emptyState({
+    out_.push(section('我的任務', 'assignment', ...(upcoming.length ? upcoming.map(slot => slotCard(slot, db, reload, say, 'mine', now)) : [root.AdminUI.emptyState({
       message: '目前沒有排班。',
       hint: open.length ? '下方「可報名時段」有開放報名的時段。' : '目前也沒有開放報名的時段，之後再回來看看。'
     })])));
