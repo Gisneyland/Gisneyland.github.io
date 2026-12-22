@@ -178,8 +178,8 @@ test('compact header toolbar: search stays available, actions and cards are on d
   assert.match(onboarding, /event.key !== 'Escape'/);
   assert.match(onboarding, /closeToolbar/);
   assert.match(onboarding, /mount\.setAttribute\('aria-hidden', 'true'\)/);
-  assert.match(search, /button\.dataset\.index\s*=\s*String\(index\)/);
-  assert.doesNotMatch(search, /dataset:\s*\{\s*index:/);
+  assert.ok(search.includes('button.dataset.index = String(index)'));
+  assert.ok(!search.includes('dataset: { index:'));
   assert.match(search, /if \(input\.value\) runSearch\(input\.value\)/);
 
   for (const selector of ['.admin-toolbar', '.admin-header-search-input',
