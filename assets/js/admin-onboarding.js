@@ -45,7 +45,7 @@
     title.id = 'admin-guide-title';
     const close = root.AdminUI.Button({
       label: '知道了，不再顯示',
-      onClick: () => { remember(); mount.hidden = true; mount.replaceChildren(); }
+      onClick: () => { remember(); mount.hidden = true; mount.setAttribute('aria-hidden', 'true'); mount.replaceChildren(); }
     });
     head.append(title, close);
     card.append(head, el('p',
@@ -72,6 +72,8 @@
         variant: 'primary',
         onClick: () => {
           if (!root.AdminUI.openPanel(task.tab, task.target)) return;
+          mount.hidden = true;
+          mount.setAttribute('aria-hidden', 'true');
           if (task.action) document.getElementById(task.action)?.click();
         }
       })));
@@ -106,6 +108,8 @@
         onClick: () => {
           if (item.onOpen) item.onOpen();
           else root.AdminUI.openPanel(item.tab, item.target);
+          mount.hidden = true;
+          mount.setAttribute('aria-hidden', 'true');
         }
       });
       button.classList.add('admin-todo-chip');
@@ -292,6 +296,7 @@
     });
 
     document.addEventListener('staff-profile-ready', event => {
+      closeToolbar();
       const next = event.detail;
       const approved = next?.approval_status === 'approved' && next.privacy_consent_at;
       profile = approved ? next : null;
