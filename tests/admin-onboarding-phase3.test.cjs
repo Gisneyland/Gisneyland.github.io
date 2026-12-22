@@ -168,12 +168,17 @@ test('compact header toolbar: search stays available, actions and cards are on d
   assert.match(header, /id="admin-header-more-menu"[^>]*role="menu"[^>]*hidden/);
   assert.match(header, /id="admin-todo-indicator"[^>]*hidden/);
   assert.match(header, /id="admin-header-todos-open"/);
+  assert.match(header, /id="admin-header-triage-open"/);
+  assert.match(header, /id="admin-triage-popover"[^>]*hidden/);
+  assert.match(header, /id="admin-triage"[^>]*hidden/);
   assert.match(header, /id="admin-onboarding"[^>]*hidden/);
   assert.match(header, /id="admin-todos"[^>]*hidden/);
   assert.doesNotMatch(nav, /id="admin-onboarding"|id="admin-todos"/);
 
   assert.match(onboarding, /admin-todo-indicator/);
   assert.match(onboarding, /admin-header-todos-count/);
+  assert.match(onboarding, /admin-header-triage-open/);
+  assert.match(onboarding, /triagePopover/);
   assert.match(onboarding, /aria-expanded/);
   assert.match(onboarding, /event.key !== 'Escape'/);
   assert.match(onboarding, /closeToolbar/);
@@ -188,6 +193,12 @@ test('compact header toolbar: search stays available, actions and cards are on d
   }
   assert.match(css, /:focus-visible/);
   assert.match(css, /@media \(max-width: 640px\)/);
+  assert.match(css, /Put the heading and toolbar on separate rows/);
+  assert.match(css, /position: fixed/);
+  const triage = read('assets/js/admin-triage.js');
+  assert.match(triage, /document\.getElementById\('admin-triage'\)/);
+  assert.match(triage, /updateQueueCount\(items\.length\)/);
+  assert.doesNotMatch(triage, /todos\.after\(mount\)/);
 });
 
 
