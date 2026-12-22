@@ -517,9 +517,9 @@
   .admin-header-more-toggle { min-width: var(--touch-target); }
   .admin-header-popover {
     position: fixed;
-    top: auto;
-    right: 1rem;
-    bottom: auto;
+    top: 1rem;
+    left: 1rem;
+    right: auto;
     width: min(34rem, calc(100vw - 2rem));
     max-height: min(70dvh, 38rem);
   }
