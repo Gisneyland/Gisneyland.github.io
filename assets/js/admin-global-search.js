@@ -352,6 +352,8 @@
 
   document.addEventListener('DOMContentLoaded', () => {
     const openButton = document.getElementById('global-search-button');
+    const headerForm = document.getElementById('admin-header-search-form');
+    const headerInput = document.getElementById('admin-header-search-input');
     if (!openButton || !client()) return;
     let dialog = null;
     let generation = 0;
@@ -478,6 +480,7 @@
       dialog.addEventListener('click', event => {
         if (event.target === dialog) closeDialog();
       });
+      input.value = String(headerInput?.value || '').trim();
       input.addEventListener('input', () => {
         clearTimeout(debounce);
         debounce = setTimeout(() => runSearch(input.value), 250);
@@ -495,11 +498,17 @@
       });
       if (typeof dialog.showModal === 'function') dialog.showModal();
       else dialog.setAttribute('open', '');
-      renderShortcuts();
+      if (input.value) runSearch(input.value);
+      else renderShortcuts();
       input.focus();
     }
 
-    openButton.addEventListener('click', openDialog);
+    openButton.addEventListener('click', event => { event.preventDefault(); openDialog(); });
+    headerForm?.addEventListener('submit', event => {
+      event.preventDefault();
+      if (!approved(profile)) return;
+      openDialog();
+    });
     document.addEventListener('keydown', event => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         if (!approved(profile)) return;
@@ -513,6 +522,7 @@
       profile = next;
       boardCache = null;
       openButton.hidden = !approved(profile);
+      if (headerForm) headerForm.hidden = !approved(profile);
       if (!approved(profile)) closeDialog();
     };
     document.addEventListener('staff-profile-ready', event => reset(event.detail));
