@@ -241,7 +241,11 @@
       todoMount.hidden = true;
       guideMount.setAttribute('aria-hidden', 'true');
       todoMount.setAttribute('aria-hidden', 'true');
-      if (triagePopover) triagePopover.hidden = true;
+      if (triagePopover) {
+        triagePopover.hidden = true;
+        triagePopover.setAttribute('aria-hidden', 'true');
+      }
+      if (triageButton) triageButton.setAttribute('aria-expanded', 'false');
     };
     const closeToolbar = () => {
       closeMoreMenu();
@@ -290,24 +294,50 @@
       });
     }
     if (todoButton) todoButton.addEventListener('click', openTodos);
+    const positionTriagePopover = () => {
+      if (!triagePopover || triagePopover.hidden || !triageButton) return;
+      const anchor = triageButton.getBoundingClientRect();
+      const gap = 8;
+      const margin = 16;
+      const width = Math.min(544, window.innerWidth - margin * 2);
+      const left = Math.max(margin, Math.min(anchor.right - width, window.innerWidth - width - margin));
+      const top = Math.min(anchor.bottom + gap, window.innerHeight - margin - 160);
+      triagePopover.style.left = left + 'px';
+      triagePopover.style.right = 'auto';
+      triagePopover.style.top = Math.max(margin, top) + 'px';
+      triagePopover.style.maxHeight = Math.max(160, window.innerHeight - Math.max(margin, top) - margin) + 'px';
+    };
     if (triageButton && triagePopover) {
+      triageButton.setAttribute('aria-controls', 'admin-triage-popover');
+      triageButton.setAttribute('aria-expanded', 'false');
+      triagePopover.setAttribute('aria-hidden', 'true');
       triageButton.addEventListener('click', () => {
         const opening = triagePopover.hidden;
         closeCards();
         closeMoreMenu();
         triagePopover.hidden = !opening;
-        if (opening) triagePopover.querySelector('button:not([disabled])')?.focus({ preventScroll: true });
+        triagePopover.setAttribute('aria-hidden', String(!opening));
+        triageButton.setAttribute('aria-expanded', String(opening));
+        if (opening) {
+          positionTriagePopover();
+          triagePopover.querySelector('button:not([disabled])')?.focus({ preventScroll: true });
+        }
       });
+      window.addEventListener('resize', positionTriagePopover);
+      window.addEventListener('scroll', positionTriagePopover, true);
     }
+    const insideToolbarSurface = target =>
+      Boolean(target.closest('.admin-header-actions, .admin-header-popover'));
     document.addEventListener('click', event => {
-      if (!event.target.closest('.admin-header-actions')) closeToolbar();
+      if (!insideToolbarSurface(event.target)) closeToolbar();
     });
     document.addEventListener('focusin', event => {
-      if (!event.target.closest('.admin-header-actions')) closeToolbar();
+      if (!insideToolbarSurface(event.target)) closeToolbar();
     });
     document.addEventListener('keydown', event => {
       if (event.key !== 'Escape') return;
-      const wasOpen = (moreMenu && !moreMenu.hidden) || !guideMount.hidden || !todoMount.hidden;
+      const wasOpen = (moreMenu && !moreMenu.hidden) || !guideMount.hidden ||
+        !todoMount.hidden || (triagePopover && !triagePopover.hidden);
       if (!wasOpen) return;
       closeToolbar();
       moreButton?.focus({ preventScroll: true });
@@ -326,12 +356,16 @@
       todoItems = [];
       const helpButton = document.getElementById('admin-guide-open');
       if (helpButton) helpButton.hidden = !approved;
-      if (triageButton) triageButton.hidden = !approved;
+      if (triageButton) {
+        triageButton.hidden = !approved;
+        triageButton.setAttribute('aria-expanded', 'false');
+      }
       if (!approved) {
         closeToolbar();
         guideMount.replaceChildren();
         todoMount.replaceChildren();
         if (moreButton) moreButton.hidden = true;
+        if (triageButton) triageButton.hidden = true;
         return;
       }
       if (moreButton) moreButton.hidden = false;
