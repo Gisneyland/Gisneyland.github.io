@@ -148,7 +148,7 @@ function portalHarness(rpc, options = {}) {
     auth: { getSession: async () => ({ data: { session: options.session === undefined ? { user: { id: 'a' } } : options.session } }), signOut: async () => { calls.push('signOut'); } },
     rpc: async (name, args) => { calls.push([name, args]); return rpc(name, args); }
   };
-  const root = { questionnaireSupabase: db, VolunteerModel: model, VolunteerBoard: { render() {} },
+  const root = { questionnaireSupabase: db, VolunteerModel: options.model || model, VolunteerBoard: { render() {} },
     AdminUI: { panelHeader: () => new Element('div'), emptyState: () => new Element('div') } };
   const location = { reload: () => calls.push('reload') };
   vm.runInNewContext(read('assets/js/volunteer-portal.js'), { window: root, document, navigator: {}, location, Date: options.Date || Date, Set, WeakMap });
@@ -196,7 +196,7 @@ test('invited non-active members can accept invitations and checked-in shifts re
     { slot_id: 'checkout', event: 'service', group: 'group', my_status: 'confirmed', arrived_at: '2026-12-20T02:00:00Z', starts_at: '2026-12-20T02:00:00Z', ends_at: '2026-12-20T06:00:00Z' },
     { slot_id: 'expired', event: 'expired', group: 'group', my_status: 'confirmed', arrived_at: '2026-12-19T02:00:00Z', starts_at: '2026-12-19T02:00:00Z', ends_at: '2026-12-19T06:00:00Z' }
   ];
-  const h = portalHarness(portalData({ volunteer_my_groups: groups, volunteer_my_slots: slots, volunteer_my_invites: ['0', '1', '2'] }), { Date: Clock });
+  const h = portalHarness(portalData({ volunteer_my_groups: groups, volunteer_my_slots: slots, volunteer_my_invites: ['0', '1', '2'] }), { Date: Clock, model: { ...model, attendanceAction: slot => model.attendanceAction(slot, now) } });
   await h.root.VolunteerPortal.start(h.box);
   const buttons = descendants(h.box).filter(el => el.ariaLabel === '加入');
   assert.equal(buttons.length, 2);
