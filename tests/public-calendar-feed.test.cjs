@@ -210,3 +210,16 @@ test('public feed accepts occurrence timestamp overrides without date overrides'
   assert.equal(response.status, 200);
   assert.match(await response.text(), /DTSTART:\d{8}T020000Z/);
 });
+
+test('Auth user lookup paginates in bounded batches and resolves all approved profiles', async () => {
+  const users = Object.fromEntries(Array.from({ length: 101 }, (_value, index) => [
+    `user-${index}`, { user_metadata: {} }
+  ]));
+  const serve = handler({ users, records: [] });
+  const response = await serve(new Request('https://project.example/x?format=json'));
+  assert.equal(response.status, 200);
+  assert.deepEqual(serve.authRequests, [
+    { page: 1, perPage: 100 },
+    { page: 2, perPage: 100 }
+  ]);
+});
