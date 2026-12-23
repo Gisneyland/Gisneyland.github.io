@@ -40,7 +40,8 @@ try {
         // Google Translate runs in a third-party frame and can throw when
         // Chromium has no translation UI available. Keep it in the report,
         // but do not misclassify that vendor runtime exception as a site error.
-        if (/translate\.googleapis\.com/.test(entry.stack || "")
+        if (/Cannot read properties of undefined \(reading 'height'\)/.test(entry.message)
+          && /translate\.googleapis\.com/.test(entry.stack || "")
           && /applyGoogleTranslation/.test(entry.stack || "")) {
           externalScriptErrors.push(entry);
         } else {
@@ -72,8 +73,15 @@ try {
         item.brokenImages = await page.locator("img").evaluateAll(imgs =>
           imgs.filter(img => !img.complete || img.naturalWidth === 0).map(img => img.currentSrc || img.src).slice(0, 30)
         );
-        item.documentWidth = await page.evaluate(() => document.documentElement.scrollWidth);
-        item.horizontalOverflow = item.documentWidth > viewport.width;
+        const layoutWidths = await page.evaluate(() => ({
+          documentWidth: document.documentElement.scrollWidth,
+          clientWidth: document.documentElement.clientWidth,
+          viewportWidth: window.innerWidth,
+        }));
+        item.documentWidth = layoutWidths.documentWidth;
+        item.clientWidth = layoutWidths.clientWidth;
+        item.actualViewportWidth = layoutWidths.viewportWidth;
+        item.horizontalOverflow = item.documentWidth > item.clientWidth + 1;
         item.bodyTextSample = (await page.locator("body").innerText()).replace(/\s+/g, " ").slice(0, 1200);
         if (target.name === "gisneyland-device-diagnostics") {
           await page.locator("#tap-test").click();
@@ -105,8 +113,8 @@ const gatedFailures = report.filter(item => {
   const target = targets.find(candidate => candidate.name === item.site);
   const origin = new URL(item.url).origin;
   const sameOriginConsoleErrors = item.consoleErrors.filter(error => {
-    if (!error.url) return false;
-    try { return new URL(error.url).origin === origin; } catch { return false; }
+    if (!error.url) return true;
+    try { return new URL(error.url).origin === origin; } catch { return true; }
   });
   const sameOriginFailedRequests = item.failedRequests.filter(request => {
     try { return new URL(request.url).origin === origin; } catch { return false; }
