@@ -36,7 +36,7 @@ try {
         // Google Translate runs in a third-party frame and can throw when
         // Chromium has no translation UI available. Keep it in the report,
         // but do not misclassify that vendor runtime exception as a site error.
-        if (/translate\\.googleapis\\.com/.test(entry.stack || "")
+        if (/translate\.googleapis\.com/.test(entry.stack || "")
           && /applyGoogleTranslation/.test(entry.stack || "")) {
           externalScriptErrors.push(entry);
         } else {
