@@ -71,7 +71,7 @@ test('remote search filters raw missing coordinates before any numeric conversio
     { properties: { name: 'blank' }, geometry: { coordinates: ['', 24] } },
     { properties: { name: 'zero' }, geometry: { coordinates: [0, 0] } }
   ]);
-  const [controls, , , mapBox] = picker.children;
+  const [controls] = picker.children;
   const [pickerBox] = controls.children;
   const [input] = pickerBox.children;
   const searchButton = controls.children[1];
