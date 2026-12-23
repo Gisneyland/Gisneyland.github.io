@@ -9,7 +9,7 @@ const { webcrypto } = require('node:crypto');
 const source = fs.readFileSync(path.join(__dirname, '../supabase/functions/public-calendar-feed/index.ts'), 'utf8')
   .replace(/^import[^\n]*\n/, '');
 
-function handler({ users, records, changes = [], changeError = false, overrides = [], occurrenceError = false, authError = false }) {
+function handler({ users, records, changes = [], changeError = false, overrides = [], occurrenceError = false, authError = false, authErrorPage = null }) {
   let serve;
   const changeBounds = {};
   const authRequests = [];
@@ -18,7 +18,7 @@ function handler({ users, records, changes = [], changeError = false, overrides 
     auth: { admin: { async listUsers({ page = 1, perPage = 100 } = {}) {
       authRequests.push({ page, perPage });
       const start = (page - 1) * perPage;
-      return { data: { users: authUsers.slice(start, start + perPage) }, error: authError ? new Error('unavailable') : null };
+      return { data: { users: authUsers.slice(start, start + perPage) }, error: authError || page === authErrorPage ? new Error('unavailable') : null };
     } } },
     from(table) {
       const filters = {};
@@ -218,6 +218,19 @@ test('Auth user lookup paginates in bounded batches and resolves all approved pr
   const serve = handler({ users, records: [] });
   const response = await serve(new Request('https://project.example/x?format=json'));
   assert.equal(response.status, 200);
+  assert.deepEqual(serve.authRequests, [
+    { page: 1, perPage: 100 },
+    { page: 2, perPage: 100 }
+  ]);
+});
+
+test('a later Auth pagination failure fails the public feed closed', async () => {
+  const users = Object.fromEntries(Array.from({ length: 101 }, (_value, index) => [
+    `user-${index}`, { user_metadata: {} }
+  ]));
+  const serve = handler({ users, records: [], authErrorPage: 2 });
+  const response = await serve(new Request('https://project.example/x?format=json'));
+  assert.equal(response.status, 503);
   assert.deepEqual(serve.authRequests, [
     { page: 1, perPage: 100 },
     { page: 2, perPage: 100 }
