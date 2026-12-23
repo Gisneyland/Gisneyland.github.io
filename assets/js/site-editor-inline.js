@@ -420,7 +420,7 @@
       toolbar.querySelector('[data-count]').textContent = `${counts.words} 字詞／${counts.chars} 字元`;
       position(toolbar, rect && (rect.width || rect.height) ? rect : record.element.getBoundingClientRect());
     }
-    dialogs = global.SiteEditorDialogs.create({
+    // A missing optional editor-dialog bundle must not break the public page.\n    // Keep the inline toolbar inert until the bundle is available rather than throwing.\n    dialogs = global.SiteEditorDialogs?.create?.({
       baseline, getDraft, mutate, notify, uploadMedia, enabled,
       element, button, floating, position, selectedNow, selectedRecord,
       restoreSelection, recordFor, records, flush, commit, insert,
