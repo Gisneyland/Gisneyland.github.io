@@ -429,7 +429,8 @@
     const button = document.getElementById('admin-header-triage-open');
     const badge = document.getElementById('admin-header-triage-count');
     if (!button || !badge) return;
-    button.hidden = !failed && !(count > 0);
+    // Keep the entry available for the explicit empty state; profile approval gates access.
+    button.hidden = false;
     badge.textContent = failed ? '!' : String(count || 0);
     badge.hidden = !failed && !(count > 0);
     button.setAttribute('aria-label', failed
