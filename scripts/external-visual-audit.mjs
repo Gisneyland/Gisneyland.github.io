@@ -144,6 +144,47 @@ try {
         }));
         item.reducedMotionReady = item.reducedMotion.ambientAnimation === "none"
           && ["none", "no-skeleton"].includes(item.reducedMotion.skeletonAnimation);
+        if (target.name === "gisneyland-pull-request-preview") {
+          item.heroCtaContrast = await page.evaluate(() => {
+            const parseColor = value => {
+              const match = value.match(/^rgba?\\(([^)]+)\\)$/);
+              if (!match) return null;
+              const channels = match[1].split(",").map(part => Number.parseFloat(part.trim()));
+              return channels.length >= 3 && channels.slice(0, 3).every(Number.isFinite)
+                ? channels.slice(0, 3).map(channel => channel / 255)
+                : null;
+            };
+            const luminance = color => {
+              const linear = color.map(channel => channel <= 0.04045
+                ? channel / 12.92
+                : ((channel + 0.055) / 1.055) ** 2.4);
+              return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+            };
+            const measure = theme => {
+              if (theme === "dark") document.documentElement.setAttribute("data-theme", "dark");
+              else document.documentElement.removeAttribute("data-theme");
+              const button = document.querySelector(".hero-card .hero-actions .btn");
+              if (!button) return { theme, found: false, ratio: null };
+              const style = getComputedStyle(button);
+              const foreground = parseColor(style.color);
+              const background = parseColor(style.backgroundColor);
+              if (!foreground || !background) return {
+                theme, found: true, color: style.color, background: style.backgroundColor, ratio: null,
+              };
+              const light = Math.max(luminance(foreground), luminance(background));
+              const dark = Math.min(luminance(foreground), luminance(background));
+              return {
+                theme, found: true, color: style.color, background: style.backgroundColor,
+                ratio: Number(((light + 0.05) / (dark + 0.05)).toFixed(2)),
+              };
+            };
+            const results = [measure("light"), measure("dark")];
+            document.documentElement.removeAttribute("data-theme");
+            return results;
+          });
+          item.heroCtaContrastReady = item.heroCtaContrast.length === 2
+            && item.heroCtaContrast.every(result => result.found && result.ratio >= 4.5);
+        }
         if (target.name === "gisneyland-device-diagnostics") {
           const tapButton = page.locator("#tap-test");
           await tapButton.scrollIntoViewIfNeeded();
@@ -214,6 +255,7 @@ const gatedFailures = report.filter(item => {
   return target?.gate && (
     item.error || item.status !== 200 || item.horizontalOverflow || item.layoutOverflow ||
     item.reducedMotionReady !== true ||
+    (item.site === "gisneyland-pull-request-preview" && item.heroCtaContrastReady !== true) ||
     item.brokenImages.length || item.pageErrors.length ||
     (item.site === "gisneyland-pull-request-preview" && item.editorRuntimeModulesReady !== true) ||
     sameOriginConsoleErrors.length || sameOriginFailedRequests.length
