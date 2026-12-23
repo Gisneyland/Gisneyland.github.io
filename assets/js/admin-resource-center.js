@@ -732,7 +732,10 @@
     });
     const refresh = node('button', '', { type: 'button', className: 'admin-button secondary' });
     refresh.append(icon('refresh'), node('span', '重新整理主檔'));
-    refresh.addEventListener('click', reload);
+    refresh.addEventListener('click', () => {
+      root.AdminRpcCache?.invalidate('get_center_health');
+      reload();
+    });
     const footer = node('div', '', { className: 'rc-add' });
     footer.append(status, refresh);
     panel.replaceChildren(header, guide, top,
