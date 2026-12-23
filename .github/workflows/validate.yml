@@ -55,6 +55,8 @@ jobs:
             echo "Applying $file"
             psql "$PGURL" -v ON_ERROR_STOP=1 -f "$file"
           done
+      - name: Check volunteer rules and attendance boundaries
+        run: psql "$PGURL" -v ON_ERROR_STOP=1 -f tests/supabase/volunteers.sql
       - name: Check RLS for batch import and delete
         run: psql "$PGURL" -v ON_ERROR_STOP=1 -f tests/supabase/response-batch.sql
       - name: Check security advisor migration
