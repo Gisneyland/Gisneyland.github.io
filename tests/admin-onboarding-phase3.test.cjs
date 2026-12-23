@@ -212,3 +212,35 @@ test('global search renders result indices without assigning the read-only datas
   assert.ok(search.includes('button.dataset.index = String(index)'));
   assert.ok(!search.includes('dataset: { index:'));
 });
+
+test('triage popover uses viewport coordinates on desktop and clamps to narrow viewports', () => {
+  const start = onboarding.indexOf('const positionTriagePopover = () => {');
+  const end = onboarding.indexOf('\\n    if (triageButton && triagePopover)', start);
+  assert.ok(start >= 0 && end > start, 'positionTriagePopover implementation is present');
+  const implementation = onboarding.slice(start, end);
+
+  const position = (width, height, anchorRect) => {
+    const context = {
+      triagePopover: { hidden: false, style: {} },
+      triageButton: {},
+      moreButton: { getBoundingClientRect: () => anchorRect },
+      window: { innerWidth: width, innerHeight: height }
+    };
+    vm.runInNewContext(implementation + '\\npositionTriagePopover();', context);
+    return context.triagePopover.style;
+  };
+
+  // Desktop: fixed popover coordinates must be viewport coordinates, not
+  // offsets relative to the header or its positioned ancestors.
+  const desktop = position(1280, 800, { right: 1200, bottom: 80 });
+  assert.equal(desktop.left, '656px');
+  assert.equal(desktop.top, '88px');
+  assert.equal(desktop.right, 'auto');
+
+  // Narrow viewport: keep the panel inside the 16px horizontal margin and
+  // leave at least 160px of usable vertical space.
+  const narrow = position(360, 700, { right: 350, bottom: 650 });
+  assert.equal(narrow.left, '16px');
+  assert.equal(narrow.top, '524px');
+  assert.equal(narrow.maxHeight, '160px');
+});
