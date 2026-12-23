@@ -82,6 +82,37 @@ try {
         item.clientWidth = layoutWidths.clientWidth;
         item.actualViewportWidth = layoutWidths.viewportWidth;
         item.horizontalOverflow = item.documentWidth > item.clientWidth + 1;
+        // html overflow-x: clip can clamp document scrollWidth and hide a
+        // real layout defect. Inspect visible element bounds as a second,
+        // independent signal, while allowing intentional horizontal scrollers
+        // and descendants clipped by their own containers.
+        item.layoutOverflowElements = await page.evaluate(() => {
+          const viewportWidth = document.documentElement.clientWidth;
+          const insideContainedRegion = element => {
+            for (let parent = element.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
+              const overflowX = getComputedStyle(parent).overflowX;
+              if (["auto", "scroll", "hidden", "clip"].includes(overflowX)) return true;
+            }
+            return false;
+          };
+          return Array.from(document.body.querySelectorAll("*")).filter(element => {
+            if (insideContainedRegion(element)) return false;
+            const style = getComputedStyle(element);
+            if (style.display === "none" || style.visibility === "hidden" || Number(style.opacity) < 0.05) return false;
+            const rect = element.getBoundingClientRect();
+            return rect.width > 0 && rect.height > 0 && (rect.left < -1 || rect.right > viewportWidth + 1);
+          }).slice(0, 20).map(element => {
+            const rect = element.getBoundingClientRect();
+            return {
+              tag: element.tagName.toLowerCase(),
+              id: element.id || null,
+              className: typeof element.className === "string" ? element.className.slice(0, 100) : null,
+              left: Math.round(rect.left),
+              right: Math.round(rect.right),
+            };
+          });
+        });
+        item.layoutOverflow = item.layoutOverflowElements.length > 0;
         item.bodyTextSample = (await page.locator("body").innerText()).replace(/\s+/g, " ").slice(0, 1200);
         if (target.name === "gisneyland-pull-request-preview") {
           item.editorRuntimeModules = await page.evaluate(() => ({
@@ -93,6 +124,15 @@ try {
           }));
           item.editorRuntimeModulesReady = Object.values(item.editorRuntimeModules).every(Boolean);
         }
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        item.reducedMotion = await page.evaluate(() => ({
+          ambientAnimation: getComputedStyle(document.body, "::before").animationName,
+          skeletonAnimation: document.querySelector(".skeleton-block, .news-skeleton")
+            ? getComputedStyle(document.querySelector(".skeleton-block, .news-skeleton")).animationName
+            : "no-skeleton",
+        }));
+        item.reducedMotionReady = item.reducedMotion.ambientAnimation === "none"
+          && ["none", "no-skeleton"].includes(item.reducedMotion.skeletonAnimation);
         if (target.name === "gisneyland-device-diagnostics") {
           const tapButton = page.locator("#tap-test");
           await tapButton.scrollIntoViewIfNeeded();
@@ -161,7 +201,8 @@ const gatedFailures = report.filter(item => {
     try { return new URL(request.url).origin === origin; } catch { return false; }
   });
   return target?.gate && (
-    item.error || item.status !== 200 || item.horizontalOverflow ||
+    item.error || item.status !== 200 || item.horizontalOverflow || item.layoutOverflow ||
+    item.reducedMotionReady !== true ||
     item.brokenImages.length || item.pageErrors.length ||
     (item.site === "gisneyland-pull-request-preview" && item.editorRuntimeModulesReady !== true) ||
     sameOriginConsoleErrors.length || sameOriginFailedRequests.length
