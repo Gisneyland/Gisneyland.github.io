@@ -12,9 +12,13 @@ const source = fs.readFileSync(path.join(__dirname, '../supabase/functions/publi
 function handler({ users, records, changes = [], changeError = false, overrides = [], occurrenceError = false, authError = false }) {
   let serve;
   const changeBounds = {};
+  const authRequests = [];
+  const authUsers = Object.entries(users).map(([id, user]) => ({ id, ...user }));
   const mockClient = {
-    auth: { admin: { async listUsers() {
-      return { data: { users: Object.entries(users).map(([id, user]) => ({ id, ...user })) }, error: authError ? new Error('unavailable') : null };
+    auth: { admin: { async listUsers({ page = 1, perPage = 100 } = {}) {
+      authRequests.push({ page, perPage });
+      const start = (page - 1) * perPage;
+      return { data: { users: authUsers.slice(start, start + perPage) }, error: authError ? new Error('unavailable') : null };
     } } },
     from(table) {
       const filters = {};
@@ -47,6 +51,7 @@ function handler({ users, records, changes = [], changeError = false, overrides 
   });
   vm.runInContext(stripTypeScriptTypes(source), context);
   serve.changeBounds = changeBounds;
+  serve.authRequests = authRequests;
   return serve;
 }
 
