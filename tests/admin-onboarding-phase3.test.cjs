@@ -202,7 +202,7 @@ test('compact header toolbar: search stays available, actions and cards are on d
   const triage = read('assets/js/admin-triage.js');
   assert.match(triage, /document\.getElementById\('admin-triage'\)/);
   assert.match(triage, /updateQueueCount\(items\.length \+ deferred\.length\)/);
-  assert.match(triage, /button\.hidden = !failed && !\(count > 0\)/);
+  assert.match(triage, /button\\.hidden = false/);
   assert.doesNotMatch(triage, /todos\.after\(mount\)/);
 });
 
