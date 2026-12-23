@@ -91,18 +91,30 @@ test('portal and admin wiring load the model before the board and portal', () =>
   assert.match(read('pages/volunteer/index.html'), /url=\{\{ '\/admin\/'/);
 });
 
-test('check-in opens an hour early and check-out follows arrival', () => {
+test('check-in opens an hour early but check-out cannot happen before the scheduled start', () => {
   const slot = { my_status: 'confirmed', starts_at: '2026-12-20T02:00:00Z', ends_at: '2026-12-20T06:00:00Z' };
+  const arrived = { ...slot, arrived_at: '2026-12-20T01:30:00Z' };
   const at = iso => Date.parse(iso);
   assert.equal(model.attendanceAction(slot, at('2026-12-20T00:30:00Z')), null);
   assert.equal(model.attendanceAction(slot, at('2026-12-20T01:30:00Z')), 'in');
   assert.equal(model.attendanceAction(slot, at('2026-12-20T06:30:00Z')), null);
-  assert.equal(model.attendanceAction({ ...slot, arrived_at: '2026-12-20T02:00:00Z' }, at('2026-12-20T06:30:00Z')), 'out');
-  assert.equal(model.attendanceAction({ ...slot, arrived_at: 'x', departed_at: 'y' }, at('2026-12-20T03:00:00Z')), null);
-  assert.equal(model.attendanceAction({ ...slot, my_status: 'pending' }, at('2026-12-20T03:00:00Z')), null);
+  assert.equal(model.attendanceAction(arrived, at('2026-12-20T01:59:59Z')), null);
+  assert.equal(model.attendanceAction(arrived, at('2026-12-20T02:00:00Z')), 'out');
+  assert.equal(model.attendanceAction(arrived, at('2026-12-20T06:30:00Z')), 'out');
+  assert.equal(model.attendanceAction(arrived, at('2026-12-20T18:00:00Z')), 'out');
+  assert.equal(model.attendanceAction(arrived, at('2026-12-20T18:00:01Z')), null);
+  assert.equal(model.attendanceAction({ ...arrived, departed_at: 'y' }, at('2026-12-20T03:00:00Z')), null);
+  assert.equal(model.attendanceAction({ ...arrived, my_status: 'pending' }, at('2026-12-20T03:00:00Z')), null);
 });
 
 const extra = read(`${dir}202612180005_volunteer_invites_checkin_push.sql`);
+const checkoutBoundary = read(`${dir}202612230001_volunteer_checkout_start_boundary.sql`);
+
+test('checkout RPC rejects calls before the scheduled shift start', () => {
+  assert.match(checkoutBoundary, /clock_timestamp\(\) < slot_row\.starts_at/);
+  assert.match(checkoutBoundary, /Check-out is not open/);
+  assert.match(checkoutBoundary, /volunteer_check_out\(p_slot uuid, p_volunteer uuid default null\)/);
+});
 
 test('invites only skip approval and manual hours survive automatic check-out', () => {
   assert.match(extra, /if public\.volunteer_group_access\(p_group, auth\.uid\(\)\) is distinct from 'staff'/);
