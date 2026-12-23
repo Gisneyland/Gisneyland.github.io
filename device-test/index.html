@@ -1,7 +1,7 @@
 ---
 layout: default
-title: iPhone／手機實機驗收
-description: GisneyLand 手機實機診斷工具，檢查瀏覽器、視窗尺寸、觸控、版面溢出與執行錯誤。
+title: 跨裝置實機驗收
+description: GisneyLand 跨裝置實機診斷工具，檢查 iPhone、Android、Windows 的瀏覽器、視窗尺寸、觸控、版面溢出與執行錯誤。
 permalink: /device-test/
 ---
 <style>
@@ -24,11 +24,11 @@ permalink: /device-test/
 </style>
 <main class="device-test" id="device-test">
   <p class="eyebrow">GISNEYLAND · DEVICE QA</p>
-  <h1>手機實機驗收</h1>
-  <p>請直接使用 iPhone Safari 或其他手機瀏覽器開啟本頁。這個工具會在你的裝置上檢查視窗、觸控、版面溢出與執行錯誤，協助我們定位只有實機才容易出現的問題。</p>
+  <h1>跨裝置實機驗收</h1>
+  <p>請使用 iPhone Safari、Android Chrome，或 Windows Chrome／Edge 開啟本頁。工具會在你的裝置上檢查瀏覽器、視窗、觸控、版面溢出與執行錯誤。Windows 桌機也請測試視窗縮放及鍵盤輸入。</p>
   <section class="panel" aria-labelledby="privacy-title">
     <h2 id="privacy-title">隱私說明</h2>
-    <p>診斷資料只在目前瀏覽器暫存，不會自動傳送到伺服器，也不會讀取通訊錄、定位或其他個人檔案。只有你按下「下載診斷報告」或「複製報告」時，資料才會交由你自行提供。</p>
+    <p>診斷資料只在目前瀏覽器記憶體中產生，不會自動傳送到伺服器，也不會讀取通訊錄、定位或其他個人檔案。報告會包含瀏覽器識別字串、系統平台、語言、螢幕／視窗尺寸及錯誤訊息；不會包含輸入文字。只有你按下「下載診斷報告」或「複製報告」時，資料才會交由你自行提供。</p>
   </section>
   <section class="panel" aria-labelledby="device-title">
     <h2 id="device-title">裝置與瀏覽器</h2>
@@ -126,10 +126,10 @@ permalink: /device-test/
     reportVersion: 1,
     startedAt,
     generatedAt: new Date().toISOString(),
-    page: location.href,
+    page: location.origin + location.pathname,
     device: getDeviceInfo(),
     checks: checkLayout(),
-    interaction: { touchButtonTested: $('tap-result').dataset.tested === 'true', keyboardInputUsed: $('keyboard-test').value.length > 0, keyboardInputLength: $('keyboard-test').value.length },
+    interaction: { touchButtonTested: $('tap-result').dataset.tested === 'true', keyboardInputUsed: $('keyboard-test').value.length > 0 },
     errors: errors.slice()
   });
   $('run-checks').addEventListener('click', () => {
