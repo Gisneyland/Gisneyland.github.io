@@ -72,7 +72,19 @@ permalink: /device-test/
     errors.push({ type, message: String(message), detail: String(detail), time: new Date().toISOString() });
     renderErrors();
   };
-  window.addEventListener('error', event => recordError('window.error', event.message || '資源載入錯誤', event.filename || ''));
+  window.addEventListener('error', event => {
+    const target = event.target;
+    const resourceUrl = target && target !== window ? (target.src || target.href || '') : event.filename || '';
+    let safeResource = '';
+    if (resourceUrl) {
+      try {
+        const parsed = new URL(resourceUrl, location.href);
+        safeResource = parsed.origin + parsed.pathname;
+      } catch { safeResource = '無法解析的資源網址'; }
+    }
+    recordError(target && target !== window ? 'resource.error' : 'window.error',
+      event.message || '資源載入錯誤', safeResource);
+  }, true);
   window.addEventListener('unhandledrejection', event => recordError('unhandledrejection', event.reason?.message || event.reason || '未處理的 Promise 拒絕'));
   const getDeviceInfo = () => ({
     userAgent: navigator.userAgent,
