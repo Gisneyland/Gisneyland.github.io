@@ -34,9 +34,9 @@ test('phase3: collectTodos reuses existing queries, permission-gated, failure-is
       calls.push(name);
       if (name === 'get_reconciliation_overview') {
         return { data: { open_items: { a: 2, b: 1 }, changed_items: 1,
-          kits: [{ pending_use: 5, available: 3 }, { pending_use: 0, available: 9 }] } };
+          kits: [{ pending_use: 5, available: 3 }, { pending_use: 0, available: 9 }],
+          center_health: [{ key: 'x', count: 3 }] } };
       }
-      if (name === 'get_center_health') return { data: [{ key: 'x', count: 3 }] };
       return { data: null, error: { code: 'XX' } };
     },
     from: table => ({
@@ -61,8 +61,8 @@ test('phase3: collectTodos reuses existing queries, permission-gated, failure-is
   const items = await window.AdminOnboarding.collectTodos(admin, () => 4);
   const byKey = Object.fromEntries(items.map(item => [item.key, item.count]));
   assert.deepEqual(byKey, { 'needs-code': 4, recon: 4, 'kit-shortage': 1, center: 3, deletion: 1 });
-  assert.ok(calls.includes('get_reconciliation_overview'));
-  assert.ok(calls.includes('get_center_health'));
+  assert.equal(calls.filter(name => name === 'get_reconciliation_overview').length, 1);
+  assert.ok(!calls.includes('get_center_health'));
 
   // No permissions -> no queries for gated sources, no items.
   calls.length = 0;
