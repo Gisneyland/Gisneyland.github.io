@@ -1,0 +1,19 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const test = require('node:test');
+
+const migration = fs.readFileSync(path.join(__dirname,
+  '../supabase/migrations/202612230002_reconciliation_overview_single_scan.sql'), 'utf8');
+
+test('reconciliation overview materializes one shared item scan', () => {
+  const body = migration.slice(migration.indexOf('create or replace function public.get_reconciliation_overview()'));
+  assert.match(body, /items as materialized\s*\(\s*select \* from public\.reconciliation_items\(null, null\)/i);
+  assert.equal((body.match(/public\.reconciliation_items\(null, null\)/g) || []).length, 1);
+  assert.match(body, /'open_items'/);
+  assert.match(body, /'kits'/);
+  assert.match(body, /'unresolved_stock_variances'/);
+  assert.match(body, /'closed_months'/);
+  assert.match(body, /perform public\.require_screening_document_admin\(\)/);
+  assert.match(body, /security definer[\s\S]*set search_path = pg_catalog/i);
+});
