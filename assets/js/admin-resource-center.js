@@ -212,6 +212,7 @@
     }
     function scheduleHealth() {
       if (!isAdmin) return;
+      root.AdminRpcCache?.invalidate('get_reconciliation_overview');
       clearTimeout(healthTimer);
       healthTimer = setTimeout(async () => {
         delete cache.health;
