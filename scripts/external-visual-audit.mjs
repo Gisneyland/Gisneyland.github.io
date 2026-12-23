@@ -3,8 +3,9 @@ import fs from "node:fs/promises";
 import path from "node:path";
 
 const targets = [
-  { name: "fengcheng-heya-2026", url: "https://fengcheng-heya-2026.web.app/" },
-  { name: "gisneyland-pull-request-preview", url: "http://127.0.0.1:4173/" },
+  { name: "fengcheng-heya-2026", url: "https://fengcheng-heya-2026.web.app/", gate: false },
+  { name: "gisneyland-pull-request-preview", url: "http://127.0.0.1:4173/", gate: true },
+  { name: "gisneyland-device-diagnostics", url: "http://127.0.0.1:4173/device-test/", gate: true },
 ];
 const viewports = [
   { name: "desktop-1440", width: 1440, height: 1000 },
@@ -30,9 +31,10 @@ try {
       const failedRequests = [];
       page.on("console", msg => { if (msg.type() === "error") consoleErrors.push(msg.text()); });
       page.on("pageerror", error => pageErrors.push({ message: error.message, stack: error.stack ?? null }));
-      page.on("requestfailed", request => failedRequests.push({
-        url: request.url(), error: request.failure()?.errorText ?? "unknown",
-      }));
+      page.on("requestfailed", request => {
+        const error = request.failure()?.errorText ?? "unknown";
+        if (error !== "net::ERR_ABORTED") failedRequests.push({ url: request.url(), error });
+      });
       const item = {
         site: target.name, url: target.url, viewport: viewport.name,
         status: null, finalUrl: null, title: null, description: null,
@@ -57,6 +59,14 @@ try {
         item.documentWidth = await page.evaluate(() => document.documentElement.scrollWidth);
         item.horizontalOverflow = item.documentWidth > viewport.width;
         item.bodyTextSample = (await page.locator("body").innerText()).replace(/\\s+/g, " ").slice(0, 1200);
+        if (target.name === "gisneyland-device-diagnostics") {
+          await page.locator("#tap-test").click();
+          item.diagnosticsTouchTest = await page.locator("#tap-result").getAttribute("data-tested");
+          item.diagnosticsReportDownload = await page.locator("#download-report").count() === 1;
+          if (item.diagnosticsTouchTest !== "true" || !item.diagnosticsReportDownload) {
+            throw new Error("Device diagnostics interaction checks failed");
+          }
+        }
         const screenshot = path.join(outDir, `${target.name}-${viewport.name}.png`);
         await page.screenshot({ path: screenshot, fullPage: true, animations: "disabled" });
         item.screenshot = screenshot;
@@ -75,4 +85,11 @@ await fs.writeFile(path.join(outDir, "report.json"), JSON.stringify({
 }, null, 2));
 console.log(JSON.stringify(report.map(({site, viewport, status, title, horizontalOverflow, error}) =>
   ({site, viewport, status, title, horizontalOverflow, error})), null, 2));
-if (report.some(item => item.error || item.status !== 200 || item.horizontalOverflow || item.brokenImages.length || item.pageErrors.length)) process.exitCode = 1;
+const gatedFailures = report.filter(item => {
+  const target = targets.find(candidate => candidate.name === item.site);
+  return target?.gate && (
+    item.error || item.status !== 200 || item.horizontalOverflow ||
+    item.brokenImages.length || item.pageErrors.length
+  );
+});
+if (gatedFailures.length) process.exitCode = 1;
