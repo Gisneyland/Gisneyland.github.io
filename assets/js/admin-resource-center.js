@@ -100,7 +100,11 @@
     const canEvents = isAdmin || root.StaffAccess.canAccess(profile, 'site_content.manage');
     const none = () => Promise.resolve({ data: [] });
     const fetchers = {
-      health: isAdmin ? () => (root.AdminRpcCache ? root.AdminRpcCache.rpc('get_center_health') : db.rpc('get_center_health')) : none,
+      health: isAdmin ? () => (root.AdminRpcCache
+        ? root.AdminRpcCache.rpc('get_reconciliation_overview', {}).then(result => ({
+          ...result, data: result.data?.center_health || []
+        }))
+        : db.rpc('get_center_health')) : none,
       accounts: isAdmin ? () => db.from('finance_accounts').select('*').order('label') : none,
       codes: isAdmin ? () => db.from('accounting_codes').select('*').order('code') : none,
       categories: () => db.from('resource_categories').select('*').order('sort_order').order('label'),
@@ -733,7 +737,7 @@
     const refresh = node('button', '', { type: 'button', className: 'admin-button secondary' });
     refresh.append(icon('refresh'), node('span', '重新整理主檔'));
     refresh.addEventListener('click', () => {
-      root.AdminRpcCache?.invalidate('get_center_health');
+      root.AdminRpcCache?.invalidate('get_reconciliation_overview');
       reload();
     });
     const footer = node('div', '', { className: 'rc-add' });
