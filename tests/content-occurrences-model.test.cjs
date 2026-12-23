@@ -21,9 +21,9 @@ test('content occurrence index groups rows once by series and ignores invalid ro
 
 test('admin content attaches occurrence overrides through the index, not repeated full scans', () => {
   const source = read('assets/js/admin-content.js');
-  assert.match(source, /ContentOccurrencesModel\\.groupBySeries\\(overrides\\)/);
-  assert.match(source, /overridesBySeries\\.get\\(record\\.id\\) \\|\\| \\[\\]/);
-  assert.doesNotMatch(source, /overrides\\.filter\\(item => item\\.series_id === record\\.id\\)/);
+  assert.ok(source.includes('ContentOccurrencesModel.groupBySeries(overrides)'));
+  assert.ok(source.includes('overridesBySeries.get(record.id) || []'));
+  assert.ok(!source.includes('overrides.filter(item => item.series_id === record.id)'));
   const layout = read('_layouts/admin.html');
   assert.ok(layout.indexOf('content-occurrences-model.js') < layout.indexOf('admin-content.js'));
 });
