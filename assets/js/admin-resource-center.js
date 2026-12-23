@@ -755,8 +755,18 @@
     if (!panel || !client()) return;
     let generation = 0;
     let panelProfileId = null;
+    let panelAccessKey = null;
     let authIdentity;
     const reset = profile => {
+      const accessKey = profile ? [
+        profile.user_id || '',
+        profile.account_role || '',
+        profile.approval_status || '',
+        profile.privacy_consent_at ? 'consented' : 'no-consent',
+        JSON.stringify(profile.permissions || {})
+      ].join(':') : null;
+      if (panelAccessKey !== accessKey) root.AdminRpcCache?.invalidate('get_reconciliation_overview');
+      panelAccessKey = accessKey;
       const identity = ++generation;
       panelProfileId = profile?.user_id || null;
       panel.replaceChildren();
