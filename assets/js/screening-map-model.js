@@ -139,9 +139,11 @@
   // Loaded-but-empty settings keep the calendar model's fallback hours,
   // matching the activity page.
   function centerEntry({ center, settings, holidays, now, calendar }) {
+    const coordinatesValid = validCoordinates(center.latitude, center.longitude);
     const entry = baseEntry({
       id: 'center', kind: 'center', name: center.name,
-      latitude: Number(center.latitude), longitude: Number(center.longitude)
+      latitude: coordinatesValid ? Number(center.latitude) : null,
+      longitude: coordinatesValid ? Number(center.longitude) : null
     });
     if (!settings || !calendar?.openingForDate) {
       entry.state = 'unknown';
