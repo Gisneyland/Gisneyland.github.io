@@ -258,17 +258,17 @@ test('triage queue keeps its entry visible for empty, populated and failed state
       (id === 'admin-header-triage-count' ? badge : null);
   } };
   const context = { document };
-  vm.runInNewContext(implementation + '\\nupdateQueueCount(0, false);', context);
+  vm.runInNewContext(implementation + '\nupdateQueueCount(0, false);', context);
   assert.equal(button.hidden, false, 'empty queue remains reachable');
   assert.equal(badge.hidden, true, 'zero count badge is hidden');
   assert.equal(button.attributes['aria-label'], '待處理佇列，目前沒有待處理項目');
 
-  vm.runInNewContext(implementation + '\\nupdateQueueCount(3, false);', context);
+  vm.runInNewContext(implementation + '\nupdateQueueCount(3, false);', context);
   assert.equal(button.hidden, false);
   assert.equal(badge.hidden, false);
   assert.equal(badge.textContent, '3');
 
-  vm.runInNewContext(implementation + '\\nupdateQueueCount(0, true);', context);
+  vm.runInNewContext(implementation + '\nupdateQueueCount(0, true);', context);
   assert.equal(button.hidden, false, 'failed queue remains reachable for retry');
   assert.equal(badge.hidden, false);
   assert.equal(badge.textContent, '!');
