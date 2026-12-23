@@ -215,7 +215,7 @@ test('global search renders result indices without assigning the read-only datas
 
 test('triage popover uses viewport coordinates on desktop and clamps to narrow viewports', () => {
   const start = onboarding.indexOf('const positionTriagePopover = () => {');
-  const end = onboarding.indexOf('\\n    if (triageButton && triagePopover)', start);
+  const end = onboarding.indexOf('    if (triageButton && triagePopover)', start);
   assert.ok(start >= 0 && end > start, 'positionTriagePopover implementation is present');
   const implementation = onboarding.slice(start, end);
 
@@ -226,7 +226,7 @@ test('triage popover uses viewport coordinates on desktop and clamps to narrow v
       moreButton: { getBoundingClientRect: () => anchorRect },
       window: { innerWidth: width, innerHeight: height }
     };
-    vm.runInNewContext(implementation + '\\npositionTriagePopover();', context);
+    vm.runInNewContext(implementation + '\npositionTriagePopover();', context);
     return context.triagePopover.style;
   };
 
