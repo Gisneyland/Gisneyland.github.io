@@ -64,6 +64,24 @@ test('phase3: collectTodos reuses existing queries, permission-gated, failure-is
   assert.equal(calls.filter(name => name === 'get_reconciliation_overview').length, 1);
   assert.ok(!calls.includes('get_center_health'));
 
+  // Older Production RPC payloads remain compatible until the new migration is applied.
+  calls.length = 0;
+  window.AdminRpcCache.invalidate();
+  client.rpc = async name => {
+    calls.push(name);
+    if (name === 'get_reconciliation_overview') {
+      return { data: { open_items: {}, changed_items: 0, kits: [] }, error: null };
+    }
+    if (name === 'get_center_health') {
+      return { data: [{ key: 'legacy', count: 4 }], error: null };
+    }
+    return { data: null, error: { code: 'XX' } };
+  };
+  const legacy = await window.AdminOnboarding.collectTodos(admin, () => 4);
+  assert.equal(legacy.find(item => item.key === 'center')?.count, 4);
+  assert.ok(calls.includes('get_reconciliation_overview'));
+  assert.ok(calls.includes('get_center_health'));
+
   // No permissions -> no queries for gated sources, no items.
   calls.length = 0;
   const none = await window.AdminOnboarding.collectTodos(
