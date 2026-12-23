@@ -45,9 +45,14 @@
   }
 
   function validCoordinates(latitude, longitude) {
-    return Number.isFinite(Number(latitude)) && Number.isFinite(Number(longitude))
-      && Math.abs(Number(latitude)) <= 90 && Math.abs(Number(longitude)) <= 180
-      && !(Number(latitude) === 0 && Number(longitude) === 0);
+    const missing = value => value === null || value === undefined
+      || (typeof value === 'string' && value.trim() === '');
+    if (missing(latitude) || missing(longitude)) return false;
+    const lat = Number(latitude);
+    const lon = Number(longitude);
+    return Number.isFinite(lat) && Number.isFinite(lon)
+      && Math.abs(lat) <= 90 && Math.abs(lon) <= 180
+      && !(lat === 0 && lon === 0);
   }
 
   function navigationUrl(latitude, longitude) {
