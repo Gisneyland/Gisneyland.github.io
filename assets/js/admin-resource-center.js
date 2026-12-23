@@ -101,9 +101,12 @@
     const none = () => Promise.resolve({ data: [] });
     const fetchers = {
       health: isAdmin ? () => (root.AdminRpcCache
-        ? root.AdminRpcCache.rpc('get_reconciliation_overview', {}).then(result => ({
-          ...result, data: result.data?.center_health || []
-        }))
+        ? root.AdminRpcCache.rpc('get_reconciliation_overview', {}).then(result => {
+          if (result.error || !Array.isArray(result.data?.center_health)) {
+            return root.AdminRpcCache.rpc('get_center_health');
+          }
+          return { ...result, data: result.data.center_health };
+        })
         : db.rpc('get_center_health')) : none,
       accounts: isAdmin ? () => db.from('finance_accounts').select('*').order('label') : none,
       codes: isAdmin ? () => db.from('accounting_codes').select('*').order('code') : none,
