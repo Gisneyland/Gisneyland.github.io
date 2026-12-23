@@ -15,6 +15,9 @@ test('reconciliation overview materializes one shared item scan', () => {
   assert.match(body, /'unclassified_methods'/);
   assert.match(body, /'kits'/);
   assert.match(body, /'unresolved_stock_variances'/);
+  assert.match(body, /stock_variances as materialized/);
+  assert.match(body, /'center_health'/);
+  assert.match(body, /'open_reconciliation_items'/);
   assert.match(body, /'closed_months'/);
   assert.match(body, /perform public\.require_screening_document_admin\(\)/);
   assert.match(body, /security definer[\s\S]*set search_path = pg_catalog/i);
