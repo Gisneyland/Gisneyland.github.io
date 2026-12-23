@@ -24,8 +24,8 @@ test('resource center loads sections lazily and updates locally', () => {
   // 新增以 returning row 本機更新快取，不全量重撈。
   assert.match(rc, /\.insert\(\{ \.\.\.result\.payload, \.\.\.extra \}\)\.select\('\*'\)\.single\(\)/);
   assert.match(rc, /const touch = \(\.\.\.ids\)/);
-  // 只剩初始化的 reload()；異動路徑不再整包重載。
-  assert.equal(rc.match(/reload\(\)/g).length, 1);
+  // 首次開啟與手動重新整理可載入；異動路徑不再整包重載。
+  assert.equal(rc.match(/reload\(\)/g).length, 2);
   // 失敗區段可重試且不留錯誤快取。
   assert.match(rc, /重新載入此區段/);
 });
