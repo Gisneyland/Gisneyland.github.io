@@ -83,6 +83,16 @@ try {
         item.actualViewportWidth = layoutWidths.viewportWidth;
         item.horizontalOverflow = item.documentWidth > item.clientWidth + 1;
         item.bodyTextSample = (await page.locator("body").innerText()).replace(/\s+/g, " ").slice(0, 1200);
+        if (target.name === "gisneyland-pull-request-preview") {
+          item.editorRuntimeModules = await page.evaluate(() => ({
+            model: typeof window.SiteEditorModel?.normalize === "function",
+            rich: typeof window.SiteEditorRich?.readRuns === "function",
+            dom: typeof window.SiteEditorDOM?.capture === "function",
+            dialogs: typeof window.SiteEditorDialogs?.create === "function",
+            inline: typeof window.SiteEditorInline?.create === "function",
+          }));
+          item.editorRuntimeModulesReady = Object.values(item.editorRuntimeModules).every(Boolean);
+        }
         if (target.name === "gisneyland-device-diagnostics") {
           const tapButton = page.locator("#tap-test");
           await tapButton.scrollIntoViewIfNeeded();
@@ -153,6 +163,7 @@ const gatedFailures = report.filter(item => {
   return target?.gate && (
     item.error || item.status !== 200 || item.horizontalOverflow ||
     item.brokenImages.length || item.pageErrors.length ||
+    (item.site === "gisneyland-pull-request-preview" && item.editorRuntimeModulesReady !== true) ||
     sameOriginConsoleErrors.length || sameOriginFailedRequests.length
   );
 });
