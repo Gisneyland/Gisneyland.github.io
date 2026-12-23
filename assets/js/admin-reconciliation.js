@@ -11,7 +11,6 @@
     root.AdminUI.setStatus(output, '處理中…');
     if (root.AdminRpcCache && !['get_reconciliation_overview', 'list_reconciliation_items', 'suggest_cash_receipt_matches'].includes(name)) {
       root.AdminRpcCache.invalidate('get_reconciliation_overview');
-      root.AdminRpcCache.invalidate('get_center_health');
     }
     const { data, error } = await (name === 'get_reconciliation_overview' && root.AdminRpcCache
       ? root.AdminRpcCache.rpc(name, params) : client().rpc(name, params));
