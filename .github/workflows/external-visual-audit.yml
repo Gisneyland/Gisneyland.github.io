@@ -1,0 +1,37 @@
+name: External site visual audit
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/external-visual-audit.yml"
+      - "scripts/external-visual-audit.mjs"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  visual-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Ruby\n        uses: ruby/setup-ruby@v1\n        with:\n          ruby-version: "3.3"\n          bundler-cache: true\n      - name: Build pull request preview\n        run: bundle exec jekyll build\n      - name: Serve pull request preview\n        run: npx --yes http-server _site -p 4173 -s &\n      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Playwright Chromium
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Audit desktop and mobile layouts
+        run: node scripts/external-visual-audit.mjs
+      - name: Upload screenshots and audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: external-site-visual-audit
+          path: artifacts/external-visual-audit/
+          if-no-files-found: warn
+          retention-days: 14
