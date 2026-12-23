@@ -100,7 +100,7 @@
     const canEvents = isAdmin || root.StaffAccess.canAccess(profile, 'site_content.manage');
     const none = () => Promise.resolve({ data: [] });
     const fetchers = {
-      health: isAdmin ? () => db.rpc('get_center_health') : none,
+      health: isAdmin ? () => (root.AdminRpcCache ? root.AdminRpcCache.rpc('get_center_health') : db.rpc('get_center_health')) : none,
       accounts: isAdmin ? () => db.from('finance_accounts').select('*').order('label') : none,
       codes: isAdmin ? () => db.from('accounting_codes').select('*').order('code') : none,
       categories: () => db.from('resource_categories').select('*').order('sort_order').order('label'),
