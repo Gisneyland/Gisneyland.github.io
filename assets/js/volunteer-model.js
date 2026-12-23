@@ -51,7 +51,7 @@
   const attendanceAction = (slot, now = Date.now()) => {
     if (slot.my_status !== 'confirmed' || slot.departed_at) return null;
     const start = Date.parse(slot.starts_at), end = Date.parse(slot.ends_at);
-    if (slot.arrived_at) return now <= end + 12 * 3600000 ? 'out' : null;
+    if (slot.arrived_at) return now >= start && now <= end + 12 * 3600000 ? 'out' : null;
     return now >= start - 3600000 && now <= end ? 'in' : null;
   };
   const urlBase64ToBytes = text => {
