@@ -25,6 +25,7 @@ test('resource center loads sections lazily and updates locally', () => {
   assert.match(rc, /if \(result\.error \|\| !Array\.isArray\(result\.data\?\.center_health\)\)/);
   assert.match(rc, /AdminRpcCache\.rpc\('get_center_health'\)/);
   assert.match(rc, /AdminRpcCache\?\.invalidate\('get_reconciliation_overview'\)/);
+  assert.match(rc, /function scheduleHealth\(\)[\s\S]*?AdminRpcCache\?\.invalidate\('get_reconciliation_overview'\)/);
   // 新增以 returning row 本機更新快取，不全量重撈。
   assert.match(rc, /\.insert\(\{ \.\.\.result\.payload, \.\.\.extra \}\)\.select\('\*'\)\.single\(\)/);
   assert.match(rc, /const touch = \(\.\.\.ids\)/);
