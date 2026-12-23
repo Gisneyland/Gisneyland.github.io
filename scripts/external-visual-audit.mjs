@@ -98,7 +98,7 @@ try {
             // It is third-party chrome, not part of the page layout under audit.
             for (let node = element; node && node !== document.body; node = node.parentElement) {
               const classes = typeof node.className === "string" ? node.className : "";
-              if (classes.split(/\\s+/).some(name => name.startsWith("VIpgJd-"))) return true;
+              if (classes.split(/\s+/).some(name => name.startsWith("VIpgJd-"))) return true;
             }
             for (let parent = element.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
               const overflowX = getComputedStyle(parent).overflowX;
