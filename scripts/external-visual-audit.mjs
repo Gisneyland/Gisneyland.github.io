@@ -28,9 +28,21 @@ try {
       const page = await context.newPage();
       const consoleErrors = [];
       const pageErrors = [];
+      const externalScriptErrors = [];
       const failedRequests = [];
       page.on("console", msg => { if (msg.type() === "error") consoleErrors.push(msg.text()); });
-      page.on("pageerror", error => pageErrors.push({ message: error.message, stack: error.stack ?? null }));
+      page.on("pageerror", error => {
+        const entry = { message: error.message, stack: error.stack ?? null };
+        // Google Translate runs in a third-party frame and can throw when
+        // Chromium has no translation UI available. Keep it in the report,
+        // but do not misclassify that vendor runtime exception as a site error.
+        if (/translate\\.googleapis\\.com/.test(entry.stack || "")
+          && /applyGoogleTranslation/.test(entry.stack || "")) {
+          externalScriptErrors.push(entry);
+        } else {
+          pageErrors.push(entry);
+        }
+      });
       page.on("requestfailed", request => {
         const error = request.failure()?.errorText ?? "unknown";
         if (error !== "net::ERR_ABORTED") failedRequests.push({ url: request.url(), error });
@@ -40,7 +52,7 @@ try {
         status: null, finalUrl: null, title: null, description: null,
         headings: [], links: 0, images: 0, brokenImages: [],
         documentWidth: null, viewportWidth: viewport.width, horizontalOverflow: null,
-        bodyTextSample: "", consoleErrors, pageErrors, failedRequests,
+        bodyTextSample: "", consoleErrors, pageErrors, externalScriptErrors, failedRequests,
         screenshot: null, error: null,
       };
       try {
