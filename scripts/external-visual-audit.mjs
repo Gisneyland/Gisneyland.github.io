@@ -70,7 +70,7 @@ try {
         );
         item.documentWidth = await page.evaluate(() => document.documentElement.scrollWidth);
         item.horizontalOverflow = item.documentWidth > viewport.width;
-        item.bodyTextSample = (await page.locator("body").innerText()).replace(/\\s+/g, " ").slice(0, 1200);
+        item.bodyTextSample = (await page.locator("body").innerText()).replace(/\s+/g, " ").slice(0, 1200);
         if (target.name === "gisneyland-device-diagnostics") {
           await page.locator("#tap-test").click();
           item.diagnosticsTouchTest = await page.locator("#tap-result").getAttribute("data-tested");
