@@ -34,8 +34,6 @@ jobs:
   supabase-migrations:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    env:
-      PGURL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -43,6 +41,11 @@ jobs:
         uses: supabase/setup-cli@v3
         with:
           version: v2.stable
+      - name: Select an available local Postgres port
+        run: |
+          port=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()')
+          sed -i "s/^port = 54322$/port = ${port}/" supabase/config.toml
+          echo "PGURL=postgresql://postgres:postgres@127.0.0.1:${port}/postgres" >> "$GITHUB_ENV"
       - name: Start local Supabase
         run: supabase start -x realtime,studio,imgproxy,edge-runtime,logflare,vector,mailpit,postgres-meta
       - name: Apply schema snapshot
