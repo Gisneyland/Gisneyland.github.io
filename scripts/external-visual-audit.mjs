@@ -85,13 +85,25 @@ try {
         item.bodyTextSample = (await page.locator("body").innerText()).replace(/\s+/g, " ").slice(0, 1200);
         if (target.name === "gisneyland-device-diagnostics") {
           const tapButton = page.locator("#tap-test");
+          await tapButton.scrollIntoViewIfNeeded();
           if (viewport.hasTouch) {
             const bounds = await tapButton.boundingBox();
             if (!bounds) throw new Error("Touch test button is not visible");
-            await page.touchscreen.tap(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+            const viewportSize = page.viewportSize();
+            const centerX = bounds.x + bounds.width / 2;
+            const centerY = bounds.y + bounds.height / 2;
+            if (centerX < 0 || centerY < 0 || centerX > viewportSize.width || centerY > viewportSize.height) {
+              throw new Error("Touch test button center is outside the visible viewport");
+            }
+            await page.touchscreen.tap(centerX, centerY);
           } else {
             await tapButton.click();
           }
+          await page.waitForFunction(
+            () => document.querySelector("#tap-result")?.dataset.tested === "true",
+            null,
+            { timeout: 3000 },
+          );
           item.diagnosticsButtonTest = await page.locator("#tap-result").getAttribute("data-tested");
           await page.locator("#keyboard-test").fill("qa-secret-marker");
           const [download] = await Promise.all([
