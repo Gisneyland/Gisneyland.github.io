@@ -11,7 +11,9 @@ test('reconciliation overview materializes one shared item scan', () => {
   assert.match(body, /items as materialized\s*\(\s*select \* from public\.reconciliation_items\(null, null\)/i);
   assert.equal((body.match(/public\.reconciliation_items\(null, null\)/g) || []).length, 1);
   assert.match(body, /'open_items'/);
-  assert.match(body, /'changed_items'/);\n  assert.match(body, /'unclassified_methods'/);\n  assert.match(body, /'kits'/);
+  assert.match(body, /'changed_items'/);
+  assert.match(body, /'unclassified_methods'/);
+  assert.match(body, /'kits'/);
   assert.match(body, /'unresolved_stock_variances'/);
   assert.match(body, /'closed_months'/);
   assert.match(body, /perform public\.require_screening_document_admin\(\)/);
