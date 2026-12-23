@@ -6,6 +6,16 @@ on:
       - ".github/workflows/external-visual-audit.yml"
       - "scripts/external-visual-audit.mjs"
       - "device-test/**"
+      - "**/*.html"
+      - "**/*.md"
+      - "**/*.css"
+      - "**/*.js"
+      - "_data/**"
+      - "_includes/**"
+      - "_layouts/**"
+      - "_config.yml"
+      - "Gemfile"
+      - "Gemfile.lock"
   workflow_dispatch:
 
 permissions:
