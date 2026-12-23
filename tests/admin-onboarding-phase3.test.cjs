@@ -72,6 +72,7 @@ test('phase3: collectTodos reuses existing queries, permission-gated, failure-is
   assert.equal(calls.length, 0);
 
   // A failing source drops only itself.
+  window.AdminRpcCache.invalidate();
   client.rpc = async () => { throw new Error('down'); };
   const partial = await window.AdminOnboarding.collectTodos(admin, () => 2);
   assert.ok(partial.some(item => item.key === 'needs-code'));
