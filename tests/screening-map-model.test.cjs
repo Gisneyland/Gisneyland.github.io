@@ -48,6 +48,14 @@ test('countdown reports in-progress and all-day sessions', () => {
   assert.equal(model.countdownLabel(at('2026-12-25'), at('2026-12-26'), now, true), '還有 7 天');
 });
 
+test('center with missing coordinates is excluded from the map', () => {
+  const entries = model.collectPlaces({
+    center: { ...center, latitude: null }, settings: { schedule: [], exceptions: [] },
+    holidays: [], slots: [], records: [], now: fridayAfternoon, calendar
+  });
+  assert.deepEqual(entries, []);
+});
+
 test('center is open during opening hours with an until-close label', () => {
   const entry = model.centerEntry({
     center, settings: { schedule: [], exceptions: [] }, holidays: [], now: fridayAfternoon, calendar
@@ -128,9 +136,24 @@ test('outreach keeps only the next session per place and swaps coordinates', () 
   assert.equal(entries[0].countdownLabel, '還有 33 天 5 小時');
 });
 
+test('coordinate validation rejects missing values but allows valid zero-axis coordinates', () => {
+  for (const value of [null, undefined, '', '   ', 'not-a-number', NaN, Infinity]) {
+    assert.equal(model.validCoordinates(value, 120.9), false, `latitude ${String(value)}`);
+    assert.equal(model.validCoordinates(24.7, value), false, `longitude ${String(value)}`);
+  }
+  assert.equal(model.validCoordinates(91, 120), false);
+  assert.equal(model.validCoordinates(24, 181), false);
+  assert.equal(model.validCoordinates(0, 120.9), true);
+  assert.equal(model.validCoordinates(24.7, 0), true);
+  assert.equal(model.validCoordinates('24.7', '120.9'), true);
+  assert.equal(model.validCoordinates(0, 0), false);
+});
+
 test('outreach drops missing or invalid coordinates and notes time changes', () => {
   const entries = model.outreachEntries([
     slot({ place: { label: '無座標', coordinates: [] } }),
+    slot({ place: { label: '缺緯度', coordinates: [120.9, null] } }),
+    slot({ place: { label: '空緯度', coordinates: [120.9, ''] } }),
     slot({ place: { label: '座標顛倒', coordinates: [24.68, 120.88] } }),
     slot({ newStartTime: '19:00', newEndTime: '21:00', note: '請攜帶健保卡' })
   ], fridayAfternoon);

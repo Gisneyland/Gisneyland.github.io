@@ -45,9 +45,14 @@
   }
 
   function validCoordinates(latitude, longitude) {
-    return Number.isFinite(Number(latitude)) && Number.isFinite(Number(longitude))
-      && Math.abs(Number(latitude)) <= 90 && Math.abs(Number(longitude)) <= 180
-      && !(Number(latitude) === 0 && Number(longitude) === 0);
+    const missing = value => value === null || value === undefined
+      || (typeof value === 'string' && value.trim() === '');
+    if (missing(latitude) || missing(longitude)) return false;
+    const lat = Number(latitude);
+    const lon = Number(longitude);
+    return Number.isFinite(lat) && Number.isFinite(lon)
+      && Math.abs(lat) <= 90 && Math.abs(lon) <= 180
+      && !(lat === 0 && lon === 0);
   }
 
   function navigationUrl(latitude, longitude) {
@@ -134,9 +139,11 @@
   // Loaded-but-empty settings keep the calendar model's fallback hours,
   // matching the activity page.
   function centerEntry({ center, settings, holidays, now, calendar }) {
+    const coordinatesValid = validCoordinates(center.latitude, center.longitude);
     const entry = baseEntry({
       id: 'center', kind: 'center', name: center.name,
-      latitude: Number(center.latitude), longitude: Number(center.longitude)
+      latitude: coordinatesValid ? Number(center.latitude) : null,
+      longitude: coordinatesValid ? Number(center.longitude) : null
     });
     if (!settings || !calendar?.openingForDate) {
       entry.state = 'unknown';
@@ -178,9 +185,11 @@
     for (const slot of slots || []) {
       if (!slot || slot.cancelled || !slot.place) continue;
       const coordinates = Array.isArray(slot.place.coordinates) ? slot.place.coordinates : [];
-      const longitude = Number(coordinates[0]);
-      const latitude = Number(coordinates[1]);
-      if (!validCoordinates(latitude, longitude)) continue;
+      const rawLongitude = coordinates[0];
+      const rawLatitude = coordinates[1];
+      if (!validCoordinates(rawLatitude, rawLongitude)) continue;
+      const longitude = Number(rawLongitude);
+      const latitude = Number(rawLatitude);
       const startAt = taipeiTime(`${slot.date}T${slot.newStartTime || slot.startTime}`);
       const endAt = taipeiTime(`${slot.date}T${slot.newEndTime || slot.endTime}`);
       if (!Number.isFinite(startAt) || !Number.isFinite(endAt) || endAt <= now) continue;
