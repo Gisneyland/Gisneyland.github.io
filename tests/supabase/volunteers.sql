@@ -53,7 +53,7 @@ from (
 ) as fixture;
 insert into public.volunteer_assignments (slot_id, volunteer_id, status, source, arrived_at)
 select fixture.slot_id, '10000000-0000-0000-0000-000000000002', 'confirmed', 'self',
-  least(slot.starts_at, clock_timestamp())
+  case when fixture.slot_id = '40000000-0000-0000-0000-000000000006' then null else slot.starts_at end
 from (values
   ('40000000-0000-0000-0000-000000000006'::uuid),
   ('40000000-0000-0000-0000-000000000007'::uuid),
@@ -84,7 +84,8 @@ set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"10000000-0000-0000-0000-000000000002","role":"authenticated"}', true);
 select pg_temp.expect_state('22023', $select public.volunteer_cancel('40000000-0000-0000-0000-000000000001')$);
 -- An early check-in is valid, but check-out must wait until the shift starts.
-select pg_temp.expect_state('22023', $select public.volunteer_check_out('40000000-0000-0000-0000-000000000006')$);
+select public.volunteer_check_in('40000000-0000-0000-0000-000000000006');
+select pg_temp.expect_state('22023', $$select public.volunteer_check_out('40000000-0000-0000-0000-000000000006')$$);
 -- Once the shift has started, check-out works; the 12-hour grace remains open.
 select public.volunteer_check_out('40000000-0000-0000-0000-000000000007');
 select public.volunteer_check_out('40000000-0000-0000-0000-000000000008');
