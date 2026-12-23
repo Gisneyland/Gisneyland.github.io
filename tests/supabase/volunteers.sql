@@ -62,13 +62,13 @@ from (values
 ) as fixture(slot_id)
 join public.volunteer_slots as slot on slot.id = fixture.slot_id;
 
-create function pg_temp.expect_state(expected text, action text) returns void language plpgsql as $
+create function pg_temp.expect_state(expected text, action text) returns void language plpgsql as $volunteer_test$
 begin
   execute action;
   raise exception 'Expected SQLSTATE % for %', expected, action;
 exception when others then
   if sqlstate <> expected then raise; end if;
-end $$;
+end $volunteer_test$;
 
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"10000000-0000-0000-0000-000000000002","role":"authenticated"}', true);
