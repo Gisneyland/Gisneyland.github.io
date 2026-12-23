@@ -24,30 +24,35 @@ begin
     where not item.resolved
     group by item.item_kind
   ),
+  pending_counts as (
+    select case
+        when item.subject_key = 'syphilis' then 'syphilis_1_month'
+        when response.response_data ->> 'hiv_window_period' = '1_month' then 'hiv_1_month'
+        else 'hiv_3_months'
+      end as kit,
+      count(*) as total
+    from items as item
+    join public.questionnaire_responses as response on response.id = item.response
+    where item.item_kind = 'stock_unrecorded' and not item.resolved
+    group by 1
+  ),
   kit_counts as (
     select kit.kit,
       coalesce((select sum(lot.available)
         from public.screening_stock_lots as lot where lot.kit = kit.kit), 0) as available,
-      count(item.response) filter (
-        where item.item_kind = 'stock_unrecorded' and not item.resolved
-      ) as pending_use
+      coalesce(pending.total, 0) as pending_use
     from (values ('hiv_1_month'), ('hiv_3_months'), ('syphilis_1_month')) as kit(kit)
-    left join items as item
-      on item.item_kind = 'stock_unrecorded' and not item.resolved
-    left join public.questionnaire_responses as response
-      on response.id = item.response
-    where item.response is null
-      or kit.kit = case
-        when item.subject_key = 'syphilis' then 'syphilis_1_month'
-        when response.response_data ->> 'hiv_window_period' = '1_month' then 'hiv_1_month'
-        else 'hiv_3_months'
-      end
-    group by kit.kit
+    left join pending_counts as pending on pending.kit = kit.kit
   )
   select jsonb_build_object(
     'open_items', (
       select coalesce(jsonb_object_agg(open_counts.item_kind, open_counts.total), '{}'::jsonb)
       from open_counts
+    ),
+    'changed_items', (select count(*) from items as item where item.changed),
+    'unclassified_methods', (
+      select coalesce(jsonb_agg(method.label order by method.sort_order, method.id), '[]'::jsonb)
+      from public.payment_methods as method where method.settlement is null
     ),
     'kits', (
       select coalesce(jsonb_agg(jsonb_build_object(
