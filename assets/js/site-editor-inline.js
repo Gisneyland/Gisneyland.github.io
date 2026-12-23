@@ -431,8 +431,10 @@
         setComposing: value => { composing = value; }
       });
     } else {
+      const unavailable = () => notify('編輯器對話視窗模組未載入，請重新整理頁面後再試。');
       dialogs = Object.freeze({
-        findReplace() {}, sourceEditor() {}, mediaEditor() {}, componentEditor() {},
+        findReplace: unavailable, sourceEditor: unavailable,
+        mediaEditor: unavailable, componentEditor: unavailable,
         close() {}, isOpen: () => false, getSourceDraft: () => null,
         setSourceDraft() {}, reset() {}
       });
