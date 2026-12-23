@@ -278,8 +278,11 @@ document.addEventListener('DOMContentLoaded', () => {
     overrides.forEach(item => {
       heavyOverrideKeys.forEach(key => { delete item.fields?.[key]; });
     });
+    // Index overrides once: filtering the complete override list for every
+    // record made this O(records × overrides) on large calendars.
+    const overridesBySeries = window.ContentOccurrencesModel.groupBySeries(overrides);
     loaded.forEach(record => {
-      record.occurrence_overrides = overrides.filter(item => item.series_id === record.id);
+      record.occurrence_overrides = overridesBySeries.get(record.id) || [];
     });
 
     records = loaded;
