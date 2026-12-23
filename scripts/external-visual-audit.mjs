@@ -61,7 +61,12 @@ try {
         screenshot: null, error: null,
       };
       try {
-        const response = await page.goto(target.url, { waitUntil: "networkidle", timeout: 60000 });
+        const response = await page.goto(target.url, { waitUntil: "domcontentloaded", timeout: 30000 });
+        await page.locator("body").waitFor({ state: "visible", timeout: 15000 });
+        await Promise.race([
+          page.evaluate(() => document.fonts?.ready),
+          page.waitForTimeout(5000),
+        ]);
         item.status = response?.status() ?? null;
         item.finalUrl = page.url();
         await page.waitForTimeout(1200);
@@ -89,6 +94,12 @@ try {
         item.layoutOverflowElements = await page.evaluate(() => {
           const viewportWidth = document.documentElement.clientWidth;
           const insideContainedRegion = element => {
+            // Google Translate injects off-canvas helper UI into the document.
+            // It is third-party chrome, not part of the page layout under audit.
+            for (let node = element; node && node !== document.body; node = node.parentElement) {
+              const classes = typeof node.className === "string" ? node.className : "";
+              if (classes.split(/\\s+/).some(name => name.startsWith("VIpgJd-"))) return true;
+            }
             for (let parent = element.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
               const overflowX = getComputedStyle(parent).overflowX;
               if (["auto", "scroll", "hidden", "clip"].includes(overflowX)) return true;
