@@ -1,0 +1,78 @@
+import { chromium } from "playwright";
+import fs from "node:fs/promises";
+import path from "node:path";
+
+const targets = [
+  { name: "fengcheng-heya-2026", url: "https://fengcheng-heya-2026.web.app/" },
+  { name: "gisneyland-pull-request-preview", url: "http://127.0.0.1:4173/" },
+];
+const viewports = [
+  { name: "desktop-1440", width: 1440, height: 1000 },
+  { name: "mobile-390", width: 390, height: 844, isMobile: true, hasTouch: true },
+];
+const outDir = "artifacts/external-visual-audit";
+await fs.mkdir(outDir, { recursive: true });
+const browser = await chromium.launch({ headless: true });
+const report = [];
+
+try {
+  for (const target of targets) {
+    for (const viewport of viewports) {
+      const context = await browser.newContext({
+        viewport: { width: viewport.width, height: viewport.height },
+        deviceScaleFactor: viewport.isMobile ? 2 : 1,
+        isMobile: Boolean(viewport.isMobile),
+        hasTouch: Boolean(viewport.hasTouch),
+      });
+      const page = await context.newPage();
+      const consoleErrors = [];
+      const pageErrors = [];
+      const failedRequests = [];
+      page.on("console", msg => { if (msg.type() === "error") consoleErrors.push(msg.text()); });
+      page.on("pageerror", error => pageErrors.push({ message: error.message, stack: error.stack ?? null }));
+      page.on("requestfailed", request => failedRequests.push({
+        url: request.url(), error: request.failure()?.errorText ?? "unknown",
+      }));
+      const item = {
+        site: target.name, url: target.url, viewport: viewport.name,
+        status: null, finalUrl: null, title: null, description: null,
+        headings: [], links: 0, images: 0, brokenImages: [],
+        documentWidth: null, viewportWidth: viewport.width, horizontalOverflow: null,
+        bodyTextSample: "", consoleErrors, pageErrors, failedRequests,
+        screenshot: null, error: null,
+      };
+      try {
+        const response = await page.goto(target.url, { waitUntil: "networkidle", timeout: 60000 });
+        item.status = response?.status() ?? null;
+        item.finalUrl = page.url();
+        await page.waitForTimeout(1200);
+        item.title = await page.title();
+        item.description = await page.locator('meta[name="description"]').getAttribute("content").catch(() => null);
+        item.headings = await page.locator("h1,h2,h3").allTextContents().then(xs => xs.map(x => x.trim()).filter(Boolean).slice(0, 40));
+        item.links = await page.locator("a[href]").count();
+        item.images = await page.locator("img").count();
+        item.brokenImages = await page.locator("img").evaluateAll(imgs =>
+          imgs.filter(img => !img.complete || img.naturalWidth === 0).map(img => img.currentSrc || img.src).slice(0, 30)
+        );
+        item.documentWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+        item.horizontalOverflow = item.documentWidth > viewport.width;
+        item.bodyTextSample = (await page.locator("body").innerText()).replace(/\\s+/g, " ").slice(0, 1200);
+        const screenshot = path.join(outDir, `${target.name}-${viewport.name}.png`);
+        await page.screenshot({ path: screenshot, fullPage: true, animations: "disabled" });
+        item.screenshot = screenshot;
+      } catch (error) {
+        item.error = error.message;
+      }
+      report.push(item);
+      await context.close();
+    }
+  }
+} finally {
+  await browser.close();
+}
+await fs.writeFile(path.join(outDir, "report.json"), JSON.stringify({
+  generatedAt: new Date().toISOString(), results: report,
+}, null, 2));
+console.log(JSON.stringify(report.map(({site, viewport, status, title, horizontalOverflow, error}) =>
+  ({site, viewport, status, title, horizontalOverflow, error})), null, 2));
+if (report.some(item => item.error || item.status !== 200 || item.horizontalOverflow || item.brokenImages.length || item.pageErrors.length)) process.exitCode = 1;
