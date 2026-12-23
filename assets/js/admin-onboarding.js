@@ -181,11 +181,17 @@
       }));
       // 總務健康問題：與對帳總覽共用同一份計算結果，避免重複掃描。
       jobs.push(safe('center-health', async () => {
-        const { data, error } = await root.AdminRpcCache.rpc('get_reconciliation_overview', {});
-        if (error || !data?.center_health) return null;
+        const overview = await root.AdminRpcCache.rpc('get_reconciliation_overview', {});
+        let rows = overview.data?.center_health;
+        // 舊版 Production RPC 尚未回傳 center_health 時，沿用原健康檢查 RPC。
+        if (overview.error || !Array.isArray(rows)) {
+          const fallback = await root.AdminRpcCache.rpc('get_center_health');
+          if (fallback.error || !fallback.data) return null;
+          rows = fallback.data;
+        }
         const cards = root.ResourceCenterModel
-          ? root.ResourceCenterModel.cards(data.center_health)
-          : (data.center_health || []).map(row => ({ count: Number(row.count) || 0 }));
+          ? root.ResourceCenterModel.cards(rows)
+          : (rows || []).map(row => ({ count: Number(row.count) || 0 }));
         return { key: 'center', label: '總務健康問題',
           count: cards.reduce((sum, card) => sum + (Number(card.count) || 0), 0),
           tab: 'admin-tab-center', target: 'rc-health' };
