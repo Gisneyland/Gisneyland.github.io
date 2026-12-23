@@ -30,7 +30,11 @@ try {
       const pageErrors = [];
       const externalScriptErrors = [];
       const failedRequests = [];
-      page.on("console", msg => { if (msg.type() === "error") consoleErrors.push(msg.text()); });
+      page.on("console", msg => {
+        if (msg.type() === "error") {
+          consoleErrors.push({ text: msg.text(), url: msg.location().url || null });
+        }
+      });
       page.on("pageerror", error => {
         const entry = { message: error.message, stack: error.stack ?? null };
         // Google Translate runs in a third-party frame and can throw when
@@ -99,9 +103,18 @@ console.log(JSON.stringify(report.map(({site, viewport, status, title, horizonta
   ({site, viewport, status, title, horizontalOverflow, error})), null, 2));
 const gatedFailures = report.filter(item => {
   const target = targets.find(candidate => candidate.name === item.site);
+  const origin = new URL(item.url).origin;
+  const sameOriginConsoleErrors = item.consoleErrors.filter(error => {
+    if (!error.url) return false;
+    try { return new URL(error.url).origin === origin; } catch { return false; }
+  });
+  const sameOriginFailedRequests = item.failedRequests.filter(request => {
+    try { return new URL(request.url).origin === origin; } catch { return false; }
+  });
   return target?.gate && (
     item.error || item.status !== 200 || item.horizontalOverflow ||
-    item.brokenImages.length || item.pageErrors.length
+    item.brokenImages.length || item.pageErrors.length ||
+    sameOriginConsoleErrors.length || sameOriginFailedRequests.length
   );
 });
 if (gatedFailures.length) process.exitCode = 1;
