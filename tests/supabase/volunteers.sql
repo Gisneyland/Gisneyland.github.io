@@ -52,13 +52,15 @@ from (
     clock_timestamp() - interval '14 hours', clock_timestamp() - interval '13 hours'
 ) as fixture;
 insert into public.volunteer_assignments (slot_id, volunteer_id, status, source, arrived_at)
-select fixture.slot_id, '10000000-0000-0000-0000-000000000002', 'confirmed', 'self', clock_timestamp()
+select fixture.slot_id, '10000000-0000-0000-0000-000000000002', 'confirmed', 'self',
+  least(slot.starts_at, clock_timestamp())
 from (values
   ('40000000-0000-0000-0000-000000000006'::uuid),
   ('40000000-0000-0000-0000-000000000007'::uuid),
   ('40000000-0000-0000-0000-000000000008'::uuid),
   ('40000000-0000-0000-0000-000000000009'::uuid)
-) as fixture(slot_id);
+) as fixture(slot_id)
+join public.volunteer_slots as slot on slot.id = fixture.slot_id;
 
 create function pg_temp.expect_state(expected text, action text) returns void language plpgsql as $
 begin
@@ -176,8 +178,9 @@ begin
     or (select departed_at is not null from public.volunteer_assignments
       where slot_id = '40000000-0000-0000-0000-000000000008') is not true
     or (select departed_at from public.volunteer_assignments
-      where slot_id in ('40000000-0000-0000-0000-000000000006','40000000-0000-0000-0000-000000000009')
-      order by slot_id limit 1) is not null then
+      where slot_id = '40000000-0000-0000-0000-000000000006') is not null
+    or (select departed_at from public.volunteer_assignments
+      where slot_id = '40000000-0000-0000-0000-000000000009') is not null then
     raise exception 'Checkout boundary or grace window did not preserve expected assignment states';
   end if;
   if not exists (select 1 from public.volunteer_assignments
