@@ -48,6 +48,14 @@ test('countdown reports in-progress and all-day sessions', () => {
   assert.equal(model.countdownLabel(at('2026-12-25'), at('2026-12-26'), now, true), '還有 7 天');
 });
 
+test('center with missing coordinates is excluded from the map', () => {
+  const entries = model.collectPlaces({
+    center: { ...center, latitude: null }, settings: { schedule: [], exceptions: [] },
+    holidays: [], slots: [], records: [], now: fridayAfternoon, calendar
+  });
+  assert.deepEqual(entries, []);
+});
+
 test('center is open during opening hours with an until-close label', () => {
   const entry = model.centerEntry({
     center, settings: { schedule: [], exceptions: [] }, holidays: [], now: fridayAfternoon, calendar
