@@ -174,7 +174,7 @@ function latestTimestamp(...values: Array<string | null | undefined>) {
 
 // Planned slots from approved screeners, with public cancellations and time changes applied.
 // Profiles and slot changes load concurrently, and screener preferences come
-// from one paged listUsers call instead of a getUserById per profile: the
+// from bounded, paged listUsers responses instead of a getUserById per profile: the
 // per-user Auth lookups made this feed take 5-9s, which timed out on phones.
 async function loadOutreach(client: ReturnType<typeof createClient>, today: string, announceUntil: string) {
   const loadChanges = async () => {
