@@ -153,3 +153,27 @@ test('phase3: inventory doc records completion and pending decisions', () => {
     assert.match(doc, new RegExp(word));
   }
 });
+
+test('admin RPC cache deduplicates concurrent reads and invalidates after writes', async () => {
+  let calls = 0;
+  const client = { rpc: async () => {
+    calls += 1;
+    await Promise.resolve();
+    return { data: { value: 1 }, error: null };
+  } };
+  const window = { questionnaireSupabase: client, AdminUI: { el: () => ({}) } };
+  const sandbox = { window, document: { addEventListener() {}, getElementById: () => null } };
+  vm.runInNewContext(onboarding, sandbox);
+
+  const [first, second] = await Promise.all([
+    window.AdminRpcCache.rpc('get_reconciliation_overview', {}),
+    window.AdminRpcCache.rpc('get_reconciliation_overview', {})
+  ]);
+  assert.deepEqual(first.data, { value: 1 });
+  assert.deepEqual(second.data, { value: 1 });
+  assert.equal(calls, 1);
+
+  window.AdminRpcCache.invalidate('get_reconciliation_overview');
+  await window.AdminRpcCache.rpc('get_reconciliation_overview', {});
+  assert.equal(calls, 2);
+});
