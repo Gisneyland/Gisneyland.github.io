@@ -147,7 +147,7 @@ try {
         if (target.name === "gisneyland-pull-request-preview") {
           item.heroCtaContrast = await page.evaluate(() => {
             const parseColor = value => {
-              const match = value.match(/^rgba?\\(([^)]+)\\)$/);
+              const match = value.match(/^rgba?\(([^)]+)\)$/);
               if (!match) return null;
               const channels = match[1].split(",").map(part => Number.parseFloat(part.trim()));
               return channels.length >= 3 && channels.slice(0, 3).every(Number.isFinite)
