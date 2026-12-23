@@ -183,9 +183,11 @@
     for (const slot of slots || []) {
       if (!slot || slot.cancelled || !slot.place) continue;
       const coordinates = Array.isArray(slot.place.coordinates) ? slot.place.coordinates : [];
-      const longitude = Number(coordinates[0]);
-      const latitude = Number(coordinates[1]);
-      if (!validCoordinates(latitude, longitude)) continue;
+      const rawLongitude = coordinates[0];
+      const rawLatitude = coordinates[1];
+      if (!validCoordinates(rawLatitude, rawLongitude)) continue;
+      const longitude = Number(rawLongitude);
+      const latitude = Number(rawLatitude);
       const startAt = taipeiTime(`${slot.date}T${slot.newStartTime || slot.startTime}`);
       const endAt = taipeiTime(`${slot.date}T${slot.newEndTime || slot.endTime}`);
       if (!Number.isFinite(startAt) || !Number.isFinite(endAt) || endAt <= now) continue;
