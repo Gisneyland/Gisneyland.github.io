@@ -93,18 +93,20 @@ try {
             await tapButton.click();
           }
           item.diagnosticsButtonTest = await page.locator("#tap-result").getAttribute("data-tested");
+          await page.locator("#keyboard-test").fill("qa-secret-marker");
           const [download] = await Promise.all([
             page.waitForEvent("download"),
             page.locator("#download-report").click(),
           ]);
           item.diagnosticsReportDownload = download.suggestedFilename() === "gisneyland-device-diagnostic.json";
-          item.diagnosticsReportPageSanitized = await page.evaluate(() => {
-            const report = document.querySelector("#device-test");
-            return location.search === "?audit=1" && location.hash === "#diagnostics"
-              && report && !report.textContent.includes("audit=1");
-          });
+          const downloadPath = await download.path();
+          const exported = downloadPath ? JSON.parse(await fs.readFile(downloadPath, "utf8")) : null;
+          item.diagnosticsReportPrivacy = Boolean(exported
+            && exported.page === "http://127.0.0.1:4173/device-test/"
+            && exported.interaction.keyboardInputUsed === true
+            && !JSON.stringify(exported).includes("qa-secret-marker"));
           if (item.diagnosticsButtonTest !== "true" || !item.diagnosticsReportDownload
-            || !item.diagnosticsReportPageSanitized) {
+            || !item.diagnosticsReportPrivacy) {
             throw new Error("Device diagnostics interaction or privacy checks failed");
           }
         }
