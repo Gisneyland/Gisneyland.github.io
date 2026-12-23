@@ -13,15 +13,21 @@
   function cachedRpc(client, name, params = {}) {
     const key = name + ':' + JSON.stringify(params);
     const existing = rpcCache.get(key);
-    if (existing && Date.now() - existing.at < RPC_CACHE_TTL) return existing.promise;
+    if (existing && (!existing.settled || Date.now() - existing.at < RPC_CACHE_TTL)) return existing.promise;
+    const entry = { at: Date.now(), settled: false, promise: null };
     const promise = Promise.resolve().then(() => client.rpc(name, params)).then(result => {
       if (result?.error) rpcCache.delete(key);
+      else {
+        entry.settled = true;
+        entry.at = Date.now();
+      }
       return result;
     }).catch(error => {
       rpcCache.delete(key);
       throw error;
     });
-    rpcCache.set(key, { at: Date.now(), promise });
+    entry.promise = promise;
+    rpcCache.set(key, entry);
     return promise;
   }
   root.AdminRpcCache = Object.freeze({
