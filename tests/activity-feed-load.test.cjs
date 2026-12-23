@@ -24,7 +24,9 @@ test('outreach load failure is distinct from the empty state and offers retry', 
 test('public feed backend: one listUsers call, concurrent loads, warm cache', () => {
   const fn = read('supabase/functions/public-calendar-feed/index.ts');
   assert.doesNotMatch(fn, /\.getUserById\(/);
-  assert.match(fn, /const authPageSize = 100;/);\n  assert.match(fn, /listUsers\(\{ page, perPage: authPageSize \}\)/);\n  assert.match(fn, /page <= maxAuthPages/);
+  assert.match(fn, /const authPageSize = 100;/);
+  assert.match(fn, /listUsers\(\{ page, perPage: authPageSize \}\)/);
+  assert.match(fn, /page <= maxAuthPages/);
   assert.match(fn, /await Promise\.all\(\[\s*client\.from\('admin_profiles'\)/);
   assert.match(fn, /function cachedOutreach\(/);
   // Failures are evicted from the warm cache, never served repeatedly.
