@@ -244,3 +244,32 @@ test('triage popover uses viewport coordinates on desktop and clamps to narrow v
   assert.equal(narrow.top, '524px');
   assert.equal(narrow.maxHeight, '160px');
 });
+
+test('triage queue keeps its entry visible for empty, populated and failed states', () => {
+  const triage = read('assets/js/admin-triage.js');
+  const start = triage.indexOf('function updateQueueCount(count, failed) {');
+  const end = triage.indexOf('  async function load', start);
+  assert.ok(start >= 0 && end > start, 'queue count updater is present');
+  const implementation = triage.slice(start, end);
+  const button = { hidden: true, attributes: {}, setAttribute(name, value) { this.attributes[name] = value; } };
+  const badge = { textContent: '', hidden: false };
+  const document = { getElementById(id) {
+    return id === 'admin-header-triage-open' ? button :
+      (id === 'admin-header-triage-count' ? badge : null);
+  } };
+  const context = { document };
+  vm.runInNewContext(implementation + '\\nupdateQueueCount(0, false);', context);
+  assert.equal(button.hidden, false, 'empty queue remains reachable');
+  assert.equal(badge.hidden, true, 'zero count badge is hidden');
+  assert.equal(button.attributes['aria-label'], '待處理佇列，目前沒有待處理項目');
+
+  vm.runInNewContext(implementation + '\\nupdateQueueCount(3, false);', context);
+  assert.equal(button.hidden, false);
+  assert.equal(badge.hidden, false);
+  assert.equal(badge.textContent, '3');
+
+  vm.runInNewContext(implementation + '\\nupdateQueueCount(0, true);', context);
+  assert.equal(button.hidden, false, 'failed queue remains reachable for retry');
+  assert.equal(badge.hidden, false);
+  assert.equal(badge.textContent, '!');
+});
