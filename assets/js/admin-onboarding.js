@@ -8,7 +8,7 @@
   const KEY = 'admin-onboarding-dismissed-v1';
   // Share expensive read RPCs between the dashboard reminders and their panels.
   // Cache only successful results briefly; concurrent callers share one promise.
-  const RPC_CACHE_TTL = 5000;
+  const RPC_CACHE_TTL = 15000;
   const rpcCache = new Map();
   function cachedRpc(client, name, params = {}) {
     const key = name + ':' + JSON.stringify(params);
@@ -179,13 +179,13 @@
             tab: 'admin-tab-reconciliation', target: 'reconciliation-overview' }
         ];
       }));
-      // 總務健康問題：總務主檔健康卡同一支 RPC。
+      // 總務健康問題：與對帳總覽共用同一份計算結果，避免重複掃描。
       jobs.push(safe('center-health', async () => {
-        const { data, error } = await root.AdminRpcCache.rpc('get_center_health');
-        if (error || !data) return null;
+        const { data, error } = await root.AdminRpcCache.rpc('get_reconciliation_overview', {});
+        if (error || !data?.center_health) return null;
         const cards = root.ResourceCenterModel
-          ? root.ResourceCenterModel.cards(data)
-          : (data || []).map(row => ({ count: Number(row.count) || 0 }));
+          ? root.ResourceCenterModel.cards(data.center_health)
+          : (data.center_health || []).map(row => ({ count: Number(row.count) || 0 }));
         return { key: 'center', label: '總務健康問題',
           count: cards.reduce((sum, card) => sum + (Number(card.count) || 0), 0),
           tab: 'admin-tab-center', target: 'rc-health' };
