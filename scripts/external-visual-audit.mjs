@@ -5,7 +5,7 @@ import path from "node:path";
 const targets = [
   { name: "fengcheng-heya-2026", url: "https://fengcheng-heya-2026.web.app/", gate: false },
   { name: "gisneyland-pull-request-preview", url: "http://127.0.0.1:4173/", gate: true },
-  { name: "gisneyland-device-diagnostics", url: "http://127.0.0.1:4173/device-test/", gate: true },
+  { name: "gisneyland-device-diagnostics", url: "http://127.0.0.1:4173/device-test/?audit=1#diagnostics", gate: true },
 ];
 const viewports = [
   { name: "desktop-1440", width: 1440, height: 1000 },
@@ -84,11 +84,28 @@ try {
         item.horizontalOverflow = item.documentWidth > item.clientWidth + 1;
         item.bodyTextSample = (await page.locator("body").innerText()).replace(/\s+/g, " ").slice(0, 1200);
         if (target.name === "gisneyland-device-diagnostics") {
-          await page.locator("#tap-test").click();
-          item.diagnosticsTouchTest = await page.locator("#tap-result").getAttribute("data-tested");
-          item.diagnosticsReportDownload = await page.locator("#download-report").count() === 1;
-          if (item.diagnosticsTouchTest !== "true" || !item.diagnosticsReportDownload) {
-            throw new Error("Device diagnostics interaction checks failed");
+          const tapButton = page.locator("#tap-test");
+          if (viewport.hasTouch) {
+            const bounds = await tapButton.boundingBox();
+            if (!bounds) throw new Error("Touch test button is not visible");
+            await page.touchscreen.tap(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+          } else {
+            await tapButton.click();
+          }
+          item.diagnosticsButtonTest = await page.locator("#tap-result").getAttribute("data-tested");
+          const [download] = await Promise.all([
+            page.waitForEvent("download"),
+            page.locator("#download-report").click(),
+          ]);
+          item.diagnosticsReportDownload = download.suggestedFilename() === "gisneyland-device-diagnostic.json";
+          item.diagnosticsReportPageSanitized = await page.evaluate(() => {
+            const report = document.querySelector("#device-test");
+            return location.search === "?audit=1" && location.hash === "#diagnostics"
+              && report && !report.textContent.includes("audit=1");
+          });
+          if (item.diagnosticsButtonTest !== "true" || !item.diagnosticsReportDownload
+            || !item.diagnosticsReportPageSanitized) {
+            throw new Error("Device diagnostics interaction or privacy checks failed");
           }
         }
         const screenshot = path.join(outDir, `${target.name}-${viewport.name}.png`);
