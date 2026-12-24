@@ -1166,7 +1166,9 @@ function initQuestionnaire(form, staffSessionReady) {
 
     if (!window.questionnaireSupabase) {
       setQuestionnaireSubmitState(submitButton, 'error');
-      status.hidden = true;
+      showFormStatus(status, window.SUPABASE_PREVIEW_DISABLED
+        ? '此測試預覽環境未連接資料服務，問卷不會送出，也不會建立付款訂單。'
+        : '目前無法連線至資料服務，問卷尚未送出。請稍後再試或聯絡工作人員。', true);
       return;
     }
 
