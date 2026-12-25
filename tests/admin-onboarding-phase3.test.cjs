@@ -10,7 +10,7 @@ const html = readAdminHtml();
 const onboarding = read('assets/js/admin-onboarding.js');
 
 test('phase3: guide mounts, reopen entries and script order', () => {
-  assert.match(html, /id="admin-onboarding" hidden/);
+  assert.match(html, /id="admin-onboarding"[^>]*hidden/);
   assert.match(html, /id="admin-todos"[^>]*aria-label="待辦提醒" hidden/);
   assert.match(html, /id="admin-guide-open"[^>]*aria-label="開啟首次使用引導"/);
   assert.match(html, /id="admin-guide-open-settings"[^>]*>重新開啟首次使用引導</);
@@ -195,4 +195,47 @@ test('admin RPC cache deduplicates concurrent reads and invalidates after writes
   window.AdminRpcCache.invalidate('get_reconciliation_overview');
   await window.AdminRpcCache.rpc('get_reconciliation_overview', {});
   assert.equal(calls, 2);
+});
+
+
+test('compact header toolbar: search stays available, actions and cards are on demand', () => {
+  const header = read('_includes/admin/shell-header.html');
+  const nav = read('_includes/admin/dashboard-nav.html');
+  const css = read('assets/css/admin-productivity.css');
+  const search = read('assets/js/admin-global-search.js');
+
+  assert.match(header, /id="admin-header-search-form"[^>]*hidden/);
+  assert.match(header, /id="admin-header-search-input"/);
+  assert.match(header, /id="global-search-button"[^>]*type="submit"/);
+  assert.match(header, /id="admin-header-more-toggle"[^>]*aria-expanded="false"[^>]*hidden/);
+  assert.match(header, /id="admin-header-more-menu"[^>]*role="menu"[^>]*hidden/);
+  assert.match(header, /id="admin-todo-indicator"[^>]*hidden/);
+  assert.match(header, /id="admin-header-todos-open"/);
+  assert.match(header, /id="admin-onboarding"[^>]*hidden/);
+  assert.match(header, /id="admin-todos"[^>]*hidden/);
+  assert.doesNotMatch(nav, /id="admin-onboarding"|id="admin-todos"/);
+
+  assert.match(onboarding, /admin-todo-indicator/);
+  assert.match(onboarding, /admin-header-todos-count/);
+  assert.match(onboarding, /aria-expanded/);
+  assert.match(onboarding, /event.key !== 'Escape'/);
+  assert.match(onboarding, /closeToolbar/);
+  assert.match(onboarding, /mount\.setAttribute\('aria-hidden', 'true'\)/);
+  assert.ok(search.includes('button.dataset.index = String(index)'));
+  assert.ok(!search.includes('dataset: { index:'));
+  assert.match(search, /if \(input\.value\) runSearch\(input\.value\)/);
+
+  for (const selector of ['.admin-toolbar', '.admin-header-search-input',
+    '.admin-header-more-menu', '.admin-header-popover', '.admin-todo-indicator']) {
+    assert.ok(css.includes(selector), selector);
+  }
+  assert.match(css, /:focus-visible/);
+  assert.match(css, /@media \(max-width: 640px\)/);
+});
+
+
+test('global search renders result indices without assigning the read-only dataset property', () => {
+  const search = read('assets/js/admin-global-search.js');
+  assert.ok(search.includes('button.dataset.index = String(index)'));
+  assert.ok(!search.includes('dataset: { index:'));
 });

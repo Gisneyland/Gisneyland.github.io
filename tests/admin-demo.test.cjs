@@ -152,3 +152,26 @@ test('Demo POS enforces local idempotency, inventory permissions, and shift owne
  assert.match(layout,/sale\.voided_at/);
  assert.match(layout,/shift\.closed_at/);
 });
+
+test('Demo offers one-click local login and a live permission persona switcher',()=>{
+ const page=read('pages/admin/demo.html');
+ assert.match(page,/id="demo-quick-login"/);
+ assert.match(page,/直接進入測試後台/);
+ assert.match(page,/id="demo-role"/);
+ assert.match(page,/id="demo-reset"/);
+ for(const role of ['administrator','content','finance','volunteer','staff']) assert.match(page,new RegExp('value="'+role+'"'));
+ assert.match(page,/form\.requestSubmit\(\)/);
+ assert.match(page,/event\.stopImmediatePropagation\(\)/);
+ assert.match(page,/await window\.questionnaireSupabase\.auth\.signOut\(\)/);
+ assert.match(page,/staff-profile-ready/);
+ assert.match(page,/localStorage\.removeItem\('gisneyland-admin-demo-session-v3'\)/);
+});
+
+test('Demo-only test tools do not alter the production admin layout',()=>{
+ const demo=read('pages/admin/demo.html');
+ const real=read('_layouts/admin.html');
+ assert.match(demo,/PREVIEW ONLY/);
+ assert.match(demo,/<style>/);
+ assert.doesNotMatch(real,/admin-demo-tools/);
+ assert.doesNotMatch(real,/demo-quick-login/);
+});
