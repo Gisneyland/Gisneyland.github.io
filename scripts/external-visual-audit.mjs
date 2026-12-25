@@ -208,6 +208,15 @@ try {
           );
           item.diagnosticsButtonTest = await page.locator("#tap-result").getAttribute("data-tested");
           await page.locator("#keyboard-test").fill("qa-secret-marker");
+          // Simulate a rejection whose raw reason contains typed text and a query token.
+          // The diagnostic export must retain neither value.
+          await page.evaluate(() => {
+            const event = new Event("unhandledrejection");
+            Object.defineProperty(event, "reason", {
+              value: "qa-secret-marker https://example.test/path?token=private-query-value",
+            });
+            window.dispatchEvent(event);
+          });
           const [download] = await Promise.all([
             page.waitForEvent("download"),
             page.locator("#download-report").click(),
@@ -218,7 +227,9 @@ try {
           item.diagnosticsReportPrivacy = Boolean(exported
             && exported.page === "http://127.0.0.1:4173/device-test/"
             && exported.interaction.keyboardInputUsed === true
-            && !JSON.stringify(exported).includes("qa-secret-marker"));
+            && !JSON.stringify(exported).includes("qa-secret-marker")
+            && !JSON.stringify(exported).includes("private-query-value")
+            && !JSON.stringify(exported).includes("token=private"));
           if (item.diagnosticsButtonTest !== "true" || !item.diagnosticsReportDownload
             || !item.diagnosticsReportPrivacy) {
             throw new Error("Device diagnostics interaction or privacy checks failed");
