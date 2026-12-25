@@ -43,8 +43,7 @@ Do not run a production deploy as part of PR validation.
 
 Before configuring `gisneyland.org`, verify that the domain is registered to the
 site owner and that its Cloudflare zone is active. Decide the canonical hostname
-(apex or `www`) and the redirect source/target first. Redirect rules should preserve
-the request path and query string and use a permanent redirect only after the
+(apex or `www`) and the redirect source/target first. Redirect rules should preserve the request path and query string and use a permanent redirect only after the
 canonical destination is confirmed. Keep DNS and custom-domain changes separate
 from the Worker preview acceptance work.
 
