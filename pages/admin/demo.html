@@ -1,0 +1,35 @@
+---
+layout: admin-demo
+title: 後台管理｜Demo 沙盒
+permalink: /admin/demo/
+---
+
+{%- comment -%}
+Admin panels are Jekyll includes under _includes/admin/ (#109 工作包7
+template 化): each panel is owned and edited separately, this page only
+assembles them in order. Rendered HTML is unchanged; the dashboard and
+shell sections opened in dashboard-nav/shell-header close below.
+{%- endcomment -%}
+{% include admin/shell-header.html %}
+<div id="demo-role-bar" class="admin-panel" style="margin-bottom:1rem">
+  <label for="demo-role">Demo 模擬身分</label>
+  <select id="demo-role"><option value="administrator">系統管理員</option><option value="content">內容活動管理員</option><option value="finance">財務管理員</option><option value="volunteer">志工管理員</option><option value="staff">一般工作人員（唯讀）</option></select>
+  <button id="demo-reset" class="admin-button secondary" type="button">重設假資料</button>
+  <p class="admin-muted">與現行後台共用相同版型、導覽、面板及響應式樣式；僅資料層使用本機假資料，不連接 Supabase 或外部交易服務。</p>
+</div>
+
+{% include admin/login.html %}
+
+{% include admin/dashboard-nav.html %}
+{% include admin/panel-questionnaire.html %}
+{% include admin/panel-content.html %}
+{% include admin/settings-captures.html %}
+{% include admin/panel-forms.html %}
+{% include admin/panel-finance.html %}
+{% include admin/panel-volunteer.html %}
+{% include admin/panel-operations.html %}
+{% include admin/panel-settings.html %}
+  </section>
+</section>
+
+{% include admin/dialogs.html %}

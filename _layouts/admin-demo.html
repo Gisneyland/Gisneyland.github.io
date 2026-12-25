@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="utf-8">
+{% assign page_noindex = true %}{% include seo.html %}
+  <meta name="theme-color" content="#243b53">
+  <link rel="manifest" href="{{ '/manifest.webmanifest' | relative_url }}">
+  <link rel="apple-touch-icon" href="{{ '/assets/images/icon-192.png' | relative_url }}">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="{% include asset-url.html path='/assets/js/admin-theme.js' %}"></script>
+  <link rel="icon" type="image/x-icon" href="{{ '/assets/images/favicon.ico' | relative_url }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons&display=block" rel="stylesheet">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/style.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-tokens.css' %}">
+  <!-- 後台結構第 3 期（Refs #65）：admin.css 依原順序拆分，載入順序即原 cascade，勿調換。 -->
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-base.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-dashboard.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-panels.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-screening-plan.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-response.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-content-calendar.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-staff.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-records-tools.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-dialog.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-overrides.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-nav.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-tables.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-pos.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-resource.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-commerce.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-mobile.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-forms.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-audit.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-productivity.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-import.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/admin-triage.css' %}">
+  <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/rich-content.css' %}">
+</head>
+<body class="admin-body">
+  <a class="skip-link" href="#main-content">跳到主要內容</a>
+  <main id="main-content" class="admin-main" tabindex="-1">
+    {{ content }}
+  </main>
+<script>
+(function(){
+'use strict';
+const KEY='gisneyland-admin-demo-data-v3',SESSION='gisneyland-admin-demo-session-v3';
+const permissions=['questionnaire.read','questionnaire.consultation','site_content.manage','inventory.manage','accounting.read','staff.manage'];
+const profiles={
+ administrator:{user_id:'demo-admin',email:'admin@example.test',nickname:'Demo 管理員',full_name:'測試管理員',approval_status:'approved',account_role:'administrator',permissions,privacy_consent_at:'2026-12-01T00:00:00Z',privacy_notice_version:'staff-privacy-2026-10-v1',screener_number:'DEMO-001'},
+ content:{user_id:'demo-content',email:'content@example.test',nickname:'Demo 內容管理員',approval_status:'approved',account_role:'screener',permissions:['site_content.manage'],privacy_consent_at:'2026-12-01T00:00:00Z',screener_number:'DEMO-002'},
+ finance:{user_id:'demo-finance',email:'finance@example.test',nickname:'Demo 財務人員',approval_status:'approved',account_role:'screener',permissions:['accounting.read'],privacy_consent_at:'2026-12-01T00:00:00Z',screener_number:'DEMO-003'},
+ volunteer:{user_id:'demo-volunteer',email:'volunteer@example.test',nickname:'Demo 志工管理員',approval_status:'approved',account_role:'screener',permissions:['site_content.manage','inventory.manage'],privacy_consent_at:'2026-12-01T00:00:00Z',screener_number:'DEMO-004'},
+ staff:{user_id:'demo-staff',email:'staff@example.test',nickname:'Demo 一般工作人員',approval_status:'approved',account_role:'screener',permissions:['questionnaire.read'],privacy_consent_at:'2026-12-01T00:00:00Z',screener_number:'DEMO-005'}
+};
+const seed={
+ admin_profiles:[...Object.values(profiles),{user_id:'demo-pending-staff',email:'pending@example.test',nickname:'Demo 待審工作人員',full_name:'待審測試帳號',approval_status:'pending',account_role:'screener',permissions:['questionnaire.read'],privacy_consent_at:null,screener_number:'DEMO-006',created_at:'2026-12-18T02:00:00Z'}],
+ site_content:[
+  {id:'demo-event-1',content_type:'event',title:'冬季社群交流日',category:'社群活動',summary:'Demo 活動資料',body:'此為虛構活動內容。',location:'新竹市',event_start:'2026-12-28',event_end:'2026-12-28',is_published:true,created_at:'2026-12-01T02:00:00Z',updated_at:'2026-12-01T02:00:00Z'},
+  {id:'demo-event-2',content_type:'event',title:'志工培訓工作坊',category:'培訓',summary:'Demo 活動草稿',body:'此為虛構活動內容。',location:'新竹縣',event_start:'2027-01-10',event_end:'2027-01-10',is_published:false,created_at:'2026-12-02T02:00:00Z',updated_at:'2026-12-02T02:00:00Z'},
+  {id:'demo-news-1',content_type:'news',title:'年度成果回顧',category:'公告',summary:'Demo 新聞資料',body:'此為虛構新聞內容。',is_published:true,created_at:'2026-12-03T02:00:00Z',updated_at:'2026-12-03T02:00:00Z'}
+ ],
+ questionnaire_responses:[
+  {id:'DEMO-RESP-001',created_at:'2026-12-02T04:00:00Z',updated_at:'2026-12-02T04:00:00Z',status:'submitted',language:'zh-TW',anonymous_consult_code:null,consult_uploads:[],task_progress:[],response_data:{screener:'DEMO-001',screening_place:'新竹市（虛構）',nationality:'TW',screening_interpretation:'negative',screening_at:'2026-12-02'}},
+  {id:'DEMO-RESP-002',created_at:'2026-12-03T04:00:00Z',updated_at:'2026-12-03T04:00:00Z',status:'draft',language:'zh-TW',anonymous_consult_code:'DEMO-CODE-002',consult_uploads:[],task_progress:[],response_data:{screener:'DEMO-002',screening_place:'竹北市（虛構）',nationality:'VN',screening_interpretation:'pending',screening_at:'2026-12-03'}}
+ ],
+ payment_methods:[{id:'cash',label:'現金',enabled:true},{id:'line_pay',label:'LINE Pay（模擬）',enabled:false},{id:'bank_transfer',label:'銀行轉帳（模擬）',enabled:false}],
+ screening_payment_orders:[{id:'DEMO-ORDER-001',response_id:'DEMO-RESP-001',provider:'line_pay',kind:'hiv',amount:800,confirmed_at:'2026-12-02T05:00:00Z',refunded_amount:100,created_at:'2026-12-02T04:30:00Z',transaction_id:'DEMO-LINEPAY-001'},{id:'DEMO-ORDER-002',response_id:'DEMO-RESP-002',provider:'line_pay',kind:'syphilis',amount:500,confirmed_at:null,refunded_amount:0,created_at:'2026-12-03T04:30:00Z',transaction_id:'DEMO-LINEPAY-002'}],screening_cash_document_links:[],screening_line_pay_donor_receipt_links:[],cash_ledger:[{id:'DEMO-CASH-001',amount:1200,description:'場地清潔費（假資料）',created_at:'2026-12-01T02:00:00Z'}],cash_ledger_receipts:[{receipt:'DEMO-CASH-001',gross:1200,refunded:0}],cash_ledger_events:[{id:'1',receipt:'DEMO-CASH-001',action:'receive',amount:1200,delta:1200,recorded_at:'2026-12-21T02:00:00Z',actor_id:'demo-admin'}],cash_ledger_requests:[],
+ screening_kit_batches:[{id:'DEMO-KIT-001',name:'活動背心（假資料）',quantity:24,remaining_quantity:24}],resource_categories:[{id:'DEMO-CAT-PRODUCT',domain:'product',label:'篩檢用品',color:'#2563eb',sort_order:1,enabled:true}],catalog_items:[{id:'DEMO-PRODUCT-001',label:'HIV 快篩試劑（假資料）',unit:'盒',category_id:'DEMO-CAT-PRODUCT',price:null,sellable:false,enabled:true,created_at:'2026-12-01T00:00:00Z'},{id:'DEMO-POS-001',label:'彩虹徽章（假資料）',unit:'個',category_id:'DEMO-CAT-PRODUCT',price:100,sellable:true,enabled:true,created_at:'2026-12-01T00:00:00Z'},{id:'DEMO-POS-002',label:'帆布袋（假資料）',unit:'個',category_id:'DEMO-CAT-PRODUCT',price:250,sellable:true,enabled:true,created_at:'2026-12-01T00:00:00Z'}],screening_stock_lots:[{id:'DEMO-LOT-001',kit:'hiv_1_month',lot:'DEMO-HIV-2026',available:12,catalog_item_id:null,purchase_order:'DEMO-PO-001',supplier_invoice:'DEMO-INV-001'}],screening_stock_movements:[],screening_stock_response_links:[],
+pos_shifts:[],pos_sales:[],pos_sale_items:[],pos_stock_movements:[{id:'DEMO-POS-STOCK-001',item_id:'DEMO-POS-001',delta:18,reason:'restock',actor_id:'demo-admin',recorded_at:'2026-12-20T02:00:00Z'},{id:'DEMO-POS-STOCK-002',item_id:'DEMO-POS-002',delta:8,reason:'restock',actor_id:'demo-admin',recorded_at:'2026-12-20T02:00:00Z'}],
+ forms:[{id:'DEMO-FORM-001',title:'志工報名表（假資料）',status:'published',created_at:'2026-12-01T00:00:00Z'}],
+ external_links:[],screening_institutions:[],local_bureaus:[],event_attendance_sessions:[],attendance_records:[],resource_links:[],content_relations:[],triage_actions:[],outreach_slot_changes:[],volunteer_profiles:[{user_id:'demo-volunteer',display_name:'Demo 志工管理員',phone:null,created_at:'2026-12-01T00:00:00Z'}]
+};
+let db;
+try{db=JSON.parse(localStorage.getItem(KEY))||JSON.parse(JSON.stringify(seed));}catch(_){db=JSON.parse(JSON.stringify(seed));}
+const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(db));}catch(_){}};
+const clone=v=>v==null?v:JSON.parse(JSON.stringify(v));
+let session=null;try{session=JSON.parse(localStorage.getItem(SESSION))||null;}catch(_){}
+const listeners=new Set();
+const notify=(event)=>listeners.forEach(fn=>{try{fn(event,session);}catch(_){}});
+function activeProfile(){return session?Object.values(profiles).find(p=>p.user_id===session.user.id)||null:null;}
+function id(){return 'DEMO-'+Math.random().toString(36).slice(2,10).toUpperCase();}
+class Query{
+ constructor(table){this.table=table;this.action='select';this.payload=null;this.filters=[];this.sort=[];this.take=null;this.slice=null;this.wantSingle='';this.countMode=null;this.columns='*';this.conflictColumns=null;}
+ select(columns='*',options={}){this.columns=columns;this.countMode=options.count||null;return this;}
+ insert(rows){this.action='insert';this.payload=Array.isArray(rows)?rows:[rows];return this;}
+ upsert(rows,options={}){this.action='upsert';this.payload=Array.isArray(rows)?rows:[rows];this.conflictColumns=String(options.onConflict||'id').split(',').map(x=>x.trim()).filter(Boolean);return this;}
+ update(patch){this.action='update';this.payload=patch;return this;}
+ delete(){this.action='delete';return this;}
+ eq(k,v){this.filters.push(r=>r[k]===v);return this;}
+ neq(k,v){this.filters.push(r=>r[k]!==v);return this;}
+ is(k,v){this.filters.push(r=>v===null?r[k]==null:r[k]===v);return this;}
+ not(k,op,v){this.filters.push(r=>op==='is'&&v===null?r[k]!=null:op==='eq'?r[k]!==v:true);return this;}
+ in(k,values){this.filters.push(r=>values.includes(r[k]));return this;}
+ gt(k,v){this.filters.push(r=>r[k]>v);return this;}
+ gte(k,v){this.filters.push(r=>r[k]>=v);return this;}
+ lt(k,v){this.filters.push(r=>r[k]<v);return this;}
+ lte(k,v){this.filters.push(r=>r[k]<=v);return this;}
+ ilike(k,v){const q=String(v).replaceAll('%','').toLowerCase();this.filters.push(r=>String(r[k]??'').toLowerCase().includes(q));return this;}
+ like(k,v){return this.ilike(k,v);}
+ contains(k,v){this.filters.push(r=>Array.isArray(r[k])?v.every(x=>r[k].includes(x)):false);return this;}
+ match(values){Object.entries(values).forEach(([k,v])=>this.eq(k,v));return this;}
+ or(){return this;}
+ order(k,opts={}){this.sort.push([k,opts.ascending!==false]);return this;}
+ limit(n){this.take=n;return this;}
+ range(a,b){this.slice=[a,b];return this;}
+ single(){this.wantSingle='single';return this.run();}
+ maybeSingle(){this.wantSingle='maybe';return this.run();}
+ then(resolve,reject){return this.run().then(resolve,reject);}
+ async run(){
+  let rows=db[this.table]||(db[this.table]=[]);
+  let selected=rows.filter(r=>this.filters.every(fn=>fn(r)));
+  if(this.action==='insert'||this.action==='upsert'){
+   const now=new Date().toISOString();
+   if(this.action==='upsert'){
+    const created=[];
+    this.payload.forEach(raw=>{
+     const item=clone(raw),keys=this.conflictColumns||['id'];
+     const at=rows.findIndex(row=>keys.every(key=>row[key]===item[key]));
+     if(at>=0){rows[at]={...rows[at],...item,updated_at:now};created.push(clone(rows[at]));}
+     else{const row={...item,id:item.id||id(),created_at:item.created_at||now,updated_at:now};rows.push(row);created.push(clone(row));}
+    });
+    selected=created;
+   }else{
+    const created=this.payload.map(item=>({...clone(item),id:item.id||id(),created_at:item.created_at||now,updated_at:now}));
+    rows.push(...created);selected=created;
+   }
+  }else if(this.action==='update'){
+   selected.forEach(row=>Object.assign(row,clone(this.payload),{updated_at:new Date().toISOString()}));
+  }else if(this.action==='delete'){
+   const remove=new Set(selected);db[this.table]=rows.filter(r=>!remove.has(r));selected=Array.from(remove);
+  }
+  const count=selected.length;
+  this.sort.forEach(([key,ascending])=>selected.sort((a,b)=>String(a[key]??'').localeCompare(String(b[key]??''))*(ascending?1:-1)));
+  if(this.slice)selected=selected.slice(this.slice[0],this.slice[1]+1);
+  if(this.take!=null)selected=selected.slice(0,this.take);
+  const data=this.countMode==='exact'&&this.columns==='id'&&this.wantSingle===''?null:selected.map(clone);
+  if(this.action!=='select')persist();
+  if(this.wantSingle==='single'||this.wantSingle==='maybe')return {data:selected[0]?clone(selected[0]):null,error:null,count};
+  return {data,error:null,count};
+ }
+}
+const auth={
+ async getSession(){return {data:{session:clone(session)},error:null};},
+ onAuthStateChange(fn){listeners.add(fn);return {data:{subscription:{unsubscribe:()=>listeners.delete(fn)}}};},
+ async signInWithPassword({email}){const role=document.getElementById('demo-role')?.value||'administrator';const profile=profiles[role]||profiles.administrator;const user={id:profile.user_id,email:email||profile.email,user_metadata:{}};session={access_token:'demo-local-token',token_type:'bearer',user};try{localStorage.setItem(SESSION,JSON.stringify(session));}catch(_){}notify('SIGNED_IN');return {data:{user,session:clone(session)},error:null};},
+ async signOut(){session=null;try{localStorage.removeItem(SESSION);}catch(_){}notify('SIGNED_OUT');return {error:null};},
+ async signUp(){return {data:{user:null,session:null},error:{message:'Demo 模式不建立新帳號'}};},
+ async signInWithOtp(){return {data:null,error:{message:'Demo 模式不寄送電子郵件'}};},
+ async verifyOtp(){return {data:null,error:{message:'Demo 模式不寄送電子郵件'}};},
+ async resetPasswordForEmail(){return {data:null,error:{message:'Demo 模式不寄送電子郵件'}};},
+ async updateUser(){return {data:{user:session?.user},error:null};}
+};
+const client={
+ auth,
+ from:table=>new Query(table),
+ async rpc(name,args={}){
+  if(name==='accept_staff_privacy_notice'){const p=activeProfile();if(p){p.privacy_consent_at=new Date().toISOString();p.privacy_notice_version=args.notice_version;persist();}return {data:null,error:null};}
+  if(name==='admin_update_staff_profile'){const p=(db.admin_profiles||[]).find(x=>x.user_id===args.target_user_id);if(p){p.approval_status=args.target_status;p.account_role=args.target_role;p.permissions=args.target_permissions;p.screener_number=args.target_screener_number;persist();}return {data:null,error:null};}
+  if(name==='volunteer_my_summary'){
+   const p=activeProfile(),v=(db.volunteer_profiles||[]).find(x=>x.user_id===p?.user_id);
+   if(!v)return {data:null,error:{code:'42501',message:'Volunteer profile required'}};
+   return {data:{name:v.display_name||'Demo 志工',hours:0,shifts:0,badges:[]},error:null};
+  }
+  if(name==='volunteer_my_groups'||name==='volunteer_my_slots'||name==='volunteer_my_invites'){
+   const p=activeProfile(),v=(db.volunteer_profiles||[]).find(x=>x.user_id===p?.user_id);
+   return v?{data:[],error:null}:{data:null,error:{code:'42501',message:'Volunteer profile required'}};
+  }
+  if(name==='volunteer_board')return {data:{groups:[],slots:[],members:[]},error:null};
+  if(name==='volunteer_staff_options'||name==='volunteer_list_badges')return {data:[],error:null};
+  if(name==='list_screening_stock_lots'||name==='get_screening_stock_usage'){
+   const p=activeProfile(),canConsult=p&&(p.account_role==='administrator'||(p.account_role==='screener'&&Array.isArray(p.permissions)&&p.permissions.includes('questionnaire.read')&&p.permissions.includes('questionnaire.consultation')));
+   if(!canConsult)return {data:null,error:{code:'42501',message:'Questionnaire consultation permission required'}};
+   if(name==='list_screening_stock_lots')return {data:(db.screening_stock_lots||[]).filter(x=>Number(x.available)>0).map(x=>({id:x.id,kit:x.kit,lot:x.lot,available:x.available})).sort((a,b)=>a.kit.localeCompare(b.kit)||a.lot.localeCompare(b.lot)),error:null};
+   const responseId=Number(args.p_response_id);
+   if(!Number.isSafeInteger(responseId)||responseId<1)return {data:null,error:{code:'22023',message:'A valid response ID is required'}};
+   const links=db.screening_stock_response_links||[],movements=db.screening_stock_movements||[],lots=db.screening_stock_lots||[];
+   return {data:links.filter(x=>Number(x.response_id)===responseId).map(link=>{const movement=movements.find(x=>x.id===link.movement_id),lot=lots.find(x=>x.id===movement?.lot_id);return movement&&lot?{id:movement.id,lot_id:lot.id,kit:lot.kit,lot:lot.lot,delta:movement.delta,action:movement.action,created_at:movement.created_at}:null;}).filter(Boolean),error:null};
+  }
+  if(name==='assign_stock_lot_item'){
+   const p=activeProfile(),canManage=p&&(p.account_role==='administrator'||(p.account_role==='screener'&&Array.isArray(p.permissions)&&p.permissions.includes('inventory.manage')));
+   if(!canManage)return {data:null,error:{code:'42501',message:'Inventory permission required'}};
+   const item=(db.catalog_items||[]).find(x=>x.id===args.p_item_id&&x.enabled);
+   if(!item)return {data:null,error:{code:'P0002',message:'Product does not exist or is retired'}};
+   const lot=(db.screening_stock_lots||[]).find(x=>x.id===args.p_lot_id);
+   if(!lot)return {data:null,error:{code:'P0002',message:'Stock lot does not exist'}};
+   lot.catalog_item_id=item.id;persist();return {data:null,error:null};
+  }
+  if(name==='get_center_health'){
+   const p=activeProfile();if(!p||p.account_role!=='administrator')return {data:null,error:{code:'42501',message:'Administrator required'}};
+   const lots=db.screening_stock_lots||[],items=db.catalog_items||[];
+   return {data:[
+    {key:'methods_unclassified',count:0},{key:'methods_without_account',count:0},{key:'accounts_without_code',count:0},{key:'methods_on_retired_account',count:0},
+    {key:'lots_without_product',count:lots.filter(x=>Number(x.available)>0&&!x.catalog_item_id).length},
+    {key:'stock_on_retired_product',count:lots.filter(x=>Number(x.available)>0&&x.catalog_item_id&&!items.some(i=>i.id===x.catalog_item_id&&i.enabled)).length},
+    {key:'stock_variances',count:0},{key:'open_reconciliation_items',count:0},{key:'links_to_retired_resources',count:0},{key:'events_without_category',count:0}
+   ],error:null};
+  }
+  if(name==='record_cash_ledger_event'){
+   const p=activeProfile(),receipt=String(args.p_receipt||'').trim().toUpperCase(),action=args.p_action,amount=args.p_amount,requestId=args.p_request_id;
+   const has=(permission)=>p&&(p.account_role==='administrator'||(p.account_role==='screener'&&Array.isArray(p.permissions)&&p.permissions.includes(permission)));
+   if(!p||p.approval_status!=='approved'||!p.privacy_consent_at||!['administrator','screener'].includes(p.account_role))return {data:null,error:{code:'42501',message:'Approved staff required'}};
+   if(p.account_role==='screener'&&has('accounting.read')&&!has('questionnaire.read'))return {data:null,error:{code:'42501',message:'Accounting access is read-only'}};
+   if(['correct','refund'].includes(action)&&p.account_role!=='administrator')return {data:null,error:{code:'42501',message:'Administrator required'}};
+   if(!requestId||!/^[A-Z0-9-]{1,40}$/.test(receipt)||!['receive','correct','refund'].includes(action)||!Number.isInteger(amount)||amount<0||amount>9999999||(action!=='correct'&&amount===0))return {data:null,error:{code:'22023',message:'Invalid cash ledger event'}};
+   db.cash_ledger_requests=db.cash_ledger_requests||[];
+   const prior=db.cash_ledger_requests.find(x=>x.actor_id===p.user_id&&x.request_id===requestId);
+   if(prior){const event=db.cash_ledger_events.find(x=>String(x.id)===String(prior.event_id));return event&&event.receipt===receipt&&event.action===action&&event.amount===amount?{data:null,error:null}:{data:null,error:{code:'22023',message:'Cash ledger request already used with different input'}};}
+   db.cash_ledger_receipts=db.cash_ledger_receipts||[];
+   db.cash_ledger_events=db.cash_ledger_events||[];
+   let balance=db.cash_ledger_receipts.find(x=>x.receipt===receipt),delta=0;
+   if(action==='receive'){
+    if(balance)return {data:null,error:{code:'23505',message:'Cash receipt already exists'}};
+    balance={receipt,gross:amount,refunded:0};db.cash_ledger_receipts.push(balance);delta=amount;
+   }else{
+    if(!balance)return {data:null,error:{code:'P0002',message:'Cash receipt does not exist'}};
+    if(action==='correct'){
+     if(amount<balance.refunded)return {data:null,error:{code:'22023',message:'Corrected gross cannot be below cumulative refunds'}};
+     delta=amount-balance.gross;balance.gross=amount;
+    }else{
+     if(amount>balance.gross-balance.refunded)return {data:null,error:{code:'22023',message:'Refund cannot exceed remaining balance'}};
+     delta=-amount;balance.refunded+=amount;
+    }
+   }
+   const nextId=String(Math.max(0,...db.cash_ledger_events.map(x=>Number(x.id)||0))+1);
+   const event={id:nextId,receipt,action,amount,delta,recorded_at:new Date().toISOString(),actor_id:p.user_id};
+   db.cash_ledger_events.push(event);db.cash_ledger_requests.push({actor_id:p.user_id,request_id:requestId,event_id:nextId});persist();
+   return {data:null,error:null};
+  }
+  if(name==='get_accounting_cash_day_total'||name==='list_accounting_cash_events'){
+   const p=activeProfile(),canRead=p&&(p.account_role==='administrator'||(p.account_role==='screener'&&Array.isArray(p.permissions)&&p.permissions.includes('accounting.read')));
+   if(!canRead)return {data:null,error:{code:'42501',message:'Accounting read permission required'}};
+   const day=args.p_day;
+   if(!/^\d{4}-\d{2}-\d{2}$/.test(day||''))return {data:null,error:{code:'22023',message:'A valid accounting day is required'}};
+   const rows=(db.cash_ledger_events||[]).filter(x=>new Date(x.recorded_at).toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'})===day).sort((a,b)=>Number(a.id)-Number(b.id));
+   if(name==='get_accounting_cash_day_total')return {data:String(rows.reduce((sum,x)=>sum+Number(x.delta||0),0)),error:null};
+   const after=Number(args.p_after_id||0);
+   if(!Number.isInteger(after)||after<0)return {data:null,error:{code:'22023',message:'A nonnegative cursor is required'}};
+   return {data:rows.filter(x=>Number(x.id)>after).slice(0,250).map(x=>({...clone(x),donor_receipt_reference:null})),error:null};
+  }
+  if(name==='list_accounting_payment_orders'||name==='get_accounting_payment_order'){
+   const p=activeProfile(),canRead=p&&(p.account_role==='administrator'||(Array.isArray(p.permissions)&&p.permissions.includes('accounting.read')));
+   if(!canRead)return {data:null,error:{code:'42501',message:'Accounting read permission required'}};
+   if(!Array.isArray(db.screening_payment_orders)||!db.screening_payment_orders.length)db.screening_payment_orders=[
+    {id:'11111111-1111-4111-8111-111111111111',response_id:'DEMO-RESP-001',amount:800,currency:'TWD',transaction_id:'DEMO-LINEPAY-001',provider:'line_pay',kind:'hiv',confirmed_at:'2026-12-02T05:00:00Z',refunded_amount:100,last_checked_at:'2026-12-02T05:10:00Z',created_at:'2026-12-02T04:30:00Z'},
+    {id:'22222222-2222-4222-8222-222222222222',response_id:'DEMO-RESP-002',amount:500,currency:'TWD',transaction_id:'DEMO-LINEPAY-002',provider:'line_pay',kind:'syphilis',confirmed_at:null,refunded_amount:0,last_checked_at:null,created_at:'2026-12-03T04:30:00Z'}
+   ];
+   const orders=db.screening_payment_orders;
+   if(name==='get_accounting_payment_order'){const row=orders.find(x=>x.id===args.p_order_id);return {data:row?{...clone(row),donor_receipt_reference:null}:null,error:null};}
+   const start=String(args.p_start_day||''),end=String(args.p_end_day||''),status=args.p_status,a=Date.parse(start+'T00:00:00Z'),b=Date.parse(end+'T00:00:00Z');
+   if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(start)||!/^\\d{4}-\\d{2}-\\d{2}$/.test(end)||!Number.isFinite(a)||!Number.isFinite(b)||b<a||b-a>30*86400000||!['all','pending','confirmed','partially_refunded','refunded'].includes(status))return {data:null,error:{code:'22023',message:'A range of up to 31 days and a valid status are required'}};
+   const beforeAt=args.p_before_created_at||null,beforeId=args.p_before_id||null;
+   if(Boolean(beforeAt)!==Boolean(beforeId)||(beforeAt&&(beforeAt<start+'T00:00:00'||beforeAt>=end+'T23:59:59.999')))return {data:null,error:{code:'22023',message:'An in-range timestamp and UUID cursor must be supplied together'}};
+   const matches=orders.filter(x=>x.created_at.slice(0,10)>=start&&x.created_at.slice(0,10)<=end).filter(x=>status==='all'||(status==='pending'&&!x.confirmed_at&&x.refunded_amount===0)||(status==='confirmed'&&x.confirmed_at&&x.refunded_amount===0)||(status==='partially_refunded'&&x.refunded_amount>0&&x.refunded_amount<x.amount)||(status==='refunded'&&x.refunded_amount===x.amount)).sort((x,y)=>y.created_at.localeCompare(x.created_at)||y.id.localeCompare(x.id));
+   const candidates=matches.filter(x=>!beforeAt||x.created_at<beforeAt||(x.created_at===beforeAt&&x.id<beforeId)),page=candidates.slice(0,50),confirmed=matches.filter(x=>x.confirmed_at),refunded=matches.reduce((n,x)=>n+Number(x.refunded_amount||0),0),gross=confirmed.reduce((n,x)=>n+Number(x.amount||0),0),last=page[page.length-1];
+   return {data:{summary:{order_count:matches.length,pending_count:matches.filter(x=>!x.confirmed_at&&x.refunded_amount===0).length,confirmed_gross:gross,refunded_total:refunded,net:gross-refunded},orders:page.map(x=>({...clone(x),donor_receipt_reference:null})),next_cursor:candidates.length>50&&last?{created_at:last.created_at,id:last.id}:null},error:null};
+  }
+  if(name==='get_reconciliation_overview'||name==='list_reconciliation_items'||name==='set_reconciliation_resolution'||name==='close_reconciliation_month'){
+   const p=activeProfile(),allowed=p&&p.approval_status==='approved'&&p.privacy_consent_at&&(p.account_role==='administrator'||(Array.isArray(p.permissions)&&p.permissions.includes('inventory.manage')));
+   if(!allowed)return {data:null,error:{code:'42501',message:'Reconciliation administrator permission required'}};
+   db.demo_reconciliation_items=db.demo_reconciliation_items||[
+    {item_kind:'receipt_unlinked',response_id:null,subject:'DEMO-RECEIPT-001',occurred_at:'2026-11-03T04:00:00Z',amount:500,paid:true,resolved:false,changed:false,note:null},
+    {item_kind:'stock_unrecorded',response_id:'DEMO-RESP-001',subject:'hiv',occurred_at:'2026-11-02T04:00:00Z',amount:null,paid:false,resolved:false,changed:false,note:null}
+   ];
+   db.screening_reconciliation_closes=db.screening_reconciliation_closes||[];
+   if(name==='get_reconciliation_overview'){
+    const open=db.demo_reconciliation_items.filter(x=>!x.resolved),counts={};open.forEach(x=>counts[x.item_kind]=(counts[x.item_kind]||0)+1);
+    return {data:{open_items:counts,changed_items:db.demo_reconciliation_items.filter(x=>x.changed).length,unclassified_methods:[],kits:[{kit:'hiv_1_month',available:12,pending_use:1},{kit:'hiv_3_months',available:0,pending_use:0},{kit:'syphilis_1_month',available:0,pending_use:0}],unresolved_stock_variances:0,closed_months:clone(db.screening_reconciliation_closes).slice(-12).reverse()},error:null};
+   }
+   if(name==='list_reconciliation_items'){
+    const month=args.p_month||null,include=Boolean(args.p_include_resolved),rows=db.demo_reconciliation_items.filter(x=>(include||!x.resolved)&&(!month||String(x.occurred_at).slice(0,7)===String(month).slice(0,7)));
+    return {data:{total:rows.length,items:clone(rows).slice(0,300)},error:null};
+   }
+   if(name==='set_reconciliation_resolution'){
+    const item=db.demo_reconciliation_items.find(x=>x.item_kind===args.p_item_kind&&String(x.response_id??'')===String(args.p_response_id??'')&&x.subject===args.p_subject),note=String(args.p_note||'').trim();
+    if(!item)return {data:null,error:{code:'P0002',message:'Reconciliation item no longer exists'}};
+    if(!note||note.length>300||/[\\x00-\\x1f\\x7f]/.test(note))return {data:null,error:{code:'22023',message:'A valid resolution note is required'}};
+    if(item.resolved===Boolean(args.p_resolved))return {data:null,error:{code:'23505',message:'Reconciliation item is already in this state'}};
+    item.resolved=Boolean(args.p_resolved);item.changed=false;item.note=note;persist();return {data:null,error:null};
+   }
+   if(name==='close_reconciliation_month'){
+    const month=String(args.p_month||'');
+    if(!/^\\d{4}-(0[1-9]|1[0-2])-01$/.test(month))return {data:null,error:{code:'22023',message:'A valid month start is required'}};
+    const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit'}).formatToParts(new Date()),year=parts.find(x=>x.type==='year').value,monthNumber=parts.find(x=>x.type==='month').value,current=year+'-'+monthNumber+'-01';
+    if(month>=current)return {data:null,error:{code:'22023',message:'Only completed months can be closed'}};
+    if(db.screening_reconciliation_closes.some(x=>String(x.month).slice(0,10)===month))return {data:null,error:{code:'23505',message:'This month is already closed'}};
+    const openRows=db.demo_reconciliation_items.filter(x=>!x.resolved&&String(x.occurred_at).slice(0,7)===month.slice(0,7)),open=openRows.length,openItems={};
+    openRows.forEach(x=>openItems[x.item_kind]=(openItems[x.item_kind]||0)+1);
+    if(open&&!args.p_acknowledge_open)return {data:null,error:{code:'22023',message:'Open reconciliation items require acknowledgement'}};
+    const report={month,screenings:{},stock:[],line_pay:{},cash:{received:1200,refunded:0},stock_counts:{lots_with_stock:1,counted_in_month:0,unresolved_variances:0},open_items:openItems,resolved_items:db.demo_reconciliation_items.filter(x=>x.resolved&&String(x.occurred_at).slice(0,7)===month.slice(0,7)).length,closed_at:new Date().toISOString(),closed_with_open_items:open};
+    db.screening_reconciliation_closes.push({month,closed_at:report.closed_at,open_items:open,snapshot:clone(report)});persist();return {data:report,error:null};
+   }
+  }
+  if(name==='get_screening_document_links'){
+   const p=activeProfile(),responseId=String(args.p_response_id??'');
+   if(!p||p.account_role!=='administrator'||p.approval_status!=='approved'||!p.privacy_consent_at)return {data:null,error:{code:'42501',message:'Approved administrator with privacy consent required'}};
+   if(!db.questionnaire_responses.some(x=>String(x.id)===responseId))return {data:null,error:{code:'P0002',message:'Questionnaire not found'}};
+   const link=(db.screening_cash_document_links||[]).find(x=>String(x.response_id)===responseId);
+   const receipt=link&&(db.cash_ledger_receipts||[]).find(x=>x.receipt===link.cash_receipt);
+   const cash=link&&receipt?{receipt:receipt.receipt,gross:receipt.gross,refunded:receipt.refunded,donor_receipt_reference:link.donor_receipt_reference||null}:null;
+   const linePay=(db.screening_payment_orders||[]).filter(x=>String(x.response_id)===responseId&&x.provider==='line_pay').map(order=>{
+    const donor=(db.screening_line_pay_donor_receipt_links||[]).find(x=>x.order_id===order.id&&String(x.response_id)===responseId);
+    return {id:order.id,kind:order.kind||'hiv',amount:order.amount,confirmed_at:order.confirmed_at,refunded_amount:order.refunded_amount||0,donor_receipt_reference:donor?.donor_receipt_reference||null};
+   });
+   return {data:{cash,line_pay:linePay},error:null};
+  }
+  if(name==='set_screening_cash_document_link'){
+   const p=activeProfile(),responseId=String(args.p_response_id??''),expected=args.p_expected_receipt??null,raw=args.p_cash_receipt;
+   if(!p||p.account_role!=='administrator'||p.approval_status!=='approved'||!p.privacy_consent_at)return {data:null,error:{code:'42501',message:'Approved administrator with privacy consent required'}};
+   if(!db.questionnaire_responses.some(x=>String(x.id)===responseId))return {data:null,error:{code:'P0002',message:'Questionnaire not found'}};
+   const receipt=raw==null?null:String(raw).trim().toUpperCase();
+   if(receipt!==null&&!/^[A-Z0-9-]{1,40}$/.test(receipt))return {data:null,error:{code:'22023',message:'Invalid cash receipt number'}};
+   db.screening_cash_document_links=db.screening_cash_document_links||[];
+   const current=db.screening_cash_document_links.find(x=>String(x.response_id)===responseId);
+   const currentReceipt=current?.cash_receipt??null;
+   if(currentReceipt===receipt)return {data:null,error:null};
+   if(currentReceipt!==(expected??null)||(currentReceipt!==null&&receipt!==null))return {data:null,error:{code:'55000',message:'Cash receipt link has changed or must first be removed'}};
+   if(receipt===null){db.screening_cash_document_links=db.screening_cash_document_links.filter(x=>String(x.response_id)!==responseId);persist();return {data:null,error:null};}
+   if(!(db.cash_ledger_receipts||[]).some(x=>x.receipt===receipt))return {data:null,error:{code:'P0002',message:'Existing cash receipt required'}};
+   if(db.screening_cash_document_links.some(x=>x.cash_receipt===receipt))return {data:null,error:{code:'23505',message:'Cash receipt already linked to another questionnaire'}};
+   db.screening_cash_document_links.push({response_id:responseId,cash_receipt:receipt,donor_receipt_reference:null});persist();return {data:null,error:null};
+  }
+  if(name==='set_screening_donor_receipt_reference'){
+   const p=activeProfile(),responseId=String(args.p_response_id??''),cashReceipt=args.p_cash_receipt??null,orderId=args.p_order_id??null,raw=args.p_reference;
+   if(!p||p.account_role!=='administrator'||p.approval_status!=='approved'||!p.privacy_consent_at)return {data:null,error:{code:'42501',message:'Approved administrator with privacy consent required'}};
+   if(Boolean(cashReceipt)===Boolean(orderId))return {data:null,error:{code:'22023',message:'Exactly one payment target is required'}};
+   if(!db.questionnaire_responses.some(x=>String(x.id)===responseId))return {data:null,error:{code:'P0002',message:'Questionnaire not found'}};
+   const reference=raw==null?null:String(raw).trim();
+   if(reference!==null&&!/^[A-Za-z0-9][A-Za-z0-9-]{0,39}$/.test(reference))return {data:null,error:{code:'22023',message:'Invalid donor receipt reference'}};
+   if(cashReceipt!==null){
+    const link=(db.screening_cash_document_links||[]).find(x=>String(x.response_id)===responseId&&x.cash_receipt===cashReceipt);
+    if(!link)return {data:null,error:{code:'P0002',message:'Cash receipt is not linked to this questionnaire'}};
+    link.donor_receipt_reference=reference;persist();return {data:null,error:null};
+   }
+   const order=(db.screening_payment_orders||[]).find(x=>x.id===orderId&&String(x.response_id)===responseId&&x.provider==='line_pay');
+   if(!order)return {data:null,error:{code:'P0002',message:'LINE Pay order is not linked to this questionnaire'}};
+   db.screening_line_pay_donor_receipt_links=db.screening_line_pay_donor_receipt_links||[];
+   const existing=db.screening_line_pay_donor_receipt_links.find(x=>x.order_id===orderId);
+   if(existing&&String(existing.response_id)!==responseId)return {data:null,error:{code:'P0002',message:'LINE Pay order is not linked to this questionnaire'}};
+   if(reference===null)db.screening_line_pay_donor_receipt_links=db.screening_line_pay_donor_receipt_links.filter(x=>x.order_id!==orderId);
+   else if(existing)existing.donor_receipt_reference=reference;
+   else db.screening_line_pay_donor_receipt_links.push({order_id:orderId,response_id:responseId,donor_receipt_reference:reference});
+   persist();return {data:null,error:null};
+  }
+  if(name==='pos_current_shift'){
+   const p=activeProfile();
+   if(!p||p.approval_status!=='approved'||!p.privacy_consent_at)return {data:null,error:{code:'42501',message:'Approved staff with privacy consent required'}};
+   const shift=(db.pos_shifts||[]).find(x=>x.opened_by===p.user_id&&!x.closed_at);
+   return {data:shift?.id||null,error:null};
+  }
+  if(name==='pos_open_shift'){
+   const p=activeProfile(),location=String(args.p_location||'').trim(),float=args.p_float;
+   if(!p||p.approval_status!=='approved'||!p.privacy_consent_at)return {data:null,error:{code:'42501',message:'Approved staff with privacy consent required'}};
+   if(!location||location.length>40||/[\\x00-\\x1f\\x7f]/.test(location)||!Number.isInteger(float)||float<0||float>999999)return {data:null,error:{code:'22023',message:'Invalid shift'}};
+   db.pos_shifts=db.pos_shifts||[];
+   if(db.pos_shifts.some(x=>x.opened_by===p.user_id&&!x.closed_at))return {data:null,error:{code:'23505',message:'A shift is already open'}};
+   if(args.p_content_id&&!db.site_content.some(x=>x.id===args.p_content_id))return {data:null,error:{code:'23503',message:'Unknown event'}};
+   const shift={id:id(),opened_by:p.user_id,opened_at:new Date().toISOString(),location,content_id:args.p_content_id||null,opening_float:float,closed_at:null,closed_by:null,expected_cash:null,counted_cash:null};
+   db.pos_shifts.push(shift);persist();return {data:shift.id,error:null};
+  }
+  if(name==='pos_list_items'){
+   const p=activeProfile();
+   if(!p||p.approval_status!=='approved'||!p.privacy_consent_at)return {data:null,error:{code:'42501',message:'Approved staff with privacy consent required'}};
+   const items=(db.catalog_items||[]).filter(x=>x.enabled&&x.sellable&&Number.isInteger(x.price));
+   return {data:items.map(item=>({id:item.id,label:item.label,unit:item.unit,price:item.price,color:(db.resource_categories||[]).find(c=>c.id===item.category_id)?.color||'#64748b',on_hand:(db.pos_stock_movements||[]).filter(x=>x.item_id===item.id).reduce((n,x)=>n+Number(x.delta||0),0)})),error:null};
+  }
+  if(name==='pos_checkout'){
+   const p=activeProfile(),shift=(db.pos_shifts||[]).find(x=>x.id===args.p_shift),request=String(args.p_request_id||''),tender=args.p_tender,items=args.p_items,received=args.p_received;
+   if(!p||p.approval_status!=='approved'||!p.privacy_consent_at)return {data:null,error:{code:'42501',message:'Approved staff with privacy consent required'}};
+   if(!/^[0-9a-f-]{36}$/i.test(request)||!Array.isArray(items)||items.length<1||items.length>50||!['cash','transfer','line_pay','other'].includes(tender))return {data:null,error:{code:'22023',message:'Invalid sale'}};
+   db.pos_sales=db.pos_sales||[];db.pos_sale_items=db.pos_sale_items||[];db.pos_stock_movements=db.pos_stock_movements||[];
+   const prior=db.pos_sales.find(x=>x.cashier_id===p.user_id&&x.request_id===request);
+   if(prior)return {data:{sale_id:prior.id,receipt_no:prior.receipt_no,total:prior.total,change:prior.tender==='cash'?prior.received-prior.total:0},error:null};
+   if(!shift||shift.closed_at||shift.opened_by!==p.user_id)return {data:null,error:{code:'22023',message:'Open your own shift first'}};
+   const seen=new Set();let total=0;const lines=[];
+   for(const line of items){
+    const item=(db.catalog_items||[]).find(x=>x.id===line.item_id&&x.enabled&&x.sellable);
+    const qty=line.qty;
+    if(!item||!Number.isInteger(qty)||qty<1||qty>999||seen.has(line.item_id))return {data:null,error:{code:'22023',message:'Invalid sale line'}};
+    seen.add(line.item_id);
+    const stock=db.pos_stock_movements.filter(x=>x.item_id===item.id).reduce((n,x)=>n+Number(x.delta||0),0);
+    if(stock<qty)return {data:null,error:{code:'22023',message:'Insufficient stock'}};
+    total+=item.price*qty;lines.push({item,qty});
+   }
+   if(total>9999999||(tender==='cash'&&(!Number.isInteger(received)||received<total||received>9999999)))return {data:null,error:{code:'22023',message:'Invalid sale total or received cash'}};
+   const seq=db.pos_sales.length+1,receiptNo='DEMO-P'+String(seq).padStart(5,'0'),saleId=id();
+   const sale={id:saleId,shift_id:shift.id,receipt_no:receiptNo,cashier_id:p.user_id,request_id:request,tender,total,received:tender==='cash'?received:null,created_at:new Date().toISOString(),voided_at:null,voided_by:null,void_reason:null};
+   db.pos_sales.push(sale);
+   lines.forEach(({item,qty})=>{db.pos_sale_items.push({sale_id:saleId,item_id:item.id,label:item.label,unit_price:item.price,qty});db.pos_stock_movements.push({id:id(),item_id:item.id,delta:-qty,reason:'sale',sale_id:saleId,actor_id:p.user_id,recorded_at:new Date().toISOString()});});
+   persist();return {data:{sale_id:saleId,receipt_no:receiptNo,total,change:tender==='cash'?received-total:0},error:null};
+  }
+  if(name==='pos_shift_summary'){
+   const p=activeProfile(),shift=(db.pos_shifts||[]).find(x=>x.id===args.p_shift);
+   if(!p||p.approval_status!=='approved'||!p.privacy_consent_at)return {data:null,error:{code:'42501',message:'Approved staff with privacy consent required'}};
+   if(!shift)return {data:null,error:{code:'P0002',message:'Unknown shift'}};
+   if(p.account_role!=='administrator'&&shift.opened_by!==p.user_id)return {data:null,error:{code:'42501',message:'Not your shift'}};
+   const sales=db.pos_sales.filter(x=>x.shift_id===shift.id),active=sales.filter(x=>!x.voided_at),cash=active.filter(x=>x.tender==='cash').reduce((n,x)=>n+x.total,0);
+   const byTender={};active.forEach(x=>byTender[x.tender]=(byTender[x.tender]||0)+x.total);
+   return {data:{shift_id:shift.id,location:shift.location,opened_at:shift.opened_at,closed_at:shift.closed_at,opening_float:shift.opening_float,counted_cash:shift.counted_cash,by_tender:byTender,sale_count:active.length,void_count:sales.length-active.length,expected_cash:shift.opening_float+cash,sales:sales.slice().sort((a,b)=>b.created_at.localeCompare(a.created_at)).slice(0,100).map(x=>({id:x.id,receipt_no:x.receipt_no,tender:x.tender,total:x.total,created_at:x.created_at,voided:Boolean(x.voided_at)}))},error:null};
+  }
+  if(name==='pos_void_sale'){
+   const p=activeProfile(),sale=(db.pos_sales||[]).find(x=>x.id===args.p_sale),reason=String(args.p_reason||'').trim();
+   if(!p||p.approval_status!=='approved'||!p.privacy_consent_at||p.account_role!=='administrator')return {data:null,error:{code:'42501',message:'Administrator required'}};
+   const shift=sale&&db.pos_shifts.find(x=>x.id===sale.shift_id);
+   if(!sale||sale.voided_at||!shift||shift.closed_at)return {data:null,error:{code:'22023',message:'Sale cannot be voided'}};
+   if(!reason||reason.length>100||/[\\x00-\\x1f\\x7f]/.test(reason))return {data:null,error:{code:'22023',message:'Void reason required'}};
+   sale.voided_at=new Date().toISOString();sale.voided_by=p.user_id;sale.void_reason=reason;
+   db.pos_sale_items.filter(x=>x.sale_id===sale.id).forEach(line=>db.pos_stock_movements.push({id:id(),item_id:line.item_id,delta:line.qty,reason:'void',sale_id:sale.id,actor_id:p.user_id,recorded_at:new Date().toISOString()}));
+   persist();return {data:null,error:null};
+  }
+  if(name==='pos_restock'){
+   const p=activeProfile(),item=(db.catalog_items||[]).find(x=>x.id===args.p_item&&x.enabled),delta=args.p_delta,reason=args.p_reason;
+   const canManage=p&&(p.account_role==='administrator'||(p.account_role==='screener'&&Array.isArray(p.permissions)&&p.permissions.includes('inventory.manage')));
+   if(!canManage)return {data:null,error:{code:'42501',message:'Inventory permission required'}};
+   if(!item||!Number.isInteger(delta)||delta===0||Math.abs(delta)>99999||!['restock','adjust'].includes(reason)||(reason==='restock'&&delta<0))return {data:null,error:{code:'22023',message:'Invalid stock movement'}};
+   const stock=db.pos_stock_movements.filter(x=>x.item_id===item.id).reduce((n,x)=>n+Number(x.delta||0),0);
+   if(stock+delta<0)return {data:null,error:{code:'22023',message:'Stock cannot go below zero'}};
+   db.pos_stock_movements.push({id:id(),item_id:item.id,delta,reason,actor_id:p.user_id,recorded_at:new Date().toISOString()});persist();return {data:null,error:null};
+  }
+  if(name==='pos_close_shift'){
+   const p=activeProfile(),shift=(db.pos_shifts||[]).find(x=>x.id===args.p_shift),counted=args.p_counted;
+   if(!p||p.approval_status!=='approved'||!p.privacy_consent_at)return {data:null,error:{code:'42501',message:'Approved staff with privacy consent required'}};
+   if(!shift||shift.closed_at||!Number.isInteger(counted)||counted<0||counted>9999999)return {data:null,error:{code:'22023',message:'Shift cannot be closed'}};
+   if(p.account_role!=='administrator'&&shift.opened_by!==p.user_id)return {data:null,error:{code:'42501',message:'Not your shift'}};
+   const expected=shift.opening_float+db.pos_sales.filter(x=>x.shift_id===shift.id&&!x.voided_at&&x.tender==='cash').reduce((n,x)=>n+x.total,0);
+   shift.closed_at=new Date().toISOString();shift.closed_by=p.user_id;shift.expected_cash=expected;shift.counted_cash=counted;persist();
+   return {data:{expected_cash:expected,counted_cash:counted,variance:counted-expected},error:null};
+  }
+  if(name==='pos_open_shift_alerts'){
+   const p=activeProfile();if(!p||p.account_role!=='administrator'||p.approval_status!=='approved'||!p.privacy_consent_at)return {data:null,error:{code:'42501',message:'Administrator required'}};
+   const cutoff=Date.now()-86400000;return {data:db.pos_shifts.filter(x=>!x.closed_at&&Date.parse(x.opened_at)<cutoff).length,error:null};
+  }
+  if(name==='triage_list'){
+   const p=activeProfile();
+   if(!p||p.approval_status!=='approved'||!p.privacy_consent_at)return {data:null,error:{code:'42501',message:'Approved staff required'}};
+   const canManageStaff=p.account_role==='administrator'||(p.account_role==='screener'&&Array.isArray(p.permissions)&&p.permissions.includes('staff.manage'));
+   const source=canManageStaff?(db.admin_profiles||[]).filter(x=>x.approval_status==='pending').map(x=>({kind:'staff_pending',key:x.user_id,label:x.nickname||'新工作人員',detail:'工作人員帳號待核准',occurred_at:x.created_at||null})): [];
+   const actions=db.triage_actions||[],items=[],deferred=[],now=Date.now();
+   source.forEach(item=>{
+    const action=actions.find(x=>x.kind===item.kind&&x.key===item.key);
+    if(!action||action.state==='snoozed'&&Date.parse(action.snooze_until)<=now)items.push(item);
+    else if(action.state==='dismissed'||action.state==='snoozed')deferred.push({...item,state:action.state,snooze_until:action.snooze_until||null});
+   });
+   return {data:{items,deferred},error:null};
+  }
+  if(name==='triage_set_state'){
+   const p=activeProfile(),kind=args.p_kind,key=args.p_key,state=args.p_state,days=args.p_snooze_days;
+   const canManageStaff=p&&(p.account_role==='administrator'||(p.account_role==='screener'&&Array.isArray(p.permissions)&&p.permissions.includes('staff.manage')));
+   if(!canManageStaff||kind!=='staff_pending')return {data:null,error:{code:'DEMO_TRIAGE_PERMISSION_DENIED',message:'Demo triage source is not available for this role'}};
+   if(!key||String(key).length>120||!['snoozed','dismissed','open'].includes(state))return {data:null,error:{code:'22023',message:'Invalid triage state'}};
+   if(state==='snoozed'&&(!Number.isInteger(days)||days<1||days>30))return {data:null,error:{code:'22023',message:'Snooze days must be 1-30'}};
+   db.triage_actions=db.triage_actions||[];
+   db.triage_actions=db.triage_actions.filter(x=>!(x.kind===kind&&x.key===key));
+   if(state!=='open')db.triage_actions.push({kind,key,state,snooze_until:state==='snoozed'?new Date(Date.now()+days*86400000).toISOString():null,actor_id:p.user_id,updated_at:new Date().toISOString()});
+   persist();
+   return {data:null,error:null};
+  }
+  return {data:null,error:{code:'DEMO_RPC_NOT_IMPLEMENTED',message:`Demo RPC not implemented: ${name}`}};
+ },
+ storage:{from:()=>({async remove(){return {data:[],error:null};},async upload(path,file){return {data:{path},error:null};},getPublicUrl:path=>({data:{publicUrl:'data:,'+path}})})},
+ functions:{async invoke(name){return {data:null,error:{code:'DEMO_FUNCTION_NOT_IMPLEMENTED',message:`Demo function not implemented: ${name}`}};}}
+};
+window.questionnaireSupabase=client;
+window.VOLUNTEER_VAPID_PUBLIC_KEY='';
+const realFetch=window.fetch.bind(window);
+window.fetch=(input,options)=>{const raw=typeof input==='string'?input:input?.url||String(input);let url;try{url=new URL(raw,location.href);}catch(_){return Promise.reject(new Error('Demo network request blocked'));}if(url.origin!==location.origin)return Promise.reject(new Error('Demo mode blocks external network requests'));return realFetch(input,options);};
+window.GISNEYLAND_DEMO_MODE=true;
+window.resetGisneylandDemo=()=>{db=clone(seed);persist();location.reload();};
+document.addEventListener('DOMContentLoaded',()=>{
+ const role=document.getElementById('demo-role');
+ if(role&&session){const selected=Object.keys(profiles).find(key=>profiles[key].user_id===session.user.id);if(selected)role.value=selected;}
+ role?.addEventListener('change',()=>auth.signOut());
+ document.getElementById('demo-reset')?.addEventListener('click',()=>window.resetGisneylandDemo());
+});
+})();
+</script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-ui.js' %}"></script>
+    <!-- 載入效能（工作包3）：Leaflet/FullCalendar/lunar/OpenCC/astronomy 不再全載，
+         由 admin-lazy.js registry 在實際使用點 ensure() 懶載入（含 Leaflet CSS）。 -->
+    <script defer src="{% include asset-url.html path='/assets/js/admin-lazy.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-saved-views.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-batch.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-global-search.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-import.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-triage.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-content-versions.js' %}"></script>
+
+    <script defer src="{% include asset-url.html path='/assets/js/supabase-data.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/staff-access.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-staff.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/payment-methods.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-payment-methods.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-environment.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/calendar-model.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-calendar-ui.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-place-search.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-place-picker.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-event-place.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-opening-hours.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/site-editor-model.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/site-editor-rich.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/rich-content-model.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/rich-content.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-rich-editor.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/government-calendar.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/content-occurrences-model.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-content.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/form-model.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-forms.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/external-tasks-model.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/cdc-upload-model.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-info-tip.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/screening-photo.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/screening-kits.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-nav.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/response-batch-model.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-response-format.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-response-batch.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/screening-plan-model.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-cash-ledger.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-kit-inventory.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/signature-pad.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/qr-code.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/attendance-model.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/health-pdf.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-attendance.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/volunteer-model.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/volunteer-board.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/volunteer-portal.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-volunteers.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/pos-model.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-pos.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/reconciliation-model.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-reconciliation.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/resource-center-model.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-master-list.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-resource-center.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/commerce-model.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-commerce.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-screening-documents.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-structure.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-onboarding.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-audit.js' %}"></script>
+    <!-- 後台結構第 2 期（Refs #65）：admin.js 拆分模組分組載入（皆 defer，
+         依序在 admin.js 之前註冊）；CDC 匯出模組、cdc-upload-xlsx 與 JSZip
+         不在此載入，首次點擊匯出按鈕才由 admin.js 懶載入。 -->
+    <script defer src="{% include asset-url.html path='/assets/js/admin-settings-account.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-settings-screening.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-settings-integration.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-records.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-screening-map.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-response-dialog.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-response-payments.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-response-editor.js' %}"></script>
+    <script defer src="{% include asset-url.html path='/assets/js/admin-response-consultation.js' %}"></script>
+    {% include asset-hashes.html %}
+    <script defer src="{% include asset-url.html path='/assets/js/admin.js' %}"></script>
+  <script defer src="{% include asset-url.html path='/assets/js/pwa.js' %}" data-sw="{{ '/sw.js' | relative_url }}"></script>
+</body>
+</html>
