@@ -15,7 +15,7 @@ select id, 'accounting-' || right(id::text, 2),
   case when right(id::text, 2) in ('b2', 'b4') then 'pending' else 'approved' end,
   case when right(id::text, 2) = 'b1' then 'administrator' else 'screener' end,
   case right(id::text, 2)
-    when 'b3' then array['questionnaire.read', 'questionnaire.consultation', 'accounting.cash.receive']
+    when 'b3' then array['questionnaire.read', 'questionnaire.consultation']
     when 'b4' then array['accounting.read']
     when 'b5' then array['accounting.read']
     when 'b6' then array['staff.manage']
@@ -243,6 +243,9 @@ select pg_temp.expect_accounting_error(
 select pg_temp.expect_accounting_error(
   $$select public.record_cash_ledger_event('ACCT-1', 'refund', 10, gen_random_uuid())$$, '42501');
 
+select pg_temp.accounting_actor('b1');
+select public.admin_update_staff_profile('00000000-0000-0000-0000-0000000000b3',
+  'approved', 'screener', array['questionnaire.read', 'questionnaire.consultation', 'accounting.cash.receive'], 'accounting-b3');
 select pg_temp.accounting_actor('b3');
 select pg_temp.expect_no_accounting_access();
 do $$
