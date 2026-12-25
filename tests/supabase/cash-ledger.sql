@@ -15,6 +15,8 @@ where user_id in ('00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-00
 update public.admin_profiles set approval_status = 'approved', privacy_consent_at = now(),
   permissions = array['accounting.cash.receive']::text[]
 where user_id = '00000000-0000-0000-0000-0000000000e2';
+update public.admin_profiles set approval_status = 'approved', privacy_consent_at = now(), permissions = array[]::text[]
+where user_id = '00000000-0000-0000-0000-0000000000e3';
 update public.admin_profiles set privacy_consent_at = null
 where user_id = '00000000-0000-0000-0000-0000000000e4';
 
