@@ -68,8 +68,14 @@ permalink: /device-test/
   const startedAt = new Date().toISOString();
   const $ = id => document.getElementById(id);
   const safe = value => value === undefined || value === null ? '不支援／無資料' : String(value);
-  const recordError = (type, message, detail = '') => {
-    errors.push({ type, message: String(message), detail: String(detail), time: new Date().toISOString() });
+  const recordError = (type, detail = '') => {
+    // Never export raw exception/rejection text: it may contain query tokens or user-entered values.
+    const labels = {
+      'resource.error': '資源載入錯誤',
+      'window.error': '頁面執行錯誤',
+      unhandledrejection: '非同步工作發生未處理錯誤'
+    };
+    errors.push({ type, message: labels[type] || '發生未知錯誤', detail: String(detail), time: new Date().toISOString() });
     renderErrors();
   };
   window.addEventListener('error', event => {
@@ -82,10 +88,10 @@ permalink: /device-test/
         safeResource = parsed.origin + parsed.pathname;
       } catch { safeResource = '無法解析的資源網址'; }
     }
-    recordError(target && target !== window ? 'resource.error' : 'window.error',
-      event.message || '資源載入錯誤', safeResource);
+    recordError(target && target !== window ? 'resource.error' : 'window.error', safeResource);
   }, true);
-  window.addEventListener('unhandledrejection', event => recordError('unhandledrejection', event.reason?.message || event.reason || '未處理的 Promise 拒絕'));
+  // Rejection reasons are intentionally not inspected or serialized; they may contain secrets or typed text.
+  window.addEventListener('unhandledrejection', () => recordError('unhandledrejection'));
   const getDeviceInfo = () => ({
     userAgent: navigator.userAgent,
     platform: navigator.platform,
