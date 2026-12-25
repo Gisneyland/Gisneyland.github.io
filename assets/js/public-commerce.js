@@ -54,7 +54,16 @@
   async function load() {
     const donationMount = document.getElementById('commerce-donation');
     const charityMount = document.getElementById('commerce-charity');
-    if (!donationMount || !charityMount || !root.questionnaireSupabase) return;
+    if (!donationMount || !charityMount) return;
+    if (!root.questionnaireSupabase) {
+      const message = root.SUPABASE_PREVIEW_DISABLED
+        ? '此測試預覽環境未連接資料服務，捐款與義賣資料不會載入。'
+        : '目前無法載入資訊，請稍後再試。';
+      const fallback = text => node('p', text, { className: 'commerce-fallback' });
+      donationMount.replaceChildren(fallback(message));
+      charityMount.replaceChildren(fallback(message));
+      return;
+    }
     let data = null;
     try {
       const result = await root.questionnaireSupabase.rpc('get_public_commerce');

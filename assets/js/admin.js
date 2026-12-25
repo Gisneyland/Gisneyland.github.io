@@ -326,7 +326,7 @@ document.addEventListener('DOMContentLoaded', () => {
   ctx.renderScreeningVolumeLegend();
 
   if (!window.questionnaireSupabase) {
-    showStatus(loginStatus, '資料服務尚未設定，請聯絡系統管理員。', true);
+    showStatus(loginStatus, window.SUPABASE_PREVIEW_DISABLED ? '此測試預覽環境未連接資料服務，管理後台登入功能已停用。' : '資料服務尚未設定，請聯絡系統管理員。', true);
     loginSubmitButton.disabled = true;
     return;
   }
