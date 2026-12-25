@@ -7,9 +7,9 @@ Builds as the deployment pipeline.
 ## Build
 
 Workers Builds uses the Cloudflare build image (Ruby and Node.js are available).
-GitHub Actions pins Ruby 3.3 for CI. Cloudflare Workers Builds uses its default
-Ruby 3.4.11 runtime; do not add a `.ruby-version` pin, because forcing a different
-Ruby version causes an unnecessary toolchain installation on every Preview build.
+GitHub Actions pins Ruby 3.3 for CI. Cloudflare Workers Builds uses its default Ruby 3.4.11
+runtime; do not add a `.ruby-version` pin, because forcing a different Ruby version
+causes an unnecessary toolchain installation on every Preview build.
 The site contains legacy Chinese-named image files, so Workers Builds sets `LANG`
 and `LC_ALL` to `C.UTF-8` and checks `Encoding.find("filesystem")` before Jekyll
 runs. This prevents Jekyll 4.3.4 from trying to transcode UTF-8 filename bytes
