@@ -123,6 +123,10 @@ async function scanOutputDirectory(outputDir, productionConfig) {
       else if (extension === '.br') inspectBuffer(zlib.brotliDecompressSync(content), relativePath + ' (brotli decoded)');
     }
   }
+  const outputStat = await fs.lstat(outputDir);
+  if (outputStat.isSymbolicLink() || !outputStat.isDirectory()) {
+    throw new Error('Refusing to scan Preview output path that is not a real directory: ' + outputDir);
+  }
   await walk(outputDir);
   if (findings.length) {
     const detail = findings.map(item => item.file + ': ' + item.reasons.join(', ')).join('\n');
