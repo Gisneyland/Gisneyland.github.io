@@ -90,3 +90,24 @@ test('successful reconciliation mutations evict a concurrent stale cache refill'
   const freshRead = await cache.rpc('get_reconciliation_overview', {});
   assert.equal(freshRead.data.version, 2, 'the next read must fetch fresh post-write data');
 });
+
+test('cash, stock, POS, and payment mutations invalidate the reconciliation overview cache', () => {
+  const cash = fs.readFileSync(path.join(__dirname, '../assets/js/admin-cash-ledger.js'), 'utf8');
+  const cashWrite = cash.indexOf("await client.rpc('record_cash_ledger_event'");
+  const cashInvalidation = cash.indexOf("AdminRpcCache?.invalidate('get_reconciliation_overview')", cashWrite);
+  assert.ok(cashWrite >= 0 && cashInvalidation > cashWrite, 'cash ledger invalidates after its write');
+
+  const inventory = fs.readFileSync(path.join(__dirname, '../assets/js/admin-kit-inventory.js'), 'utf8');
+  const inventoryWrite = inventory.indexOf('await client().rpc(rpc,');
+  const inventoryInvalidation = inventory.indexOf("AdminRpcCache?.invalidate('get_reconciliation_overview')", inventoryWrite);
+  assert.ok(inventoryWrite >= 0 && inventoryInvalidation > inventoryWrite, 'screening stock writes invalidate after success');
+
+  const pos = fs.readFileSync(path.join(__dirname, '../assets/js/admin-pos.js'), 'utf8');
+  assert.match(pos, /const invalidateOverview = \(\) => root\.AdminRpcCache\?\.invalidate\('get_reconciliation_overview'\)/);
+  assert.ok((pos.match(/invalidateOverview\(\)/g) || []).length >= 5, 'all POS write paths invalidate the overview');
+
+  const payments = fs.readFileSync(path.join(__dirname, '../assets/js/admin-response-payments.js'), 'utf8');
+  const paymentWrite = payments.indexOf("functions.invoke('screening-payments'");
+  const paymentInvalidation = payments.indexOf("AdminRpcCache?.invalidate('get_reconciliation_overview')", paymentWrite);
+  assert.ok(paymentWrite >= 0 && paymentInvalidation > paymentWrite, 'payment reconciliation invalidates after a successful update');
+});

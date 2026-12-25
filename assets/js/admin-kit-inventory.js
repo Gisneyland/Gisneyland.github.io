@@ -60,6 +60,7 @@
           output.textContent = known;
           return;
         }
+        root.AdminRpcCache?.invalidate('get_reconciliation_overview');
         pending = null;
         output.textContent = '已登記。';
         onSuccess();
