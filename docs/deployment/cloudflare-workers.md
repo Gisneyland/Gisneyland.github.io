@@ -14,8 +14,8 @@ must expose filesystem paths as UTF-8. Workers Builds Preview sets `LANG` and
 this prevents Jekyll 4.3.4 from trying to transcode UTF-8 filename bytes from
 `ASCII-8BIT`.
 
-The repository lockfile was generated with Bundler 4.0.21, so install that exact
-Bundler version before installing gems:
+The repository lockfile was generated with Bundler 4.0.21. Workers Builds installs
+the locked gems automatically; the build command then invokes that exact Bundler:
 
 ```sh
 bundle _4.0.21_ exec jekyll build
