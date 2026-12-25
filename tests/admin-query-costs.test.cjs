@@ -22,3 +22,17 @@ test('reconciliation overview materializes one shared item scan', () => {
   assert.match(body, /perform public\.require_screening_document_admin\(\)/);
   assert.match(body, /security definer[\s\S]*set search_path = pg_catalog/i);
 });
+
+test('successful reconciliation mutations evict reads that raced with the write', () => {
+  const source = fs.readFileSync(path.join(__dirname, '../assets/js/admin-reconciliation.js'), 'utf8');
+  const callStart = source.indexOf('async function call(output, name, params, success)');
+  const callEnd = source.indexOf('\n  function overviewSection', callStart);
+  assert.ok(callStart >= 0 && callEnd > callStart, 'call() helper exists');
+  const body = source.slice(callStart, callEnd);
+  const rpcAwait = body.indexOf('const { data, error } = await');
+  const successfulEviction = body.indexOf('if (!error && root.AdminRpcCache && isMutation)');
+  assert.ok(rpcAwait >= 0, 'mutation RPC is awaited');
+  assert.ok(successfulEviction > rpcAwait, 'cache is evicted after the mutation settles');
+  assert.match(body.slice(successfulEviction), /invalidate\('get_reconciliation_overview'\)/);
+  assert.match(body, /const isMutation = !\['get_reconciliation_overview', 'list_reconciliation_items', 'suggest_cash_receipt_matches'\]/);
+});
