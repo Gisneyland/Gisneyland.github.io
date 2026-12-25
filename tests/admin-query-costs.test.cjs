@@ -106,6 +106,10 @@ test('cash, stock, POS, and payment mutations invalidate the reconciliation over
   assert.match(pos, /const invalidateOverview = \(\) => root\.AdminRpcCache\?\.invalidate\('get_reconciliation_overview'\)/);
   assert.ok((pos.match(/invalidateOverview\(\)/g) || []).length >= 5, 'all POS write paths invalidate the overview');
 
+  const center = fs.readFileSync(path.join(__dirname, '../assets/js/admin-resource-center.js'), 'utf8');
+  assert.ok((center.match(/AdminRpcCache\\?\\.invalidate\\('get_reconciliation_overview'\\)/g) || []).length >= 3,
+    'master-data writes invalidate the overview cache');
+
   const payments = fs.readFileSync(path.join(__dirname, '../assets/js/admin-response-payments.js'), 'utf8');
   const paymentWrite = payments.indexOf("functions.invoke('screening-payments'");
   const paymentInvalidation = payments.indexOf("AdminRpcCache?.invalidate('get_reconciliation_overview')", paymentWrite);
