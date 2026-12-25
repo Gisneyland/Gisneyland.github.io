@@ -7,18 +7,17 @@ Builds as the deployment pipeline.
 ## Build
 
 Workers Builds uses the Cloudflare build image (Ruby and Node.js are available).
-The `.ruby-version` file pins Ruby 3.3 to match the GitHub Actions build. This is
-important because the site includes legacy Chinese-named image files; Jekyll 4.3.4
-on Ruby 3.4.11 fails while decoding some of those filesystem paths. Keep the
-Cloudflare and GitHub build runtimes aligned until that compatibility issue is
-resolved independently.
+The `.ruby-version` file pins Ruby 3.3 to match the GitHub Actions build. The
+site contains legacy Chinese-named image files, and the Cloudflare build image
+must expose filesystem paths as UTF-8. Workers Builds Preview sets `LANG` and
+`LC_ALL` to `C.UTF-8` and checks `Encoding.find("filesystem")` before Jekyll runs;
+this prevents Jekyll 4.3.4 from trying to transcode UTF-8 filename bytes from
+`ASCII-8BIT`.
 
 The repository lockfile was generated with Bundler 4.0.21, so install that exact
 Bundler version before installing gems:
 
 ```sh
-gem install bundler -v 4.0.21 --no-document
-bundle _4.0.21_ install --jobs 4 --retry 3
 bundle _4.0.21_ exec jekyll build
 ```
 
