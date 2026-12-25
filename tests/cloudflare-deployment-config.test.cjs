@@ -42,5 +42,5 @@ test('Cloudflare hosting docs keep production cutover and domain redirects gated
   assert.ok(docs.includes('Encoding.find("filesystem")'));
   assert.match(docs, /Do not attach a production custom domain or change DNS/);
   assert.match(docs, /canonical hostname/);
-  assert.match(docs, /preserve the request path and query string/);
+  assert.match(docs, /preserve\\s+the request\\s+path and query string/);
 });
