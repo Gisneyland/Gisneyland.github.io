@@ -74,6 +74,7 @@ function fixture(admin = true, extraLots = [], options = {}) {
     ResourceCenterModel: require('../assets/js/resource-center-model.js'),
     StaffAccess: { canAccess: (_, permission) => permission === 'inventory.manage' }
   };
+  if (options.adminRpcCache) window.AdminRpcCache = options.adminRpcCache;
   vm.runInNewContext(fs.readFileSync('assets/js/admin-ui.js', 'utf8'), { window, document });
   vm.runInNewContext(fs.readFileSync('assets/js/admin-master-list.js', 'utf8'), { window, document });
   vm.runInNewContext(source, { window, document, setTimeout, clearTimeout, localStorage: { getItem: () => null, setItem() {} } });
@@ -106,6 +107,24 @@ const deferred = () => {
   const promise = new Promise(done => { resolve = done; });
   return { promise, resolve };
 };
+
+test('shared overview cache is invalidated when profile identity or access changes', () => {
+  const invalidations = [];
+  const { document } = fixture(true, [], {
+    adminRpcCache: {
+      invalidate: name => invalidations.push(name),
+      rpc: async () => ({ data: { center_health: [] }, error: null })
+    }
+  });
+  const initial = invalidations.length;
+  document.events['staff-profile-ready']({ detail: profile('user-b', 'staff') });
+  assert.equal(invalidations.length, initial + 1);
+  document.events['staff-profile-ready']({ detail: profile('user-b', 'staff') });
+  assert.equal(invalidations.length, initial + 1);
+  document.events['staff-profile-ready']({ detail: profile('user-c', 'administrator') });
+  assert.equal(invalidations.length, initial + 2);
+  assert.ok(invalidations.every(name => name === 'get_reconciliation_overview'));
+});
 
 test('stale loads cannot render after a profile change or sign out', async () => {
   const first = deferred();
