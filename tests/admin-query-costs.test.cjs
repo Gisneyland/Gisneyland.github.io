@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
+const vm = require('node:vm');
 
 const migration = fs.readFileSync(path.join(__dirname,
   '../supabase/migrations/202612230002_reconciliation_overview_single_scan.sql'), 'utf8');
@@ -23,16 +24,69 @@ test('reconciliation overview materializes one shared item scan', () => {
   assert.match(body, /security definer[\s\S]*set search_path = pg_catalog/i);
 });
 
-test('successful reconciliation mutations evict reads that raced with the write', () => {
+test('successful reconciliation mutations evict a concurrent stale cache refill', async () => {
   const source = fs.readFileSync(path.join(__dirname, '../assets/js/admin-reconciliation.js'), 'utf8');
   const callStart = source.indexOf('async function call(output, name, params, success)');
   const callEnd = source.indexOf('\n  function overviewSection', callStart);
   assert.ok(callStart >= 0 && callEnd > callStart, 'call() helper exists');
-  const body = source.slice(callStart, callEnd);
-  const rpcAwait = body.indexOf('const { data, error } = await');
-  const successfulEviction = body.indexOf('if (!error && root.AdminRpcCache && isMutation)');
-  assert.ok(rpcAwait >= 0, 'mutation RPC is awaited');
-  assert.ok(successfulEviction > rpcAwait, 'cache is evicted after the mutation settles');
-  assert.match(body.slice(successfulEviction), /invalidate\('get_reconciliation_overview'\)/);
-  assert.match(body, /const isMutation = !\['get_reconciliation_overview', 'list_reconciliation_items', 'suggest_cash_receipt_matches'\]/);
+
+  const events = [];
+  const store = new Map();
+  let reads = 0;
+  let startMutation;
+  let finishMutation;
+  const mutationStarted = new Promise(resolve => { startMutation = resolve; });
+  const mutationPending = new Promise(resolve => { finishMutation = resolve; });
+  let root;
+  const cache = {
+    invalidate(name) {
+      events.push(['invalidate', name]);
+      store.delete(name);
+    },
+    async rpc(name, params) {
+      if (store.has(name)) return { data: store.get(name), error: null };
+      const result = await root.questionnaireSupabase.rpc(name, params);
+      if (!result.error) store.set(name, result.data);
+      return result;
+    }
+  };
+  root = {
+    AdminRpcCache: cache,
+    AdminUI: { setStatus() {}, errorText: error => error.message },
+    questionnaireSupabase: {
+      rpc(name) {
+        if (name === 'set_reconciliation_resolution') {
+          events.push(['mutation-start']);
+          startMutation();
+          return mutationPending;
+        }
+        if (name === 'get_reconciliation_overview') {
+          events.push(['overview-read']);
+          return Promise.resolve({ data: { version: ++reads }, error: null });
+        }
+        throw new Error(`Unexpected RPC: ${name}`);
+      }
+    }
+  };
+
+  const call = vm.runInNewContext(`(${source.slice(callStart, callEnd)})`, {
+    root,
+    client: () => root.questionnaireSupabase,
+    errorText: error => root.AdminUI.errorText(error)
+  });
+  const mutation = call({}, 'set_reconciliation_resolution', {}, '已記錄。');
+  await mutationStarted;
+
+  const racedRead = await cache.rpc('get_reconciliation_overview', {});
+  assert.equal(racedRead.data.version, 1, 'the concurrent read repopulates the old overview');
+
+  finishMutation({ data: { ok: true }, error: null });
+  const result = await mutation;
+  assert.deepEqual(result.data, { ok: true });
+  assert.equal(events.filter(([type, name]) =>
+    type === 'invalidate' && name === 'get_reconciliation_overview').length, 2,
+  'one invalidation occurs before the write and one after it succeeds');
+
+  const freshRead = await cache.rpc('get_reconciliation_overview', {});
+  assert.equal(freshRead.data.version, 2, 'the next read must fetch fresh post-write data');
 });
