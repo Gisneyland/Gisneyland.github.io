@@ -22,8 +22,7 @@ the locked gems automatically; the build command then invokes that exact Bundler
 bundle _4.0.21_ exec jekyll build
 ```
 
-The output directory is `_site/`. The `package.json` name is intentionally
-`gisneyland-github-io`, matching the existing Cloudflare Worker.
+The output directory is `_site/`.
 
 ## Deploy and preview commands
 
@@ -36,6 +35,20 @@ The preview command must be configured only in Workers Builds' Preview settings.
 Production deployment must use the production command and the `main` branch only.
 Do not run a production deploy as part of PR validation.
 
+## Preview-only custom 404
+
+`cloudflare.config.ts` sets `worker.assets.notFoundHandling` to `404-page` only
+when the CLI evaluates the configuration for a Preview (`isPreview === true`).
+For non-Preview execution it remains `none`, so this change does not opt the
+production deployment into the custom 404 behavior. The Preview build installs
+its pinned `cf@1.4.0` package before running the safe Jekyll build, allowing the
+CLI to resolve `cf/config` when it deploys the prebuilt `_site/` directory.
+
+The repository's existing `404.html` is the branded Traditional Chinese page and
+retains its `noindex` and `sitemap: false` front matter. Acceptance requires a
+missing path to return HTTP 404 and render that page on the actual PR Preview URL;
+configuration and CI passing alone are not sufficient.
+
 ## Current migration safety
 
 - The existing public site and GitHub Pages configuration remain untouched during
@@ -44,12 +57,15 @@ Do not run a production deploy as part of PR validation.
   has passed the acceptance checks and a cutover has been explicitly approved.
 - Keep the Jekyll `url` value unchanged until the canonical domain is confirmed;
   this avoids prematurely changing canonical URLs, feeds, and sitemap output.
+- Cloudflare Workers Builds main auto-deployment is disabled during this parallel
+  Preview-only validation period.
 
 ## Future domain and redirect work
 
 Before configuring `gisneyland.org`, verify that the domain is registered to the
 site owner and that its Cloudflare zone is active. Decide the canonical hostname
-(apex or `www`) and the redirect source/target first. Redirect rules should preserve the request path and query string and use a permanent redirect only after the
+(apex or `www`) and the redirect source/target first. Redirect rules should preserve
+the request path and query string and use a permanent redirect only after the
 canonical destination is confirmed. Keep DNS and custom-domain changes separate
 from the Worker preview acceptance work.
 
