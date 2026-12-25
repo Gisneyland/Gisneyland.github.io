@@ -34,9 +34,9 @@ test('phase3: collectTodos reuses existing queries, permission-gated, failure-is
       calls.push(name);
       if (name === 'get_reconciliation_overview') {
         return { data: { open_items: { a: 2, b: 1 }, changed_items: 1,
-          kits: [{ pending_use: 5, available: 3 }, { pending_use: 0, available: 9 }] } };
+          kits: [{ pending_use: 5, available: 3 }, { pending_use: 0, available: 9 }],
+          center_health: [{ key: 'x', count: 3 }] } };
       }
-      if (name === 'get_center_health') return { data: [{ key: 'x', count: 3 }] };
       return { data: null, error: { code: 'XX' } };
     },
     from: table => ({
@@ -61,6 +61,24 @@ test('phase3: collectTodos reuses existing queries, permission-gated, failure-is
   const items = await window.AdminOnboarding.collectTodos(admin, () => 4);
   const byKey = Object.fromEntries(items.map(item => [item.key, item.count]));
   assert.deepEqual(byKey, { 'needs-code': 4, recon: 4, 'kit-shortage': 1, center: 3, deletion: 1 });
+  assert.equal(calls.filter(name => name === 'get_reconciliation_overview').length, 1);
+  assert.ok(!calls.includes('get_center_health'));
+
+  // Older Production RPC payloads remain compatible until the new migration is applied.
+  calls.length = 0;
+  window.AdminRpcCache.invalidate();
+  client.rpc = async name => {
+    calls.push(name);
+    if (name === 'get_reconciliation_overview') {
+      return { data: { open_items: {}, changed_items: 0, kits: [] }, error: null };
+    }
+    if (name === 'get_center_health') {
+      return { data: [{ key: 'legacy', count: 4 }], error: null };
+    }
+    return { data: null, error: { code: 'XX' } };
+  };
+  const legacy = await window.AdminOnboarding.collectTodos(admin, () => 4);
+  assert.equal(legacy.find(item => item.key === 'center')?.count, 4);
   assert.ok(calls.includes('get_reconciliation_overview'));
   assert.ok(calls.includes('get_center_health'));
 
@@ -72,6 +90,7 @@ test('phase3: collectTodos reuses existing queries, permission-gated, failure-is
   assert.equal(calls.length, 0);
 
   // A failing source drops only itself.
+  window.AdminRpcCache.invalidate();
   client.rpc = async () => { throw new Error('down'); };
   const partial = await window.AdminOnboarding.collectTodos(admin, () => 2);
   assert.ok(partial.some(item => item.key === 'needs-code'));
@@ -152,6 +171,30 @@ test('phase3: inventory doc records completion and pending decisions', () => {
   for (const word of ['第 3 期完成狀態', '財務合併子分頁', '志工合併', 'admin.js 拆分', 'CSS 拆分']) {
     assert.match(doc, new RegExp(word));
   }
+});
+
+test('admin RPC cache deduplicates concurrent reads and invalidates after writes', async () => {
+  let calls = 0;
+  const client = { rpc: async () => {
+    calls += 1;
+    await Promise.resolve();
+    return { data: { value: 1 }, error: null };
+  } };
+  const window = { questionnaireSupabase: client, AdminUI: { el: () => ({}) } };
+  const sandbox = { window, document: { addEventListener() {}, getElementById: () => null } };
+  vm.runInNewContext(onboarding, sandbox);
+
+  const [first, second] = await Promise.all([
+    window.AdminRpcCache.rpc('get_reconciliation_overview', {}),
+    window.AdminRpcCache.rpc('get_reconciliation_overview', {})
+  ]);
+  assert.deepEqual(first.data, { value: 1 });
+  assert.deepEqual(second.data, { value: 1 });
+  assert.equal(calls, 1);
+
+  window.AdminRpcCache.invalidate('get_reconciliation_overview');
+  await window.AdminRpcCache.rpc('get_reconciliation_overview', {});
+  assert.equal(calls, 2);
 });
 
 

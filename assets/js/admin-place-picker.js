@@ -5,8 +5,14 @@
     return String(value || '').normalize('NFKC').toLocaleLowerCase().replace(/[\s、，,。.-]/g, '');
   }
 
+  function isFiniteCoordinate(value) {
+    if (typeof value === 'number') return Number.isFinite(value);
+    if (typeof value !== 'string' || value.trim() === '') return false;
+    return Number.isFinite(Number(value));
+  }
+
   function validCoordinates(value) {
-    return Array.isArray(value) && value.length === 2 && value.every(item => Number.isFinite(Number(item)))
+    return Array.isArray(value) && value.length === 2 && value.every(isFiniteCoordinate)
       && Math.abs(Number(value[0])) <= 180 && Math.abs(Number(value[1])) <= 90;
   }
 
@@ -207,8 +213,8 @@
         const remote = features.map(feature => ({
           name: feature.properties?.name || query,
           label: root.AdminPlaceSearch.label(feature) || query,
-          coordinates: feature.geometry.coordinates.map(Number)
-        }));
+          coordinates: feature.geometry?.coordinates
+        })).filter(place => validCoordinates(place.coordinates));
         const places = [...local, ...remote].filter((place, index, all) =>
           all.findIndex(other => other.label === place.label) === index);
         ensureMap();

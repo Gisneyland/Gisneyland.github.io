@@ -74,7 +74,7 @@ hash（`#cash-ledger`、`#admin-panel-pos`、`#admin-tab-center`、
   按鈕可重新開啟。熟手不受打擾。
 - 待辦提醒彙總（後台頂部）：待填諮詢代碼（沿用篩檢分析快捷篩選筆數）、
   待對帳差異＋庫存警示（`get_reconciliation_overview`，管理員）、
-  總務健康問題（`get_center_health`，管理員）、待簽核刪除
+  總務健康問題（共用 `get_reconciliation_overview.center_health`，管理員）、待簽核刪除
   （`attendance_deletion_requests` pending 且非本人申請，staff.manage）、
   非管理員庫存警示（`screening_stock_lots` 可用量歸零種類，inventory.manage）。
   全部沿用現有查詢、無新後端；無權限不查不顯示，單一來源失敗只略過該項，

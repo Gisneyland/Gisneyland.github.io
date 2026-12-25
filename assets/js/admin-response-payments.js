@@ -264,7 +264,10 @@
             showStatus(orderStatus, '無法完成付款對帳，請稍後再查詢。', true);
             return;
           }
-          if (!['throttled', 'unstarted'].includes(result?.status)) onUpdated?.();
+          if (!['throttled', 'unstarted'].includes(result?.status)) {
+            window.AdminRpcCache?.invalidate('get_reconciliation_overview');
+            onUpdated?.();
+          }
           const { data: updated, error: readError } = await readOrder();
           if (!isCurrent()) return;
           if (readError || !updated) {

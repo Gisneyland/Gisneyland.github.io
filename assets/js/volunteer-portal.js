@@ -97,7 +97,7 @@
     return `負責：${slot.owner || '—'}${slot.leaders?.length ? `　組長：${slot.leaders.join('、')}` : ''}`;
   }
 
-  function slotCard(slot, db, reload, say, mode) {
+  function slotCard(slot, db, reload, say, mode, now = Date.now()) {
     const card = node('div', '', { className: 'vp-card', style: `--c:${slot.color}` });
     const head = node('div', '', { className: 'vp-row' });
     head.append(node('strong', `${slot.event}`), node('span', slot.group), node('span', model().formatRange(slot.starts_at, slot.ends_at)));
@@ -108,8 +108,8 @@
       head.append(state);
     }
     if (slot.my_hours != null) head.append(node('span', `${model().hours(slot.my_hours)} 小時`));
-    if (mode === 'mine' && model().attendanceAction(slot)) {
-      const out = model().attendanceAction(slot) === 'out';
+    if (mode === 'mine' && model().attendanceAction(slot, now)) {
+      const out = model().attendanceAction(slot, now) === 'out';
       const punch = chip(out ? 'logout' : 'login', out ? '簽退' : '簽到', { text: out ? '簽退' : '簽到', className: 'vp-chip on' });
       punch.addEventListener('click', async () => { const { error } = await db.rpc(out ? 'volunteer_check_out' : 'volunteer_check_in', { p_slot: slot.slot_id }); if (error) say(`✕ ${model().errorText(error)}`); else reload(); });
       head.append(punch);
@@ -219,15 +219,15 @@
       }), head];
     const section = (title, glyph, ...children) => { const el = node('section'); const h = node('h2'); h.append(icon(glyph), node('span', ` ${title}`)); el.append(h, ...children); return el; };
     out_.push(section(`${summary.data.name} 的成就`, 'military_tech', summaryView(summary.data)));
-    out_.push(section('我的任務', 'assignment', ...(upcoming.length ? upcoming.map(slot => slotCard(slot, db, reload, say, 'mine')) : [root.AdminUI.emptyState({
+    out_.push(section('我的任務', 'assignment', ...(upcoming.length ? upcoming.map(slot => slotCard(slot, db, reload, say, 'mine', now)) : [root.AdminUI.emptyState({
       message: '目前沒有排班。',
       hint: open.length ? '下方「可報名時段」有開放報名的時段。' : '目前也沒有開放報名的時段，之後再回來看看。'
     })])));
     out_.push(section('組別與注意事項', 'groups', ...(groups.data || []).map(group => groupCard(group, db, reload, say, invited.has(group.id)))));
-    out_.push(section('可報名時段', 'event_available', ...(open.length ? open.map(slot => slotCard(slot, db, reload, say, 'open')) : [root.AdminUI.emptyState({
+    out_.push(section('可報名時段', 'event_available', ...(open.length ? open.map(slot => slotCard(slot, db, reload, say, 'open', now)) : [root.AdminUI.emptyState({
       message: '目前沒有可報名時段。', hint: '管理員新增時段後會出現在這裡。'
     })])));
-    if (done.length) out_.push(section('服務紀錄', 'history', ...done.map(slot => slotCard(slot, db, reload, say, 'done'))));
+    if (done.length) out_.push(section('服務紀錄', 'history', ...done.map(slot => slotCard(slot, db, reload, say, 'done', now))));
     const managed = board.data?.groups || [];
     if (managed.length) {
       const body = node('div');

@@ -8,7 +8,7 @@ const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 
 test('asset hash manifest matches every css/js file (per-file cache busting)', () => {
   const { buildHashes, render } = require('../scripts/build-asset-hashes.cjs');
-  assert.equal(read('_data/asset_hashes.json'), render(buildHashes()),
+  assert.equal(render(buildHashes()), read('_data/asset_hashes.json'),
     'run: node scripts/build-asset-hashes.cjs');
   const hashes = JSON.parse(read('_data/asset_hashes.json'));
   assert.ok(Object.keys(hashes).length > 100);
@@ -101,7 +101,7 @@ test('skeleton/min-height CLS guards on news, calendar, commerce, screening', ()
 });
 
 test('images reserve aspect-ratio; srcset validated, never invented', () => {
-  assert.match(read('assets/css/commerce.css'), /\.commerce-image \{ aspect-ratio: 4 \/ 3; object-fit: contain;/);
+  assert.match(read('assets/css/commerce.css'), /\.commerce-image\s*\{[^}]*aspect-ratio:\s*4\s*\/\s*3;[^}]*object-fit:\s*contain;/s);
   assert.match(read('assets/js/public-commerce.js'), /decoding: 'async', width: 800, height: 600/);
   assert.match(read('assets/css/rich-content.css'), /\.rc-content img:not\(\[width\]\) \{ aspect-ratio: 4 \/ 3;/);
   const rich = read('assets/js/rich-content.js');
