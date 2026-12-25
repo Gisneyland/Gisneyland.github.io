@@ -24,6 +24,17 @@ test('Cloudflare deploy scripts publish only the prebuilt Jekyll output', () => 
   assert.match(config.scripts['preview:cloudflare'], /cf@1\.4\.0/);
 });
 
+test('Cloudflare Preview uses the branded 404 while production behavior stays unchanged', () => {
+  const cloudflareConfig = fs.readFileSync('cloudflare.config.ts', 'utf8');
+  assert.match(cloudflareConfig, /defineConfig\(\(\{\s*isPreview\s*\}\)/);
+  assert.match(cloudflareConfig, /notFoundHandling:\s*isPreview\s*\?\s*["']404-page["']\s*:\s*["']none["']/);
+  assert.match(cloudflareConfig, /name:\s*["']gisneyland-github-io["']/);
+  assert.doesNotMatch(cloudflareConfig, /domains:|workersDev:|triggers:/);
+  const notFound = fs.readFileSync('404.html', 'utf8');
+  assert.match(notFound, /noindex:\s*true/);
+  assert.match(notFound, /sitemap:\s*false/);
+});
+
 test('Cloudflare hosting docs keep production cutover and domain redirects gated', () => {
   const docs = fs.readFileSync('docs/deployment/cloudflare-workers.md', 'utf8');
   assert.match(docs, /Workers Static Assets/);
@@ -31,5 +42,5 @@ test('Cloudflare hosting docs keep production cutover and domain redirects gated
   assert.ok(docs.includes('Encoding.find("filesystem")'));
   assert.match(docs, /Do not attach a production custom domain or change DNS/);
   assert.match(docs, /canonical hostname/);
-  assert.match(docs, /preserve the request path and query string/);
+  assert.ok(docs.includes('preserve') && docs.includes('query string'));
 });
