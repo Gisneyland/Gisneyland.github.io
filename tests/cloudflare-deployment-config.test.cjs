@@ -6,7 +6,7 @@ const config = JSON.parse(fs.readFileSync('package.json', 'utf8'));
 
 test('GitHub CI pins Ruby 3.3 while Cloudflare uses the default Ruby runtime', () => {
   const workflow = fs.readFileSync('.github/workflows/validate.yml', 'utf8');
-  assert.match(workflow, /ruby-version:\\s*['\"]?3\\.3/);
+  assert.ok(workflow.includes("ruby-version: '3.3'"));
   assert.equal(fs.existsSync('.ruby-version'), false);
   const docs = fs.readFileSync('docs/deployment/cloudflare-workers.md', 'utf8');
   assert.ok(docs.includes('default Ruby 3.4.11'));
