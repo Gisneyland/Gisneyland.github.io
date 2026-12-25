@@ -356,11 +356,7 @@
     const { mount, data } = current;
     const items = data.items || [];
     const deferred = data.deferred || [];
-    if (!items.length && !deferred.length) {
-      mount.hidden = true;
-      mount.replaceChildren();
-      return;
-    }
+    updateQueueCount(items.length + deferred.length);
     const output = root.AdminUI.statusBanner(current.status.text, current.status.kind);
     output.hidden = !current.status.text;
     const card = node('section', '', { className: 'triage-card' });
@@ -429,6 +425,19 @@
     mount.hidden = false;
   }
 
+  function updateQueueCount(count, failed) {
+    const button = document.getElementById('admin-header-triage-open');
+    const badge = document.getElementById('admin-header-triage-count');
+    if (!button || !badge) return;
+    // Keep the entry available for the explicit empty state; profile approval gates access.
+    button.hidden = false;
+    badge.textContent = failed ? '!' : String(count || 0);
+    badge.hidden = !failed && !(count > 0);
+    button.setAttribute('aria-label', failed
+      ? '待處理佇列，載入失敗'
+      : (count > 0 ? '待處理佇列，' + count + ' 筆待處理' : '待處理佇列，目前沒有待處理項目'));
+  }
+
   async function load(mount, gen) {
     if (!client()) return;
     renderSkeleton(mount);
@@ -442,6 +451,7 @@
     if (gen !== generation) return;
     if (error || !data) {
       current = null;
+      updateQueueCount(0, true);
       renderLoadError(mount, error || new Error('empty triage_list result'),
         () => load(mount, gen));
       return;
@@ -455,11 +465,10 @@
   }
 
   document.addEventListener('DOMContentLoaded', () => {
-    const todos = document.getElementById('admin-todos');
-    if (!todos || !root.AdminUI) return;
-    const mount = node('section', '', { id: 'admin-triage', hidden: true });
-    mount.setAttribute('aria-label', '待處理佇列');
-    todos.after(mount);
+    const mount = document.getElementById('admin-triage');
+    const popover = document.getElementById('admin-triage-popover');
+    const trigger = document.getElementById('admin-header-triage-open');
+    if (!mount || !popover || !trigger || !root.AdminUI) return;
     document.addEventListener('staff-profile-ready', event => {
       const profile = event.detail;
       generation += 1;
@@ -469,8 +478,13 @@
         current = null;
         mount.hidden = true;
         mount.replaceChildren();
+        popover.hidden = true;
+        trigger.hidden = true;
+        const badge = document.getElementById('admin-header-triage-count');
+        if (badge) badge.hidden = true;
         return;
       }
+      trigger.hidden = false;
       load(mount, gen);
     });
     client()?.auth.onAuthStateChange(event => {
@@ -479,6 +493,10 @@
         current = null;
         mount.hidden = true;
         mount.replaceChildren();
+        popover.hidden = true;
+        trigger.hidden = true;
+        const badge = document.getElementById('admin-header-triage-count');
+        if (badge) badge.hidden = true;
       }
     });
   });

@@ -211,12 +211,20 @@ test('compact header toolbar: search stays available, actions and cards are on d
   assert.match(header, /id="admin-header-more-menu"[^>]*role="menu"[^>]*hidden/);
   assert.match(header, /id="admin-todo-indicator"[^>]*hidden/);
   assert.match(header, /id="admin-header-todos-open"/);
+  assert.match(header, /id="admin-header-triage-open"/);
+  assert.match(header, /id="admin-triage-popover"[^>]*hidden/);
+  assert.match(header, /id="admin-triage"[^>]*hidden/);
   assert.match(header, /id="admin-onboarding"[^>]*hidden/);
   assert.match(header, /id="admin-todos"[^>]*hidden/);
   assert.doesNotMatch(nav, /id="admin-onboarding"|id="admin-todos"/);
 
   assert.match(onboarding, /admin-todo-indicator/);
   assert.match(onboarding, /admin-header-todos-count/);
+  assert.match(onboarding, /admin-header-triage-open/);
+  assert.match(onboarding, /triagePopover/);
+  assert.match(onboarding, /triagePopover && !triagePopover.hidden/);
+  assert.match(onboarding, /positionTriagePopover/);
+  assert.match(onboarding, /aria-controls', 'admin-triage-popover'/);
   assert.match(onboarding, /aria-expanded/);
   assert.match(onboarding, /event.key !== 'Escape'/);
   assert.match(onboarding, /closeToolbar/);
@@ -231,6 +239,14 @@ test('compact header toolbar: search stays available, actions and cards are on d
   }
   assert.match(css, /:focus-visible/);
   assert.match(css, /@media \(max-width: 640px\)/);
+  assert.match(css, /Put the heading and toolbar on separate rows/);
+  assert.match(css, /position: fixed/);
+  assert.match(css, /#admin-triage-popover\s*\{\s*position:\s*fixed;/);
+  const triage = read('assets/js/admin-triage.js');
+  assert.match(triage, /document\.getElementById\('admin-triage'\)/);
+  assert.match(triage, /updateQueueCount\(items\.length \+ deferred\.length\)/);
+  assert.match(triage, /button\.hidden = false/);
+  assert.doesNotMatch(triage, /todos\.after\(mount\)/);
 });
 
 
@@ -238,4 +254,65 @@ test('global search renders result indices without assigning the read-only datas
   const search = read('assets/js/admin-global-search.js');
   assert.ok(search.includes('button.dataset.index = String(index)'));
   assert.ok(!search.includes('dataset: { index:'));
+});
+
+test('triage popover uses viewport coordinates on desktop and clamps to narrow viewports', () => {
+  const start = onboarding.indexOf('const positionTriagePopover = () => {');
+  const end = onboarding.indexOf('    if (triageButton && triagePopover)', start);
+  assert.ok(start >= 0 && end > start, 'positionTriagePopover implementation is present');
+  const implementation = onboarding.slice(start, end);
+
+  const position = (width, height, anchorRect) => {
+    const context = {
+      triagePopover: { hidden: false, style: {} },
+      triageButton: {},
+      moreButton: { getBoundingClientRect: () => anchorRect },
+      window: { innerWidth: width, innerHeight: height }
+    };
+    vm.runInNewContext(implementation + '\npositionTriagePopover();', context);
+    return context.triagePopover.style;
+  };
+
+  // Desktop: fixed popover coordinates must be viewport coordinates, not
+  // offsets relative to the header or its positioned ancestors.
+  const desktop = position(1280, 800, { right: 1200, bottom: 80 });
+  assert.equal(desktop.left, '656px');
+  assert.equal(desktop.top, '88px');
+  assert.equal(desktop.right, 'auto');
+
+  // Narrow viewport: keep the panel inside the 16px horizontal margin and
+  // leave at least 160px of usable vertical space.
+  const narrow = position(360, 700, { right: 350, bottom: 650 });
+  assert.equal(narrow.left, '16px');
+  assert.equal(narrow.top, '524px');
+  assert.equal(narrow.maxHeight, '160px');
+});
+
+test('triage queue keeps its entry visible for empty, populated and failed states', () => {
+  const triage = read('assets/js/admin-triage.js');
+  const start = triage.indexOf('function updateQueueCount(count, failed) {');
+  const end = triage.indexOf('  async function load', start);
+  assert.ok(start >= 0 && end > start, 'queue count updater is present');
+  const implementation = triage.slice(start, end);
+  const button = { hidden: true, attributes: {}, setAttribute(name, value) { this.attributes[name] = value; } };
+  const badge = { textContent: '', hidden: false };
+  const document = { getElementById(id) {
+    return id === 'admin-header-triage-open' ? button :
+      (id === 'admin-header-triage-count' ? badge : null);
+  } };
+  const context = { document };
+  vm.runInNewContext(implementation + '\nupdateQueueCount(0, false);', context);
+  assert.equal(button.hidden, false, 'empty queue remains reachable');
+  assert.equal(badge.hidden, true, 'zero count badge is hidden');
+  assert.equal(button.attributes['aria-label'], '待處理佇列，目前沒有待處理項目');
+
+  vm.runInNewContext(implementation + '\nupdateQueueCount(3, false);', context);
+  assert.equal(button.hidden, false);
+  assert.equal(badge.hidden, false);
+  assert.equal(badge.textContent, '3');
+
+  vm.runInNewContext(implementation + '\nupdateQueueCount(0, true);', context);
+  assert.equal(button.hidden, false, 'failed queue remains reachable for retry');
+  assert.equal(badge.hidden, false);
+  assert.equal(badge.textContent, '!');
 });
