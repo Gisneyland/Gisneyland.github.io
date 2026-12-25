@@ -154,6 +154,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const roleCell = document.createElement('td');
     const roleSelect = createSelect([['screener', '篩檢員'], ['administrator', '管理員']], profile.account_role);
+    roleSelect.disabled = activeProfile?.account_role !== 'administrator';
+    if (roleSelect.disabled) roleSelect.title = '僅管理員可調整帳號角色';
     roleCell.append(roleSelect);
     row.append(roleCell);
 
