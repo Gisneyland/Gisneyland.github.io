@@ -4,6 +4,10 @@ const fs = require('node:fs');
 
 const config = JSON.parse(fs.readFileSync('package.json', 'utf8'));
 
+test('Cloudflare and GitHub use the same Jekyll Ruby minor version', () => {
+  assert.equal(fs.readFileSync('.ruby-version', 'utf8').trim(), '3.3');
+});
+
 test('Cloudflare Worker name matches the existing account resource', () => {
   assert.equal(config.name, 'gisneyland-github-io');
 });
