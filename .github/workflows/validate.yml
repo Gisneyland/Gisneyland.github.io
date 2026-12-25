@@ -21,6 +21,11 @@ jobs:
           node-version: 22
       - name: Verify CDN integrity hashes
         run: node scripts/check-cdn-integrity.cjs
+      - name: Inspect asset hash manifest checkout
+        run: |
+          echo "HEAD=$(git rev-parse HEAD)"
+          grep -E 'admin-cash-ledger|admin-kit-inventory|admin-pos.js|admin-response-payments' _data/asset_hashes.json
+          git show HEAD:_data/asset_hashes.json | grep -E 'admin-cash-ledger|admin-kit-inventory|admin-pos.js|admin-response-payments'
       - name: Run unit tests
         run: node --test tests/*.test.cjs
       - name: Set up Ruby
