@@ -108,6 +108,18 @@ test('artifact scan detects binary, encoded, gzip, and brotli Supabase secrets',
   await assert.rejects(() => scanOutputDirectory(output, config), /brotli decoded/);
 });
 
+test('artifact scan rejects a symbolic-link output root', async t => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'vercel-preview-root-symlink-'));
+  const realOutput = path.join(root, 'real-output');
+  const output = path.join(root, '_site');
+  await fs.mkdir(realOutput, { recursive: true });
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  await fs.symlink(realOutput, output);
+  await assert.rejects(
+    () => scanOutputDirectory(output, readProductionConfig(productionSource)),
+    /not a real directory/);
+});
+
 test('artifact scan fails closed on malformed compressed assets', async t => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'vercel-preview-corrupt-'));
   const output = path.join(root, '_site');
