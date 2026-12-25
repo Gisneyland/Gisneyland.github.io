@@ -247,14 +247,8 @@
       }, { rootMargin: '400px 0px' });
       observer.observe(mapElement);
     }
-    // Countdowns are minute-granular; refresh labels without refetching,
-    // but never rebuild the DOM for a hidden tab. Returning to the tab
-    // renders immediately so labels are never a minute stale.
-    setInterval(() => {
-      if (!document.hidden) render();
-    }, 60000);
-    document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) render();
-    });
+    // Countdowns are minute-granular. Stop the ticker entirely while hidden;
+    // returning to the tab renders immediately and starts one fresh interval.
+    model.createVisibilityTicker(render, 60000, document, window);
   });
 })();

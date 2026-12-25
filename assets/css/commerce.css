@@ -3,7 +3,11 @@
 .commerce-rows { display: grid; grid-template-columns: auto 1fr; gap: 0.25rem 1rem; margin: 0.5rem 0; }
 .commerce-rows dt { color: var(--text-muted); }
 .commerce-rows dd { margin: 0; font-weight: 600; }
-.commerce-image { width: 100%; height: auto; border-radius: 0.5rem; display: block; }
+.commerce-image {
+  width: 100%; height: auto; aspect-ratio: 4 / 3;
+  object-fit: contain; background: var(--surface-muted);
+  border-radius: 0.5rem; display: block;
+}
 .commerce-category { color: var(--text-muted); margin: 0.25rem 0; }
 .commerce-price { font-weight: 700; color: var(--accent-strong); }
 .commerce-soldout { font-weight: 700; color: var(--text-muted); }
@@ -20,6 +24,5 @@
   .commerce-rows { grid-template-columns: 1fr; gap: 0; }
   .commerce-rows dd { margin-bottom: 0.5rem; }
 }
-/* 效能第二期工作包5：義賣圖固定比例保留空間（contain 不裁切），防 CLS。 */
-.commerce-image { aspect-ratio: 4 / 3; object-fit: contain; background: var(--surface-muted); }
+/* 預留圖片比例空間，避免圖片載入時造成版面位移（CLS）。 */
 #commerce-donation .skeleton-block, #commerce-charity .skeleton-block { min-height: 10rem; }

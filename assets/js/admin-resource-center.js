@@ -100,7 +100,14 @@
     const canEvents = isAdmin || root.StaffAccess.canAccess(profile, 'site_content.manage');
     const none = () => Promise.resolve({ data: [] });
     const fetchers = {
-      health: isAdmin ? () => db.rpc('get_center_health') : none,
+      health: isAdmin ? () => (root.AdminRpcCache
+        ? root.AdminRpcCache.rpc('get_reconciliation_overview', {}).then(result => {
+          if (result.error || !Array.isArray(result.data?.center_health)) {
+            return root.AdminRpcCache.rpc('get_center_health');
+          }
+          return { ...result, data: result.data.center_health };
+        })
+        : db.rpc('get_center_health')) : none,
       accounts: isAdmin ? () => db.from('finance_accounts').select('*').order('label') : none,
       codes: isAdmin ? () => db.from('accounting_codes').select('*').order('code') : none,
       categories: () => db.from('resource_categories').select('*').order('sort_order').order('label'),
@@ -205,6 +212,7 @@
     }
     function scheduleHealth() {
       if (!isAdmin) return;
+      root.AdminRpcCache?.invalidate('get_reconciliation_overview');
       clearTimeout(healthTimer);
       healthTimer = setTimeout(async () => {
         delete cache.health;
@@ -732,7 +740,10 @@
     });
     const refresh = node('button', '', { type: 'button', className: 'admin-button secondary' });
     refresh.append(icon('refresh'), node('span', '重新整理主檔'));
-    refresh.addEventListener('click', reload);
+    refresh.addEventListener('click', () => {
+      root.AdminRpcCache?.invalidate('get_reconciliation_overview');
+      reload();
+    });
     const footer = node('div', '', { className: 'rc-add' });
     footer.append(status, refresh);
     panel.replaceChildren(header, guide, top,
@@ -748,8 +759,18 @@
     if (!panel || !client()) return;
     let generation = 0;
     let panelProfileId = null;
+    let panelAccessKey = null;
     let authIdentity;
     const reset = profile => {
+      const accessKey = profile ? [
+        profile.user_id || '',
+        profile.account_role || '',
+        profile.approval_status || '',
+        profile.privacy_consent_at ? 'consented' : 'no-consent',
+        JSON.stringify(profile.permissions || {})
+      ].join(':') : null;
+      if (panelAccessKey !== accessKey) root.AdminRpcCache?.invalidate('get_reconciliation_overview');
+      panelAccessKey = accessKey;
       const identity = ++generation;
       panelProfileId = profile?.user_id || null;
       panel.replaceChildren();

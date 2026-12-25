@@ -30,12 +30,14 @@ jobs:
           ruby-version: '3.3'
       - name: Build Jekyll site
         run: bundle exec jekyll build
+      - name: Verify Preview isolation build and artifact scan
+        env:
+          VERCEL_ENV: preview
+        run: node scripts/vercel-preview-build.cjs
 
   supabase-migrations:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    env:
-      PGURL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -43,6 +45,11 @@ jobs:
         uses: supabase/setup-cli@v3
         with:
           version: v2.stable
+      - name: Select an available local Postgres port
+        run: |
+          port=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()')
+          sed -i "s/^port = 54322$/port = ${port}/" supabase/config.toml
+          echo "PGURL=postgresql://postgres:postgres@127.0.0.1:${port}/postgres" >> "$GITHUB_ENV"
       - name: Start local Supabase
         run: supabase start -x realtime,studio,imgproxy,edge-runtime,logflare,vector,mailpit,postgres-meta
       - name: Apply schema snapshot
@@ -55,6 +62,8 @@ jobs:
             echo "Applying $file"
             psql "$PGURL" -v ON_ERROR_STOP=1 -f "$file"
           done
+      - name: Check volunteer rules and attendance boundaries
+        run: psql "$PGURL" -v ON_ERROR_STOP=1 -f tests/supabase/volunteers.sql
       - name: Check RLS for batch import and delete
         run: psql "$PGURL" -v ON_ERROR_STOP=1 -f tests/supabase/response-batch.sql
       - name: Check security advisor migration
