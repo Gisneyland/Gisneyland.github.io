@@ -26,6 +26,8 @@ jobs:
           echo "HEAD=$(git rev-parse HEAD)"
           grep -E 'admin-cash-ledger|admin-kit-inventory|admin-pos.js|admin-response-payments' _data/asset_hashes.json
           git show HEAD:_data/asset_hashes.json | grep -E 'admin-cash-ledger|admin-kit-inventory|admin-pos.js|admin-response-payments'
+      - name: Isolate asset hash test
+        run: node --test tests/cache-pkg5.test.cjs
       - name: Run unit tests
         run: node --test tests/*.test.cjs
       - name: Set up Ruby
