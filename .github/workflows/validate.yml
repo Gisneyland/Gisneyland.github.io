@@ -26,6 +26,11 @@ jobs:
           echo "HEAD=$(git rev-parse HEAD)"
           grep -E 'admin-cash-ledger|admin-kit-inventory|admin-pos.js|admin-response-payments' _data/asset_hashes.json
           git show HEAD:_data/asset_hashes.json | grep -E 'admin-cash-ledger|admin-kit-inventory|admin-pos.js|admin-response-payments'
+          sha256sum assets/js/admin-cash-ledger.js assets/js/admin-kit-inventory.js assets/js/admin-pos.js assets/js/admin-response-payments.js
+          git show HEAD:assets/js/admin-cash-ledger.js | sha256sum
+          git show HEAD:assets/js/admin-kit-inventory.js | sha256sum
+          git show HEAD:assets/js/admin-pos.js | sha256sum
+          git show HEAD:assets/js/admin-response-payments.js | sha256sum
       - name: Isolate asset hash test
         run: node --test tests/cache-pkg5.test.cjs
       - name: Run unit tests

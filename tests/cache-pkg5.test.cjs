@@ -10,8 +10,10 @@ test('asset hash manifest matches every css/js file (per-file cache busting)', (
   const manifestPath = path.join(root, '_data/asset_hashes.json');
   console.log('ASSET HASH DEBUG', process.cwd(), root, fs.realpathSync(manifestPath), read('_data/asset_hashes.json').match(/admin-cash-ledger[^\\n]*/)?.[0]);
   const { buildHashes, render } = require('../scripts/build-asset-hashes.cjs');
-  assert.equal(read('_data/asset_hashes.json'), render(buildHashes()),
-    'run: node scripts/build-asset-hashes.cjs');
+  const actual = read('_data/asset_hashes.json');
+  const computed = render(buildHashes());
+  console.log('ASSET HASH ASSERT', actual.match(/admin-cash-ledger[^\\n]*/)?.[0], computed.match(/admin-cash-ledger[^\\n]*/)?.[0]);
+  assert.equal(actual, computed, 'run: node scripts/build-asset-hashes.cjs');
   const hashes = JSON.parse(read('_data/asset_hashes.json'));
   assert.ok(Object.keys(hashes).length > 100);
   for (const [file, hash] of Object.entries(hashes)) {
