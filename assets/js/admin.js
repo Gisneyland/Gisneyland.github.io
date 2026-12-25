@@ -929,7 +929,7 @@ document.addEventListener('DOMContentLoaded', () => {
     ctx.responseBatch?.setEnabled(canEditResponses);
     const canManageContent = isApproved && hasConsent && window.StaffAccess.canAccess(profile, 'site_content.manage');
     const canManageStaff = isApproved && hasConsent && window.StaffAccess.canAccess(profile, 'staff.manage');
-    const canReceiveCash = isApproved && hasConsent && ['administrator', 'screener'].includes(profile.account_role);
+    const canReceiveCash = isApproved && hasConsent && window.StaffAccess.canAccess(profile, 'accounting.cash.receive');
     // Permission expressions unchanged; finance/volunteer results now
     // hide subtabs, and the merged entry hides when all subtabs do.
     const subAccess = new Map([
