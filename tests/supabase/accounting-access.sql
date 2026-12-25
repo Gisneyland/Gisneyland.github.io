@@ -246,6 +246,9 @@ select pg_temp.expect_accounting_error(
 select pg_temp.accounting_actor('b1');
 select public.admin_update_staff_profile('00000000-0000-0000-0000-0000000000b3',
   'approved', 'screener', array['questionnaire.read', 'questionnaire.consultation', 'accounting.cash.receive'], 'accounting-b3');
+select pg_temp.accounting_actor('b1');
+select public.admin_update_staff_profile('00000000-0000-0000-0000-0000000000b3',
+  'approved', 'screener', array['questionnaire.read', 'questionnaire.consultation', 'accounting.cash.receive'], 'accounting-b3');
 select pg_temp.accounting_actor('b3');
 select pg_temp.expect_no_accounting_access();
 do $$
