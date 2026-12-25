@@ -20,8 +20,19 @@ test('Cloudflare deploy scripts publish only the prebuilt Jekyll output', () => 
   assert.equal(config.scripts['build:site'], 'bundle _4.0.21_ exec jekyll build');
   assert.equal(config.scripts['deploy:cloudflare'], 'npx --yes cf@1.4.0 deploy ./_site');
   assert.equal(config.scripts['preview:cloudflare'], 'npx --yes cf@1.4.0 previews deploy ./_site');
-  assert.match(config.scripts['deploy:cloudflare'], /cf@1\.4\.0/);
-  assert.match(config.scripts['preview:cloudflare'], /cf@1\.4\.0/);
+  assert.match(config.scripts['deploy:cloudflare'], /cf@1\\.4\\.0/);
+  assert.match(config.scripts['preview:cloudflare'], /cf@1\\.4\\.0/);
+});
+
+test('Cloudflare Preview uses the branded 404 while production behavior stays unchanged', () => {
+  const cloudflareConfig = fs.readFileSync('cloudflare.config.ts', 'utf8');
+  assert.match(cloudflareConfig, /defineConfig\\(\\(\\{\\s*isPreview\\s*\\}\\)/);
+  assert.match(cloudflareConfig, /notFoundHandling:\\s*isPreview\\s*\\?\\s*["']404-page["']\\s*:\\s*["']none["']/);
+  assert.match(cloudflareConfig, /name:\\s*["']gisneyland-github-io["']/);
+  assert.doesNotMatch(cloudflareConfig, /domains:|workersDev:|triggers:/);
+  const notFound = fs.readFileSync('404.html', 'utf8');
+  assert.match(notFound, /noindex:\\s*true/);
+  assert.match(notFound, /sitemap:\\s*false/);
 });
 
 test('Cloudflare hosting docs keep production cutover and domain redirects gated', () => {
