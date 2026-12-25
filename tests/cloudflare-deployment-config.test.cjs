@@ -1,0 +1,25 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+
+const config = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+
+test('Cloudflare Worker name matches the existing account resource', () => {
+  assert.equal(config.name, 'gisneyland-github-io');
+});
+
+test('Cloudflare deploy scripts publish only the prebuilt Jekyll output', () => {
+  assert.equal(config.scripts['build:site'], 'bundle _4.0.21_ exec jekyll build');
+  assert.equal(config.scripts['deploy:cloudflare'], 'npx --yes cf@1.4.0 deploy ./_site');
+  assert.equal(config.scripts['preview:cloudflare'], 'npx --yes cf@1.4.0 previews deploy ./_site');
+  assert.match(config.scripts['deploy:cloudflare'], /cf@1\.4\.0/);
+  assert.match(config.scripts['preview:cloudflare'], /cf@1\.4\.0/);
+});
+
+test('Cloudflare hosting docs keep production cutover and domain redirects gated', () => {
+  const docs = fs.readFileSync('docs/deployment/cloudflare-workers.md', 'utf8');
+  assert.match(docs, /Workers Static Assets/);
+  assert.match(docs, /Do not attach a production custom domain or change DNS/);
+  assert.match(docs, /canonical hostname/);
+  assert.match(docs, /preserve the request path and query string/);
+});
