@@ -23,6 +23,8 @@ test('Cloudflare deploy scripts publish only the prebuilt Jekyll output', () => 
 test('Cloudflare hosting docs keep production cutover and domain redirects gated', () => {
   const docs = fs.readFileSync('docs/deployment/cloudflare-workers.md', 'utf8');
   assert.match(docs, /Workers Static Assets/);
+  assert.match(docs, /C\\.UTF-8/);
+  assert.match(docs, /Encoding\.find\(\"filesystem\"\)/);
   assert.match(docs, /Do not attach a production custom domain or change DNS/);
   assert.match(docs, /canonical hostname/);
   assert.match(docs, /preserve the request path and query string/);
