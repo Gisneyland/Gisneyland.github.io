@@ -1295,6 +1295,14 @@ begin
   if not found then
     raise exception 'Account application not found';
   end if;
+  if target_role is distinct from current_profile.account_role
+      and not exists (
+        select 1 from public.admin_profiles as actor
+        where actor.user_id = auth.uid() and actor.account_role = 'administrator'
+          and actor.approval_status = 'approved' and actor.privacy_consent_at is not null
+      ) then
+    raise exception 'Only administrators can change account role';
+  end if;
   if target_status = 'approved' and current_profile.privacy_consent_at is null then
     raise exception 'Current privacy consent is required before approval';
   end if;
