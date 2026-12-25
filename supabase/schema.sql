@@ -845,7 +845,7 @@ returns void
 language plpgsql
 security definer
 set search_path = pg_catalog
-as $
+as $$
 declare
   actor uuid := auth.uid();
   staff_role text;
@@ -1201,7 +1201,7 @@ returns void
 language plpgsql
 security definer
 set search_path = pg_catalog, public
-as $
+as $$
 declare
   current_profile public.admin_profiles%rowtype;
   keeps_staff_access boolean;
@@ -1285,7 +1285,7 @@ begin
       updated_at = now()
   where user_id = target_user_id;
 end;
-$;
+$$;
 
 revoke all on function public.admin_update_staff_profile(uuid, text, text, text[], text) from public, anon;
 grant execute on function public.admin_update_staff_profile(uuid, text, text, text[], text) to authenticated;
@@ -1971,7 +1971,7 @@ commit;
   update public.cash_ledger_requests set event_id = new_event_id
     where actor_id = actor and request_id = p_request_id;
 end;
-$;
+$$;
 
 revoke all on function public.record_cash_ledger_event(text, text, integer, uuid)
   from public, anon, authenticated, service_role;
