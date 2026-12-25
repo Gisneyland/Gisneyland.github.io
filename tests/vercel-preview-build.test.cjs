@@ -3,6 +3,7 @@ const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
+const zlib = require('node:zlib');
 const {
   assertPreviewEnvironment,
   createBuildEnvironment,
@@ -86,6 +87,39 @@ test('artifact scan rejects the production URL, exact key, and publishable-key p
 
   await fs.writeFile(path.join(output, 'assets/js/leak.js'), "const token = 'sb_publishable_another_key_123456789';");
   await assert.rejects(() => scanOutputDirectory(output, config), /Supabase publishable key pattern/);
+});
+
+test('artifact scan detects binary, encoded, gzip, and brotli Supabase secrets', async t => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'vercel-preview-encoded-'));
+  const output = path.join(root, '_site');
+  await fs.mkdir(output, { recursive: true });
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const config = readProductionConfig(productionSource);
+  await fs.writeFile(path.join(output, 'binary.dat'), Buffer.concat([Buffer.from([0, 255, 1]), Buffer.from(config.key)]));
+  await assert.rejects(() => scanOutputDirectory(output, config), /production Supabase publishable\/anon key/);
+  await fs.rm(path.join(output, 'binary.dat'));
+  await fs.writeFile(path.join(output, 'encoded.js'), Buffer.from(Buffer.from(config.key).toString('base64')));
+  await assert.rejects(() => scanOutputDirectory(output, config), /production Supabase publishable\/anon key/);
+  await fs.rm(path.join(output, 'encoded.js'));
+  await fs.writeFile(path.join(output, 'bundle.js.gz'), zlib.gzipSync(Buffer.from(config.url)));
+  await assert.rejects(() => scanOutputDirectory(output, config), /gzip decoded/);
+  await fs.rm(path.join(output, 'bundle.js.gz'));
+  await fs.writeFile(path.join(output, 'bundle.js.br'), zlib.brotliCompressSync(Buffer.from(config.url)));
+  await assert.rejects(() => scanOutputDirectory(output, config), /brotli decoded/);
+});
+
+test('artifact scan rejects file and directory symbolic links', async t => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'vercel-preview-symlink-'));
+  const output = path.join(root, '_site');
+  const outside = path.join(root, 'outside.txt');
+  await fs.mkdir(output, { recursive: true });
+  await fs.writeFile(outside, 'no secret here');
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  await fs.symlink(outside, path.join(output, 'linked-file.txt'));
+  await assert.rejects(() => scanOutputDirectory(output, readProductionConfig(productionSource)), /symbolic link/);
+  await fs.rm(path.join(output, 'linked-file.txt'));
+  await fs.symlink(root, path.join(output, 'linked-directory'));
+  await assert.rejects(() => scanOutputDirectory(output, readProductionConfig(productionSource)), /symbolic link/);
 });
 
 test('artifact scan fails closed when the build output directory is missing', async t => {
