@@ -8,6 +8,7 @@
   const errorText = error => (/Insufficient stock/.test(error?.message || '') ? '庫存不足'
     : /Open your own shift/.test(error?.message || '') ? '請先開班'
     : root.AdminUI.errorText(error, { '23505': '已有進行中的班次', P0002: '找不到資料' }));
+  const invalidateOverview = () => root.AdminRpcCache?.invalidate('get_reconciliation_overview');
 
   async function load(panel, profile, isCurrent, reload, notice) {
     const db = client();
@@ -39,7 +40,7 @@
         if (!isCurrent()) return;
         const { error } = await db.rpc('pos_open_shift', { p_location: place.value.trim(), p_float: Math.trunc(float.valueAsNumber) || 0, p_content_id: event.value || null });
         if (!isCurrent()) return;
-        if (error) say(`✕ ${errorText(error)}`); else reload();
+        if (error) say(`✕ ${errorText(error)}`); else { invalidateOverview(); reload(); }
       });
       const openNote = node('p', '尚未開班。');
       openNote.append(root.AdminUI.help('「開班」是開始一個義賣班次：填攤位與零用金後才能結帳；收攤時清點現金再「結班」。', '開班與結班說明'));
@@ -129,6 +130,7 @@
           const { data, error } = await db.rpc('pos_checkout', args);
           if (!isCurrent()) return;
           if (error) { say(`✕ ${errorText(error)}`); return; }
+          invalidateOverview();
           const receipt = node('div', '', { className: 'pos-done pos-receipt' });
           receipt.append(node('div', `${data.receipt_no}`), node('b', money(data.total)), node('div', saleTender === 'cash' ? `找零 ${money(data.change)}` : model.TENDERS[saleTender].label));
           const print = node('button', '', { type: 'button', className: 'pos-chip', ariaLabel: '列印收據' });
@@ -165,6 +167,7 @@
       const { data, error } = await db.rpc('pos_close_shift', { p_shift: shiftId, p_counted: Math.trunc(counted.valueAsNumber) });
       if (!isCurrent()) return;
       if (error) { say(`✕ ${errorText(error)}`); return; }
+      invalidateOverview();
       const diff = model.variance(data.expected_cash, data.counted_cash);
       await reload(diff === 0 ? '✓ 帳實相符' : `⚠ 差額 ${diff > 0 ? '+' : ''}${money(diff)}`);
     });
@@ -184,7 +187,7 @@
             if (!isCurrent() || checkingOut) return;
             const { error } = await db.rpc('pos_void_sale', { p_sale: sale.id, p_reason: reason.value.trim() });
             if (!isCurrent()) return;
-            if (error) say(`✕ ${errorText(error)}`); else reload();
+            if (error) say(`✕ ${errorText(error)}`); else { invalidateOverview(); reload(); }
           });
           row.append(reason, button);
         }
@@ -224,7 +227,7 @@
         const delta = Math.trunc(qty.valueAsNumber);
         const { error } = await db.rpc('pos_restock', { p_item: pick.value, p_delta: delta, p_reason: delta > 0 ? 'restock' : 'adjust' });
         if (!isCurrent()) return;
-        if (error) say(`✕ ${errorText(error)}`); else reload();
+        if (error) say(`✕ ${errorText(error)}`); else { invalidateOverview(); reload(); }
       });
     }
     panel.replaceChildren(head, node('p', `${summary?.location || ''}`), guide, grid, done, bar, sales, restock, closeRow, status);

@@ -234,6 +234,7 @@ document.addEventListener('DOMContentLoaded', () => {
         show(status, message);
         return;
       }
+      window.AdminRpcCache?.invalidate('get_reconciliation_overview');
       pending = null;
       if (!isAdjustment) {
         entry.reset();
