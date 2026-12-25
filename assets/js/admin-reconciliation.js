@@ -9,7 +9,18 @@
 
   async function call(output, name, params, success) {
     root.AdminUI.setStatus(output, '處理中…');
-    const { data, error } = await client().rpc(name, params);
+    const isMutation = !['get_reconciliation_overview', 'list_reconciliation_items', 'suggest_cash_receipt_matches'].includes(name);
+    if (root.AdminRpcCache && isMutation) {
+      // Invalidate before the write so no warm result is reused while it runs.
+      root.AdminRpcCache.invalidate('get_reconciliation_overview');
+    }
+    const { data, error } = await (name === 'get_reconciliation_overview' && root.AdminRpcCache
+      ? root.AdminRpcCache.rpc(name, params) : client().rpc(name, params));
+    if (!error && root.AdminRpcCache && isMutation) {
+      // A concurrent read may have repopulated the cache with pre-write data.
+      // Evict again only after the mutation commits successfully.
+      root.AdminRpcCache.invalidate('get_reconciliation_overview');
+    }
     root.AdminUI.setStatus(output,
       error ? `未成功（${errorText(error)}）` : success || '',
       error ? 'error' : 'success');

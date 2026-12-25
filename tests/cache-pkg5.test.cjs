@@ -8,7 +8,7 @@ const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 
 test('asset hash manifest matches every css/js file (per-file cache busting)', () => {
   const { buildHashes, render } = require('../scripts/build-asset-hashes.cjs');
-  assert.equal(read('_data/asset_hashes.json'), render(buildHashes()),
+  assert.equal(render(buildHashes()), read('_data/asset_hashes.json'),
     'run: node scripts/build-asset-hashes.cjs');
   const hashes = JSON.parse(read('_data/asset_hashes.json'));
   assert.ok(Object.keys(hashes).length > 100);
