@@ -30,6 +30,10 @@ jobs:
           ruby-version: '3.3'
       - name: Build Jekyll site
         run: bundle exec jekyll build
+      - name: Verify Preview isolation build and artifact scan
+        env:
+          VERCEL_ENV: preview
+        run: node scripts/vercel-preview-build.cjs
 
   supabase-migrations:
     runs-on: ubuntu-latest
