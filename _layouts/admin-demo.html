@@ -158,7 +158,7 @@ const client={
  from:table=>new Query(table),
  async rpc(name,args={}){
   if(name==='accept_staff_privacy_notice'){const p=activeProfile();if(p){p.privacy_consent_at=new Date().toISOString();p.privacy_notice_version=args.notice_version;persist();}return {data:null,error:null};}
-  if(name==='admin_update_staff_profile'){const p=(db.admin_profiles||[]).find(x=>x.user_id===args.target_user_id);if(p){p.approval_status=args.target_status;p.account_role=args.target_role;p.permissions=args.target_permissions;p.screener_number=args.target_screener_number;persist();}return {data:null,error:null};}
+  if(name==='admin_update_staff_profile'){const actor=activeProfile(),p=(db.admin_profiles||[]).find(x=>x.user_id===args.target_user_id);if(p){const oldCash=Array.isArray(p.permissions)&&p.permissions.includes('accounting.cash.receive'),newCash=Array.isArray(args.target_permissions)&&args.target_permissions.includes('accounting.cash.receive');if(oldCash!==newCash&&actor?.account_role!=='administrator')return {data:null,error:{code:'42501',message:'Only administrators can change cash receive permission'}};p.approval_status=args.target_status;p.account_role=args.target_role;p.permissions=args.target_permissions;p.screener_number=args.target_screener_number;persist();}return {data:null,error:null};}
   if(name==='volunteer_my_summary'){
    const p=activeProfile(),v=(db.volunteer_profiles||[]).find(x=>x.user_id===p?.user_id);
    if(!v)return {data:null,error:{code:'42501',message:'Volunteer profile required'}};
