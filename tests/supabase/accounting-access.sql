@@ -98,7 +98,7 @@ $body$;
 set local role authenticated;
 select pg_temp.accounting_actor('b6');
 select pg_temp.expect_no_accounting_access();
--- A delegated staff manager can grant it without an administrator role.
+-- A delegated staff manager can update ordinary profile fields, but cannot grant cash access or change roles.
 select public.admin_update_staff_profile('00000000-0000-0000-0000-0000000000b2',
   'approved', 'screener', array['accounting.read'], 'accounting-b2');
 select pg_temp.expect_accounting_error(
