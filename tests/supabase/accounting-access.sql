@@ -101,6 +101,9 @@ select pg_temp.expect_no_accounting_access();
 -- A delegated staff manager can grant it without an administrator role.
 select public.admin_update_staff_profile('00000000-0000-0000-0000-0000000000b2',
   'approved', 'screener', array['accounting.read'], 'accounting-b2');
+select pg_temp.expect_accounting_error(
+  $select public.admin_update_staff_profile('00000000-0000-0000-0000-0000000000b2',
+    'approved', 'screener', array['accounting.read', 'accounting.cash.receive'], 'accounting-b2')$, 'P0001');
 
 select pg_temp.accounting_actor('b2');
 do $$
@@ -255,6 +258,8 @@ select pg_temp.accounting_actor('b4');
 select pg_temp.expect_no_accounting_access();
 select pg_temp.accounting_actor('b5');
 select pg_temp.expect_no_accounting_access();
+select pg_temp.expect_accounting_error(
+  $select public.record_cash_ledger_event('ACCT-NO-GRANT', 'receive', 10, gen_random_uuid())$, '42501');
 select pg_temp.accounting_actor('b7');
 select pg_temp.expect_no_accounting_access();
 
