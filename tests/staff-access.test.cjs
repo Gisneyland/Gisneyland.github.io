@@ -21,6 +21,8 @@ const approvedProfile = {
 test('only approved staff with recorded privacy consent receive assigned access', () => {
   assert.equal(canAccess(approvedProfile, 'questionnaire.read'), true);
   assert.equal(canAccess(approvedProfile, 'site_content.manage'), false);
+  assert.equal(canAccess(approvedProfile, 'accounting.cash.receive'), false);
+  assert.equal(canAccess({ ...approvedProfile, permissions: ['accounting.cash.receive'] }, 'accounting.cash.receive'), true);
   assert.equal(canAccess({ ...approvedProfile, approval_status: 'pending' }, 'questionnaire.read'), false);
   assert.equal(canAccess({ ...approvedProfile, privacy_consent_at: null }, 'questionnaire.read'), false);
 });
