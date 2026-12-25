@@ -77,3 +77,39 @@ jobs:
         run: psql "$PGURL" -v ON_ERROR_STOP=1 -f tests/supabase/screening-document-links.sql
       - name: Check accounting access after migrations
         run: psql "$PGURL" -v ON_ERROR_STOP=1 -f tests/supabase/accounting-access.sql
+
+  browser-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          bundler-cache: true
+          ruby-version: '3.3'
+      - name: Build Jekyll site
+        run: bundle exec jekyll build
+      - name: Install Playwright
+        run: npm install --prefix /tmp/playwright --no-audit --no-fund playwright@1.66.1
+      - name: Install Chromium
+        run: /tmp/playwright/node_modules/.bin/playwright install --with-deps chromium
+      - name: Serve built site
+        run: |
+          python3 -m http.server 4173 --directory _site >/tmp/gisneyland-browser-server.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:4173/admin/demo/ >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/gisneyland-browser-server.log
+          exit 1
+      - name: Verify Demo roles and triage toolbar at desktop and mobile widths
+        env:
+          PLAYWRIGHT_MODULE: /tmp/playwright/node_modules/playwright
+          BASE_URL: http://127.0.0.1:4173
+        run: node scripts/verify-admin-triage-browser.cjs
