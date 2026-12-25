@@ -4,6 +4,7 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
+const zlib = require('node:zlib');
 
 function assertPreviewEnvironment(env = process.env) {
   if (env.VERCEL_ENV !== 'preview') {
@@ -92,22 +93,39 @@ function createPreviewStub() {
 
 async function scanOutputDirectory(outputDir, productionConfig) {
   const findings = [];
+  const needles = [
+    { value: productionConfig.url, reason: 'production Supabase project URL' },
+    { value: productionConfig.key, reason: 'production Supabase publishable/anon key' }
+  ].filter(item => item.value).flatMap(item => [
+    { bytes: Buffer.from(item.value, 'utf8'), reason: item.reason },
+    { bytes: Buffer.from(encodeURIComponent(item.value), 'utf8'), reason: item.reason + ' (URL encoded)' },
+    { bytes: Buffer.from(Buffer.from(item.value, 'utf8').toString('base64'), 'utf8'), reason: item.reason + ' (base64 encoded)' },
+    { bytes: Buffer.from(Buffer.from(item.value, 'utf8').toString('base64url'), 'utf8'), reason: item.reason + ' (base64url encoded)' }
+  ]);
+  function inspectBuffer(content, relativePath) {
+    const reasons = [];
+    for (const needle of needles) if (needle.bytes.length && content.includes(needle.bytes)) reasons.push(needle.reason);
+    if (/sb_publishable_[A-Za-z0-9_-]{8,}/.test(content.toString('latin1'))) reasons.push('Supabase publishable key pattern');
+    if (reasons.length) findings.push({ file: relativePath, reasons });
+  }
   async function walk(directory) {
     const entries = await fs.readdir(directory, { withFileTypes: true });
     for (const entry of entries) {
       const filePath = path.join(directory, entry.name);
-      if (entry.isDirectory()) {
-        await walk(filePath);
-        continue;
-      }
+      const relativePath = path.relative(outputDir, filePath);
+      if (entry.isSymbolicLink()) throw new Error('Refusing to scan Preview artifact containing a symbolic link: ' + relativePath);
+      if (entry.isDirectory()) { await walk(filePath); continue; }
+      if (!entry.isFile()) throw new Error('Refusing to scan unsupported Preview artifact entry: ' + relativePath);
       const content = await fs.readFile(filePath);
-      const text = content.toString('utf8');
-      const reasons = [];
-      if (text.includes(productionConfig.url)) reasons.push('production Supabase project URL');
-      if (text.includes(productionConfig.key)) reasons.push('production Supabase publishable/anon key');
-      if (/sb_publishable_[A-Za-z0-9_-]{8,}/.test(text)) reasons.push('Supabase publishable key pattern');
-      if (reasons.length) findings.push({ file: path.relative(outputDir, filePath), reasons });
+      inspectBuffer(content, relativePath);
+      const extension = path.extname(entry.name).toLowerCase();
+      if (extension === '.gz' || extension === '.svgz') inspectBuffer(zlib.gunzipSync(content), relativePath + ' (gzip decoded)');
+      else if (extension === '.br') inspectBuffer(zlib.brotliDecompressSync(content), relativePath + ' (brotli decoded)');
     }
+  }
+  const outputStat = await fs.lstat(outputDir);
+  if (outputStat.isSymbolicLink() || !outputStat.isDirectory()) {
+    throw new Error('Refusing to scan Preview output path that is not a real directory: ' + outputDir);
   }
   await walk(outputDir);
   if (findings.length) {

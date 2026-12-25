@@ -34,13 +34,41 @@ select ('40000000-0000-0000-0000-00000000000' || s)::uuid,
   case when s = 1 and v = 2 then 'manual' else null end, now() + v * interval '1 second'
 from generate_series(1, 5) s cross join generate_series(2, 6) v;
 
-create function pg_temp.expect_state(expected text, action text) returns void language plpgsql as $$
+insert into public.volunteer_slots (id, group_id, content_id, starts_at, ends_at, needed)
+select fixture.id, '20000000-0000-0000-0000-000000000001',
+  '30000000-0000-0000-0000-000000000001', fixture.starts_at, fixture.ends_at, 1
+from (
+  select '40000000-0000-0000-0000-000000000006'::uuid as id,
+    clock_timestamp() + interval '30 minutes' as starts_at,
+    clock_timestamp() + interval '90 minutes' as ends_at
+  union all
+  select '40000000-0000-0000-0000-000000000007'::uuid,
+    clock_timestamp() - interval '1 second', clock_timestamp() + interval '1 hour'
+  union all
+  select '40000000-0000-0000-0000-000000000008'::uuid,
+    clock_timestamp() - interval '12 hours', clock_timestamp() - interval '11 hours'
+  union all
+  select '40000000-0000-0000-0000-000000000009'::uuid,
+    clock_timestamp() - interval '14 hours', clock_timestamp() - interval '13 hours'
+) as fixture;
+insert into public.volunteer_assignments (slot_id, volunteer_id, status, source, arrived_at)
+select fixture.slot_id, '10000000-0000-0000-0000-000000000002', 'confirmed', 'self',
+  case when fixture.slot_id = '40000000-0000-0000-0000-000000000006' then null else slot.starts_at end
+from (values
+  ('40000000-0000-0000-0000-000000000006'::uuid),
+  ('40000000-0000-0000-0000-000000000007'::uuid),
+  ('40000000-0000-0000-0000-000000000008'::uuid),
+  ('40000000-0000-0000-0000-000000000009'::uuid)
+) as fixture(slot_id)
+join public.volunteer_slots as slot on slot.id = fixture.slot_id;
+
+create function pg_temp.expect_state(expected text, action text) returns void language plpgsql as $volunteer_test$
 begin
   execute action;
   raise exception 'Expected SQLSTATE % for %', expected, action;
 exception when others then
   if sqlstate <> expected then raise; end if;
-end $$;
+end $volunteer_test$;
 
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"10000000-0000-0000-0000-000000000002","role":"authenticated"}', true);
@@ -55,6 +83,13 @@ update public.volunteer_groups set enabled = true where id = '20000000-0000-0000
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"10000000-0000-0000-0000-000000000002","role":"authenticated"}', true);
 select pg_temp.expect_state('22023', $$select public.volunteer_cancel('40000000-0000-0000-0000-000000000001')$$);
+-- An early check-in is valid, but check-out must wait until the shift starts.
+select public.volunteer_check_in('40000000-0000-0000-0000-000000000006');
+select pg_temp.expect_state('22023', $$select public.volunteer_check_out('40000000-0000-0000-0000-000000000006')$$);
+-- Once the shift has started, check-out works; the 12-hour grace remains open.
+select public.volunteer_check_out('40000000-0000-0000-0000-000000000007');
+select public.volunteer_check_out('40000000-0000-0000-0000-000000000008');
+select pg_temp.expect_state('22023', $$select public.volunteer_check_out('40000000-0000-0000-0000-000000000009')$$);
 select pg_temp.expect_state('42501', $$select public.volunteer_promote_waiter('40000000-0000-0000-0000-000000000003')$$);
 select pg_temp.expect_state('42501', $$select public.volunteer_assign('40000000-0000-0000-0000-000000000004','10000000-0000-0000-0000-000000000002','cancelled')$$);
 select pg_temp.expect_state('42501', $$select public.volunteer_record_hours('40000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000002',1)$$);
@@ -139,6 +174,16 @@ end $$;
 reset role;
 do $$
 begin
+  if (select departed_at is not null from public.volunteer_assignments
+      where slot_id = '40000000-0000-0000-0000-000000000007') is not true
+    or (select departed_at is not null from public.volunteer_assignments
+      where slot_id = '40000000-0000-0000-0000-000000000008') is not true
+    or (select departed_at from public.volunteer_assignments
+      where slot_id = '40000000-0000-0000-0000-000000000006') is not null
+    or (select departed_at from public.volunteer_assignments
+      where slot_id = '40000000-0000-0000-0000-000000000009') is not null then
+    raise exception 'Checkout boundary or grace window did not preserve expected assignment states';
+  end if;
   if not exists (select 1 from public.volunteer_assignments
     where slot_id = '40000000-0000-0000-0000-000000000001' and volunteer_id = '10000000-0000-0000-0000-000000000002'
       and status = 'confirmed' and hours = 1 and hours_source = 'manual') then

@@ -174,7 +174,7 @@ function latestTimestamp(...values: Array<string | null | undefined>) {
 
 // Planned slots from approved screeners, with public cancellations and time changes applied.
 // Profiles and slot changes load concurrently, and screener preferences come
-// from one paged listUsers call instead of a getUserById per profile: the
+// from bounded, paged listUsers responses instead of a getUserById per profile: the
 // per-user Auth lookups made this feed take 5-9s, which timed out on phones.
 async function loadOutreach(client: ReturnType<typeof createClient>, today: string, announceUntil: string) {
   const loadChanges = async () => {
@@ -203,13 +203,18 @@ async function loadOutreach(client: ReturnType<typeof createClient>, today: stri
   ]));
   const wanted = new Set(profiles.map(profile => profile.user_id));
   const preferencesById = new Map<string, unknown>();
-  for (let page = 1; preferencesById.size < wanted.size; page += 1) {
-    const { data, error } = await client.auth.admin.listUsers({ page, perPage: 1000 });
+  // Keep each Auth response small enough to avoid gateway timeouts.
+  // A hard page ceiling makes an unexpectedly huge tenant fail closed rather
+  // than consuming unbounded Edge Function time.
+  const authPageSize = 100;
+  const maxAuthPages = 100;
+  for (let page = 1; page <= maxAuthPages && preferencesById.size < wanted.size; page += 1) {
+    const { data, error } = await client.auth.admin.listUsers({ page, perPage: authPageSize });
     if (error || !data?.users) return null;
     for (const user of data.users) {
       if (wanted.has(user.id)) preferencesById.set(user.id, user.user_metadata?.screening_preferences || null);
     }
-    if (data.users.length < 1000) break;
+    if (data.users.length < authPageSize) break;
   }
   if (preferencesById.size < wanted.size) return null;
   const preferences = [...preferencesById.values()].filter(Boolean);

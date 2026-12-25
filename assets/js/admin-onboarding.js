@@ -6,6 +6,41 @@
   // read queries the panels themselves use. No new backend, no writes.
   // Any source failing just drops that item; the dashboard never blocks.
   const KEY = 'admin-onboarding-dismissed-v1';
+  // Share expensive read RPCs between the dashboard reminders and their panels.
+  // Cache only successful results briefly; concurrent callers share one promise.
+  const RPC_CACHE_TTL = 15000;
+  const rpcCache = new Map();
+  function cachedRpc(client, name, params = {}) {
+    const key = name + ':' + JSON.stringify(params);
+    const existing = rpcCache.get(key);
+    if (existing && (!existing.settled || Date.now() - existing.at < RPC_CACHE_TTL)) return existing.promise;
+    const entry = { at: Date.now(), settled: false, promise: null };
+    const promise = Promise.resolve().then(() => client.rpc(name, params)).then(result => {
+      if (result?.error) rpcCache.delete(key);
+      else {
+        entry.settled = true;
+        entry.at = Date.now();
+      }
+      return result;
+    }).catch(error => {
+      rpcCache.delete(key);
+      throw error;
+    });
+    entry.promise = promise;
+    rpcCache.set(key, entry);
+    return promise;
+  }
+  root.AdminRpcCache = Object.freeze({
+    rpc(name, params = {}) {
+      const client = root.questionnaireSupabase;
+      return client ? cachedRpc(client, name, params)
+        : Promise.resolve({ data: null, error: new Error('Supabase client unavailable') });
+    },
+    invalidate(name) {
+      if (!name) { rpcCache.clear(); return; }
+      for (const key of rpcCache.keys()) if (key.startsWith(name + ':')) rpcCache.delete(key);
+    }
+  });
   const GROUPS = [
     ['篩檢業務', '篩檢分析、試劑庫存、簽到與文件'],
     ['內容活動', '新聞與活動的建立與上下架'],
@@ -144,7 +179,7 @@
     // 待對帳差異 + 庫存警示（管理員）：差異與月結總覽同一支 RPC。
     if (isAdmin && client) {
       jobs.push(safe('reconciliation', async () => {
-        const { data, error } = await client.rpc('get_reconciliation_overview', {});
+        const { data, error } = await root.AdminRpcCache.rpc('get_reconciliation_overview', {});
         if (error || !data) return null;
         const open = Object.values(data.open_items || {})
           .reduce((sum, count) => sum + (Number(count) || 0), 0);
@@ -159,13 +194,19 @@
             tab: 'admin-tab-reconciliation', target: 'reconciliation-overview' }
         ];
       }));
-      // 總務健康問題：總務主檔健康卡同一支 RPC。
+      // 總務健康問題：與對帳總覽共用同一份計算結果，避免重複掃描。
       jobs.push(safe('center-health', async () => {
-        const { data, error } = await client.rpc('get_center_health');
-        if (error || !data) return null;
+        const overview = await root.AdminRpcCache.rpc('get_reconciliation_overview', {});
+        let rows = overview.data?.center_health;
+        // 舊版 Production RPC 尚未回傳 center_health 時，沿用原健康檢查 RPC。
+        if (overview.error || !Array.isArray(rows)) {
+          const fallback = await root.AdminRpcCache.rpc('get_center_health');
+          if (fallback.error || !fallback.data) return null;
+          rows = fallback.data;
+        }
         const cards = root.ResourceCenterModel
-          ? root.ResourceCenterModel.cards(data)
-          : (data || []).map(row => ({ count: Number(row.count) || 0 }));
+          ? root.ResourceCenterModel.cards(rows)
+          : (rows || []).map(row => ({ count: Number(row.count) || 0 }));
         return { key: 'center', label: '總務健康問題',
           count: cards.reduce((sum, card) => sum + (Number(card.count) || 0), 0),
           tab: 'admin-tab-center', target: 'rc-health' };
@@ -333,7 +374,7 @@
     });
     root.questionnaireSupabase?.auth?.onAuthStateChange(event => {
       if (event === 'SIGNED_OUT') {
-        profile = null; generation += 1; todoItems = [];
+        profile = null; generation += 1; todoItems = []; root.AdminRpcCache.invalidate();
         closeToolbar();
         guideMount.replaceChildren();
         todoMount.replaceChildren();
