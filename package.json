@@ -1,0 +1,9 @@
+{
+  "name": "gisneyland-github-io",
+  "private": true,
+  "scripts": {
+    "build:site": "bundle _4.0.21_ exec jekyll build",
+    "deploy:cloudflare": "npx --yes cf@1.4.0 deploy ./_site",
+    "preview:cloudflare": "npx --yes cf@1.4.0 previews deploy ./_site"
+  }
+}
