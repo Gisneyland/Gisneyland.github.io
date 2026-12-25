@@ -93,6 +93,7 @@ test('successful reconciliation mutations evict a concurrent stale cache refill'
 
 test('cash, stock, POS, and payment mutations invalidate the reconciliation overview cache', () => {
   // The overview combines these ledgers with master-data health, so every successful write must evict it.
+  // Keep this validation attached to the refreshed main base after branch synchronization.
   const cash = fs.readFileSync(path.join(__dirname, '../assets/js/admin-cash-ledger.js'), 'utf8');
   const cashWrite = cash.indexOf("await client.rpc('record_cash_ledger_event'");
   const cashInvalidation = cash.indexOf("AdminRpcCache?.invalidate('get_reconciliation_overview')", cashWrite);
