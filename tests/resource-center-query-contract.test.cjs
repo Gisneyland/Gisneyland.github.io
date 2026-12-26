@@ -51,27 +51,37 @@ test('resource center projections reference columns present in the migration his
 
   function columnsFor(table) {
     const columns = new Set();
-    const createPattern = new RegExp(
-      `create\\s+table(?:\\s+if\\s+not\\s+exists)?\\s+public\\.${table}\\s*\\(([\\s\\S]*?)\\n\\);`,
-      'gi'
-    );
-    for (const match of migrationSql.matchAll(createPattern)) {
-      for (const line of match[1].split('\n')) {
-        const column = line.match(/^\\s*([a-z][a-z0-9_]*)\\s+/i);
+    const createNeedles = [
+      `create table if not exists public.${table} (`,
+      `create table public.${table} (`
+    ];
+    let createStart = -1;
+    for (const needle of createNeedles) {
+      createStart = migrationSql.toLowerCase().indexOf(needle);
+      if (createStart >= 0) break;
+    }
+    if (createStart >= 0) {
+      const createEnd = migrationSql.indexOf('\n);', createStart);
+      assert.ok(createEnd > createStart, `migration CREATE TABLE block for ${table} closes`);
+      const definition = migrationSql.slice(createStart, createEnd);
+      for (const line of definition.split('\n').slice(1)) {
+        const column = line.trim().match(/^([a-z][a-z0-9_]*)\s+/i);
         if (column && !['constraint', 'primary', 'foreign', 'unique', 'check', 'exclude'].includes(column[1].toLowerCase())) {
           columns.add(column[1].toLowerCase());
         }
       }
     }
 
-    const alterPattern = new RegExp(
-      `alter\\s+table\\s+(?:only\\s+)?public\\.${table}\\b([\\s\\S]*?);`,
-      'gi'
-    );
-    for (const match of migrationSql.matchAll(alterPattern)) {
-      for (const added of match[1].matchAll(/add\\s+column(?:\\s+if\\s+not\\s+exists)?\\s+([a-z][a-z0-9_]*)/gi)) {
+    const alterNeedle = `alter table public.${table}`;
+    let offset = 0;
+    while ((offset = migrationSql.toLowerCase().indexOf(alterNeedle, offset)) >= 0) {
+      const statementEnd = migrationSql.indexOf(';', offset);
+      if (statementEnd < 0) break;
+      const statement = migrationSql.slice(offset, statementEnd);
+      for (const added of statement.matchAll(/add\s+column(?:\s+if\s+not\s+exists)?\s+([a-z][a-z0-9_]*)/gi)) {
         columns.add(added[1].toLowerCase());
       }
+      offset = statementEnd + 1;
     }
     return columns;
   }
