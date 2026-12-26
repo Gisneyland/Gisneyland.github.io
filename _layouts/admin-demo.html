@@ -39,6 +39,7 @@
   <link rel="stylesheet" href="{% include asset-url.html path='/assets/css/rich-content.css' %}">
 </head>
 <body class="admin-body">
+  <aside id="preview-safety-banner" role="status" aria-live="polite" style="position:relative;z-index:2147483647;padding:12px 16px;background:#fff3cd;color:#664d03;border-bottom:1px solid #ffecb5;font:600 14px/1.5 sans-serif;text-align:center">示範環境：此頁僅使用瀏覽器本機假資料；工作人員登入、資料寫入、問卷送出與付款均不會連接正式服務。</aside>
   <a class="skip-link" href="#main-content">跳到主要內容</a>
   <main id="main-content" class="admin-main" tabindex="-1">
     {{ content }}
