@@ -16,8 +16,8 @@ const baseUrl = (process.env.BASE_URL || 'http://127.0.0.1:4173').replace(/\/$/,
   page.on('pageerror', error => pageErrors.push(error.message));
   page.on('request', request => {
     const url = request.url();
-    if (/\\.supabase\\.co|supabase\\.in/i.test(url)) supabaseRequests.push(url);
-    if (/\\/functions\\/v1\\/|linepay|ecpay|newebpay|stripe\\.com|paypal\\.com/i.test(url)) forbiddenRequests.push(url);
+    if (url.includes('.supabase.co') || url.includes('supabase.in')) supabaseRequests.push(url);
+    if (/\/functions\/v1\/|linepay|ecpay|newebpay|stripe\.com|paypal\.com/i.test(url)) forbiddenRequests.push(url);
   });
 
   try {
@@ -44,8 +44,8 @@ const baseUrl = (process.env.BASE_URL || 'http://127.0.0.1:4173').replace(/\/$/,
         assert.ok(geometry.documentWidth <= width && geometry.bodyWidth <= width,
           route + ' must not overflow at ' + width + 'px: ' + JSON.stringify(geometry));
         const brokenLocalImages = await page.locator('img').evaluateAll(images => images
-          .filter(image => image.complete && image.naturalWidth === 0 &&
-            (!image.currentSrc || new URL(image.currentSrc, location.href).origin === location.origin))
+          .filter(image => image.complete && image.naturalWidth === 0 && image.getAttribute('src') &&
+            new URL(image.currentSrc || image.src, location.href).origin === location.origin)
           .map(image => image.currentSrc || image.src));
         assert.deepEqual(brokenLocalImages, [], route + ' has broken same-origin images');
         publicRouteResults.push({ route, width, status: response.status(), title: await page.title(), ...geometry });
