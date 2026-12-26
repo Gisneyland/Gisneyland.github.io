@@ -157,8 +157,9 @@ const baseUrl = (process.env.BASE_URL || 'http://127.0.0.1:4173').replace(/\/$/,
 
     await page.locator('#demo-role').selectOption('finance');
     await page.waitForFunction(() => document.querySelector('#demo-mode-status')?.textContent.includes('已核准'));
-    assert.equal(await staffSubtab.isVisible(), false,
-      'Accounting-only screener cannot open staff permission management');
+    await staffSubtab.click();
+    assert.equal(await staffDisclosure.isVisible(), false,
+      'Accounting-only screener may see the read-only settings area but not staff management controls');
     const deniedGrant = await page.evaluate(async () => {
       const { error } = await window.questionnaireSupabase.rpc('admin_update_staff_profile', {
         target_user_id: 'demo-content',
