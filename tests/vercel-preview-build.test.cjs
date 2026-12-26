@@ -3,6 +3,7 @@ const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
+const { spawnSync } = require('node:child_process');
 const zlib = require('node:zlib');
 const {
   assertPreviewEnvironment,
@@ -183,4 +184,45 @@ test('browser smoke job serves an isolated Preview build, never a production-con
   assert.match(browserJob.slice(Math.max(0, previewBuild - 120), previewBuild), /VERCEL_ENV: preview/);
   assert.doesNotMatch(browserJob.slice(0, serve), /bundle exec jekyll build/,
     'browser smoke must not serve an unguarded production-config build');
+});
+
+test('a failed Preview Jekyll build restores the original Supabase config', async t => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'vercel-preview-restore-'));
+  const scripts = path.join(root, 'scripts');
+  const assets = path.join(root, 'assets/js');
+  const bin = path.join(root, 'bin');
+  await Promise.all([
+    fs.mkdir(scripts, { recursive: true }),
+    fs.mkdir(assets, { recursive: true }),
+    fs.mkdir(bin, { recursive: true })
+  ]);
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+
+  const buildScript = await fs.readFile(path.join(__dirname, '..', 'scripts/vercel-preview-build.cjs'), 'utf8');
+  const configPath = path.join(assets, 'supabase-config.js');
+  await fs.writeFile(path.join(scripts, 'vercel-preview-build.cjs'), buildScript);
+  await fs.writeFile(configPath, productionSource);
+
+  const fakeBundle = path.join(bin, 'bundle');
+  await fs.writeFile(fakeBundle, [
+    '#!/bin/sh',
+    'if [ "$1" = "exec" ] && [ "$2" = "ruby" ]; then printf "UTF-8\\tUTF-8\\n"; exit 0; fi',
+    'if [ "$1" = "exec" ] && [ "$2" = "jekyll" ]; then echo "synthetic Jekyll failure" >&2; exit 23; fi',
+    'exit 97'
+  ].join('\n') + '\n', { mode: 0o755 });
+
+  const result = spawnSync(process.execPath, [path.join(scripts, 'vercel-preview-build.cjs')], {
+    cwd: root,
+    env: {
+      ...process.env,
+      VERCEL_ENV: 'preview',
+      PATH: bin + path.delimiter + process.env.PATH
+    },
+    encoding: 'utf8'
+  });
+
+  assert.notEqual(result.status, 0, 'synthetic Jekyll failure should fail the Preview build');
+  assert.match(result.stderr, /Jekyll build failed with status 23/);
+  assert.equal(await fs.readFile(configPath, 'utf8'), productionSource,
+    'the original production config must be restored after a failed Preview build');
 });
