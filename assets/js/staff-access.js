@@ -5,6 +5,7 @@
     { key: 'site_content.manage', label: '管理網站內容與行事曆' },
     { key: 'inventory.manage', label: '管理試劑庫存與採購單據' },
     { key: 'accounting.read', label: '查看會計資料與查證付款（不含篩檢資料）' },
+    { key: 'accounting.cash.receive', label: '登記篩檢者現金捐款（由管理員個別授權）' },
     { key: 'staff.manage', label: '管理工作人員帳號與權限' }
   ]);
 

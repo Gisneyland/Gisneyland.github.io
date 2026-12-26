@@ -47,7 +47,7 @@
 (function(){
 'use strict';
 const KEY='gisneyland-admin-demo-data-v3',SESSION='gisneyland-admin-demo-session-v3';
-const permissions=['questionnaire.read','questionnaire.consultation','site_content.manage','inventory.manage','accounting.read','staff.manage'];
+const permissions=['questionnaire.read','questionnaire.consultation','site_content.manage','inventory.manage','accounting.read','accounting.cash.receive','staff.manage'];
 const profiles={
  administrator:{user_id:'demo-admin',email:'admin@example.test',nickname:'Demo 管理員',full_name:'測試管理員',approval_status:'approved',account_role:'administrator',permissions,privacy_consent_at:'2026-12-01T00:00:00Z',privacy_notice_version:'staff-privacy-2026-10-v1',screener_number:'DEMO-001'},
  content:{user_id:'demo-content',email:'content@example.test',nickname:'Demo 內容管理員',approval_status:'approved',account_role:'screener',permissions:['site_content.manage'],privacy_consent_at:'2026-12-01T00:00:00Z',screener_number:'DEMO-002'},
@@ -158,7 +158,7 @@ const client={
  from:table=>new Query(table),
  async rpc(name,args={}){
   if(name==='accept_staff_privacy_notice'){const p=activeProfile();if(p){p.privacy_consent_at=new Date().toISOString();p.privacy_notice_version=args.notice_version;persist();}return {data:null,error:null};}
-  if(name==='admin_update_staff_profile'){const p=(db.admin_profiles||[]).find(x=>x.user_id===args.target_user_id);if(p){p.approval_status=args.target_status;p.account_role=args.target_role;p.permissions=args.target_permissions;p.screener_number=args.target_screener_number;persist();}return {data:null,error:null};}
+  if(name==='admin_update_staff_profile'){const actor=activeProfile(),p=(db.admin_profiles||[]).find(x=>x.user_id===args.target_user_id);if(p){const oldCash=Array.isArray(p.permissions)&&p.permissions.includes('accounting.cash.receive'),newCash=Array.isArray(args.target_permissions)&&args.target_permissions.includes('accounting.cash.receive');if(oldCash!==newCash&&actor?.account_role!=='administrator')return {data:null,error:{code:'42501',message:'Only administrators can change cash receive permission'}};p.approval_status=args.target_status;p.account_role=args.target_role;p.permissions=args.target_permissions;p.screener_number=args.target_screener_number;persist();}return {data:null,error:null};}
   if(name==='volunteer_my_summary'){
    const p=activeProfile(),v=(db.volunteer_profiles||[]).find(x=>x.user_id===p?.user_id);
    if(!v)return {data:null,error:{code:'42501',message:'Volunteer profile required'}};
@@ -202,6 +202,7 @@ const client={
    const p=activeProfile(),receipt=String(args.p_receipt||'').trim().toUpperCase(),action=args.p_action,amount=args.p_amount,requestId=args.p_request_id;
    const has=(permission)=>p&&(p.account_role==='administrator'||(p.account_role==='screener'&&Array.isArray(p.permissions)&&p.permissions.includes(permission)));
    if(!p||p.approval_status!=='approved'||!p.privacy_consent_at||!['administrator','screener'].includes(p.account_role))return {data:null,error:{code:'42501',message:'Approved staff required'}};
+   if(p.account_role==='screener'&&(!Array.isArray(p.permissions)||!p.permissions.includes('accounting.cash.receive')))return {data:null,error:{code:'42501',message:'Cash receive permission required'}};
    if(p.account_role==='screener'&&has('accounting.read')&&!has('questionnaire.read'))return {data:null,error:{code:'42501',message:'Accounting access is read-only'}};
    if(['correct','refund'].includes(action)&&p.account_role!=='administrator')return {data:null,error:{code:'42501',message:'Administrator required'}};
    if(!requestId||!/^[A-Z0-9-]{1,40}$/.test(receipt)||!['receive','correct','refund'].includes(action)||!Number.isInteger(amount)||amount<0||amount>9999999||(action!=='correct'&&amount===0))return {data:null,error:{code:'22023',message:'Invalid cash ledger event'}};

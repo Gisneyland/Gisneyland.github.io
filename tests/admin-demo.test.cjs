@@ -81,6 +81,8 @@ test('Demo cash ledger enforces role rules, request idempotency and daily totals
  assert.match(layout,/Cash receipt already exists/);
  assert.match(layout,/Cash ledger request already used with different input/);
  assert.match(layout,/Accounting access is read-only/);
+ assert.match(layout,/Cash receive permission required/);
+ assert.match(layout,/Only administrators can change cash receive permission/);
  assert.match(layout,/if\(name==='get_accounting_cash_day_total'\|\|name==='list_accounting_cash_events'\)/);
  assert.match(layout,/cash_ledger_events:\[/);
 });

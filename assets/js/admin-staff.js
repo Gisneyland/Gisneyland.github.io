@@ -154,6 +154,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const roleCell = document.createElement('td');
     const roleSelect = createSelect([['screener', '篩檢員'], ['administrator', '管理員']], profile.account_role);
+    roleSelect.disabled = activeProfile?.account_role !== 'administrator';
+    if (roleSelect.disabled) roleSelect.title = '僅管理員可調整帳號角色';
     roleCell.append(roleSelect);
     row.append(roleCell);
 
@@ -173,6 +175,10 @@ document.addEventListener('DOMContentLoaded', () => {
       input.type = 'checkbox';
       input.value = permission.key;
       input.checked = Array.isArray(profile.permissions) && profile.permissions.includes(permission.key);
+      if (permission.key === 'accounting.cash.receive' && activeProfile?.account_role !== 'administrator') {
+        input.disabled = true;
+        input.title = '僅管理員可調整現金收款權限';
+      }
       const text = document.createElement('span');
       text.textContent = permission.label;
       label.append(input, text);
@@ -184,7 +190,10 @@ document.addEventListener('DOMContentLoaded', () => {
     permissionList.append(permissionHelp);
     permissionsDetails.append(permissionList);
     roleSelect.addEventListener('change', () => {
-      permissionInputs.forEach(input => { input.disabled = roleSelect.value === 'administrator'; });
+      permissionInputs.forEach(input => {
+        input.disabled = roleSelect.value === 'administrator'
+          || (input.value === 'accounting.cash.receive' && activeProfile?.account_role !== 'administrator');
+      });
       permissionsSummary.textContent = roleSelect.value === 'administrator'
         ? '管理員（全部權限）'
         : `權限（${permissionInputs.filter(input => input.checked).length}）`;

@@ -862,11 +862,9 @@ begin
   if staff_role is null or staff_role not in ('screener', 'administrator') then
     raise exception 'Approved staff with privacy consent required' using errcode = '42501';
   end if;
-  -- Preserve screening cash intake, but never treat a delegated accounting-only
-  -- assignment as a cash write role.
-  if staff_role = 'screener' and public.has_admin_permission('accounting.read')
-      and not public.has_admin_permission('questionnaire.read') then
-    raise exception 'Accounting access is read-only' using errcode = '42501';
+  -- Screeners may receive donations only with an explicit administrator grant.
+  if staff_role = 'screener' and not public.has_admin_permission('accounting.cash.receive') then
+    raise exception 'Cash receive permission required' using errcode = '42501';
   end if;
   if p_action in ('correct', 'refund') and staff_role <> 'administrator' then
     raise exception 'Administrator required' using errcode = '42501';
@@ -1283,6 +1281,7 @@ begin
       'inventory.manage',
       'site_content.manage',
       'accounting.read',
+      'accounting.cash.receive',
       'staff.manage'
     )
   ) then
@@ -1296,12 +1295,30 @@ begin
   if not found then
     raise exception 'Account application not found';
   end if;
+  if target_role is distinct from current_profile.account_role
+      and not exists (
+        select 1 from public.admin_profiles as actor
+        where actor.user_id = auth.uid() and actor.account_role = 'administrator'
+          and actor.approval_status = 'approved' and actor.privacy_consent_at is not null
+      ) then
+    raise exception 'Only administrators can change account role';
+  end if;
   if target_status = 'approved' and current_profile.privacy_consent_at is null then
     raise exception 'Current privacy consent is required before approval';
   end if;
 
   keeps_staff_access := target_status = 'approved'
     and (target_role = 'administrator' or 'staff.manage' = any(coalesce(target_permissions, array[]::text[])));
+
+  if ('accounting.cash.receive' = any(coalesce(target_permissions, array[]::text[])))
+      is distinct from ('accounting.cash.receive' = any(coalesce(current_profile.permissions, array[]::text[])))
+      and not exists (
+        select 1 from public.admin_profiles as actor
+        where actor.user_id = auth.uid() and actor.account_role = 'administrator'
+          and actor.approval_status = 'approved' and actor.privacy_consent_at is not null
+      ) then
+    raise exception 'Only administrators can change cash receive permission';
+  end if;
 
   if target_user_id = auth.uid() and not keeps_staff_access then
     raise exception 'You cannot remove your own staff management access';

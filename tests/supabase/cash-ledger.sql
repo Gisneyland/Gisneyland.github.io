@@ -12,8 +12,11 @@ from unnest(array['e1', 'e2', 'e3', 'e4']) as actors(suffix);
 update public.admin_profiles
 set account_role = 'administrator', approval_status = 'approved', privacy_consent_at = now()
 where user_id in ('00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000000e4');
-update public.admin_profiles set approval_status = 'approved', privacy_consent_at = now()
+update public.admin_profiles set approval_status = 'approved', privacy_consent_at = now(),
+  permissions = array['accounting.cash.receive']::text[]
 where user_id = '00000000-0000-0000-0000-0000000000e2';
+update public.admin_profiles set approval_status = 'approved', privacy_consent_at = now(), permissions = array[]::text[]
+where user_id = '00000000-0000-0000-0000-0000000000e3';
 update public.admin_profiles set privacy_consent_at = null
 where user_id = '00000000-0000-0000-0000-0000000000e4';
 
