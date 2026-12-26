@@ -2,6 +2,7 @@
 'use strict';
 
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 
 const baseUrl = (process.env.BASE_URL || 'http://127.0.0.1:4173').replace(/\/$/, '');
@@ -13,6 +14,7 @@ const baseUrl = (process.env.BASE_URL || 'http://127.0.0.1:4173').replace(/\/$/,
   const supabaseRequests = [];
   const forbiddenRequests = [];
   const publicRouteResults = [];
+  const writeRequests = [];
   page.on('pageerror', error => pageErrors.push({ url: page.url(), message: error.message, stack: error.stack }));
   page.on('request', request => {
     const url = request.url();
@@ -25,7 +27,7 @@ const baseUrl = (process.env.BASE_URL || 'http://127.0.0.1:4173').replace(/\/$/,
     const publicRoutes = [
       '/', '/news/', '/activity/', '/screening/', '/support/', '/about/',
       '/services/', '/contact/', '/privacy/', '/pride/', '/forms/', '/hiva/',
-      '/admin/', '/admin/demo/', '/offline.html', '/404.html'
+      '/admin/', '/admin/demo/', '/device-test/', '/offline.html', '/404.html'
     ];
     for (const route of publicRoutes) {
       for (const width of [1280, 390]) {
@@ -84,6 +86,37 @@ const baseUrl = (process.env.BASE_URL || 'http://127.0.0.1:4173').replace(/\/$/,
 
     assert.deepEqual(supabaseRequests, [], 'Preview form, questionnaire and login actions must not contact Supabase');
     assert.deepEqual(forbiddenRequests, [], 'Preview form, questionnaire and login actions must not contact payment or Edge Function endpoints');
+
+    // The manual device diagnostic report must never export typed text, raw errors, or query tokens.
+    await page.goto(baseUrl + '/device-test/', { waitUntil: 'domcontentloaded' });
+    await page.locator('#keyboard-test').fill('PRIVATE_KEYBOARD_SENTINEL');
+    await page.locator('#tap-test').click();
+    await page.evaluate(() => {
+      window.dispatchEvent(new ErrorEvent('error', {
+        message: 'RAW_EXCEPTION_SENTINEL',
+        filename: location.origin + '/assets/test-failure.js?token=QUERY_SECRET_SENTINEL'
+      }));
+      window.dispatchEvent(new Event('unhandledrejection'));
+    });
+    const downloadPromise = page.waitForEvent('download');
+    await page.locator('#download-report').click();
+    const download = await downloadPromise;
+    const reportPath = await download.path();
+    assert.ok(reportPath, 'Device diagnostic report should be downloadable');
+    const report = JSON.parse(fs.readFileSync(reportPath, 'utf8'));
+    const serializedReport = JSON.stringify(report);
+    assert.equal(report.interaction.keyboardInputUsed, true);
+    assert.equal(report.interaction.touchButtonTested, true);
+    assert.equal(report.errors.length, 2);
+    assert.equal(report.errors[0].detail, baseUrl + '/assets/test-failure.js',
+      'Error resource path must strip query strings and tokens');
+    for (const secret of ['PRIVATE_KEYBOARD_SENTINEL', 'RAW_EXCEPTION_SENTINEL', 'QUERY_SECRET_SENTINEL']) {
+      assert.ok(!serializedReport.includes(secret), 'Diagnostic report must not contain ' + secret);
+    }
+
+    assert.deepEqual(supabaseRequests, [], 'Preview diagnostic actions must not contact Supabase');
+    assert.deepEqual(forbiddenRequests, [], 'Preview diagnostic actions must not contact payment or Edge Function endpoints');
+    assert.deepEqual(writeRequests, [], 'Preview smoke and diagnostic actions must not send network writes');
 
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto(baseUrl + '/admin/demo/', { waitUntil: 'domcontentloaded' });
@@ -218,7 +251,7 @@ const baseUrl = (process.env.BASE_URL || 'http://127.0.0.1:4173').replace(/\/$/,
     process.stdout.write(JSON.stringify({
       result: 'passed', publicRoutes: publicRouteResults, missingRouteStatus: 404,
       roles: 5, layouts, outsideClick: true, escape: true,
-      emptyQueue: true, loadFailureRetry: true, pageErrors, supabaseRequests, forbiddenRequests
+      emptyQueue: true, loadFailureRetry: true, pageErrors, supabaseRequests, forbiddenRequests, writeRequests, deviceReportPrivacy: true
     }, null, 2) + '\n');
   } finally {
     await browser.close();
