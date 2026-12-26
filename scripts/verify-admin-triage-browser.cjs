@@ -24,7 +24,7 @@ const baseUrl = (process.env.BASE_URL || 'http://127.0.0.1:4173').replace(/\/$/,
     // Public and Preview-safe route smoke: no auth, database, payment or write actions.
     const publicRoutes = [
       '/', '/news/', '/activity/', '/screening/', '/support/', '/about/',
-      '/services/', '/contact/', '/privacy/', '/pride/', '/forms/',
+      '/services/', '/contact/', '/privacy/', '/pride/', '/forms/', '/hiva/',
       '/admin/', '/admin/demo/', '/offline.html', '/404.html'
     ];
     for (const route of publicRoutes) {
@@ -36,6 +36,12 @@ const baseUrl = (process.env.BASE_URL || 'http://127.0.0.1:4173').replace(/\/$/,
         assert.ok(await page.locator('h1').count(), route + ' should have a primary heading');
         assert.equal(await page.locator('#preview-safety-banner').isVisible(), true,
           route + ' should display the Preview safety notice');
+        if (route === '/forms/') {
+          await page.waitForFunction(() => document.body.innerText.includes('表單清單不會載入。'));
+        }
+        if (route === '/support/') {
+          await page.waitForFunction(() => document.body.innerText.includes('捐款與義賣資料不會載入。'));
+        }
         const geometry = await page.evaluate(() => ({
           width: window.innerWidth,
           documentWidth: document.documentElement.scrollWidth,
@@ -55,6 +61,27 @@ const baseUrl = (process.env.BASE_URL || 'http://127.0.0.1:4173').replace(/\/$/,
     assert.equal(missing?.status(), 404, 'Unknown routes must return HTTP 404');
     assert.deepEqual(supabaseRequests, [], 'Public and Preview pages must not contact Supabase');
     assert.deepEqual(forbiddenRequests, [], 'Public and Preview pages must not contact payment or Edge Function endpoints');
+
+    // Verify questionnaire submission, public forms, donations and staff login fail closed in Preview.
+    await page.goto(baseUrl + '/hiva/', { waitUntil: 'domcontentloaded' });
+    await page.evaluate(() => {
+      if (window.QuestionnaireScreening?.kitPicker) {
+        window.QuestionnaireScreening.kitPicker.validate = () => true;
+      }
+      document.querySelector('#questionnaire-form')?.dispatchEvent(
+        new Event('submit', { bubbles: true, cancelable: true })
+      );
+    });
+    await page.waitForFunction(() => document.querySelector('#form-status')?.textContent.includes('問卷不會送出'));
+
+    await page.goto(baseUrl + '/admin/', { waitUntil: 'domcontentloaded' });
+    await page.locator('#admin-email').fill('preview-user@example.test');
+    await page.locator('#admin-password').fill('not-a-real-password');
+    await page.locator('#login-form button[type="submit"]').click();
+    await page.waitForFunction(() => document.querySelector('#login-status')?.textContent.includes('管理後台登入功能已停用'));
+
+    assert.deepEqual(supabaseRequests, [], 'Preview form, questionnaire and login actions must not contact Supabase');
+    assert.deepEqual(forbiddenRequests, [], 'Preview form, questionnaire and login actions must not contact payment or Edge Function endpoints');
 
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto(baseUrl + '/admin/demo/', { waitUntil: 'domcontentloaded' });
