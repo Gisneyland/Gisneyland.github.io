@@ -1,0 +1,78 @@
+name: External site visual audit
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/external-visual-audit.yml"
+      - "scripts/external-visual-audit.mjs"
+      - "device-test/**"
+      - "**/*.html"
+      - "**/*.md"
+      - "**/*.css"
+      - "**/*.js"
+      - "**/*.json"
+      - "**/*.yml"
+      - "**/*.yaml"
+      - "**/*.svg"
+      - "**/*.png"
+      - "**/*.jpg"
+      - "**/*.jpeg"
+      - "**/*.webp"
+      - "**/*.woff"
+      - "**/*.woff2"
+      - "_data/**"
+      - "_includes/**"
+      - "_layouts/**"
+      - "_sass/**"
+      - "_plugins/**"
+      - "_config.yml"
+      - "Gemfile"
+      - "Gemfile.lock"
+      - "package.json"
+      - "package-lock.json"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  visual-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+          bundler-cache: true
+      - name: Build pull request preview
+        run: bundle exec jekyll build
+      - name: Serve pull request preview
+        run: |
+          npx --yes http-server _site -p 4173 -s > /tmp/pr-preview.log 2>&1 &
+          for attempt in {1..20}; do
+            if curl --silent --fail http://127.0.0.1:4173/ > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/pr-preview.log
+          exit 1
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Playwright Chromium
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Audit desktop and mobile layouts
+        run: node scripts/external-visual-audit.mjs
+      - name: Upload screenshots and audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: external-site-visual-audit
+          path: artifacts/external-visual-audit/
+          if-no-files-found: warn
+          retention-days: 14

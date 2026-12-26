@@ -420,14 +420,25 @@
       toolbar.querySelector('[data-count]').textContent = `${counts.words} 字詞／${counts.chars} 字元`;
       position(toolbar, rect && (rect.width || rect.height) ? rect : record.element.getBoundingClientRect());
     }
-    dialogs = global.SiteEditorDialogs.create({
-      baseline, getDraft, mutate, notify, uploadMedia, enabled,
-      element, button, floating, position, selectedNow, selectedRecord,
-      restoreSelection, recordFor, records, flush, commit, insert,
-      reselect, rich, SOURCE_TYPES, MEDIA_TYPES, VISUAL_TYPES,
-      getUi: () => ui, getSelected: () => selected,
-      setComposing: value => { composing = value; }
-    });
+    // Guard the optional editor-dialog bundle; the public page must remain usable if it fails to load.
+    if (global.SiteEditorDialogs && typeof global.SiteEditorDialogs.create === 'function') {
+      dialogs = global.SiteEditorDialogs.create({
+        baseline, getDraft, mutate, notify, uploadMedia, enabled,
+        element, button, floating, position, selectedNow, selectedRecord,
+        restoreSelection, recordFor, records, flush, commit, insert,
+        reselect, rich, SOURCE_TYPES, MEDIA_TYPES, VISUAL_TYPES,
+        getUi: () => ui, getSelected: () => selected,
+        setComposing: value => { composing = value; }
+      });
+    } else {
+      const unavailable = () => notify('編輯器對話視窗模組未載入，請重新整理頁面後再試。');
+      dialogs = Object.freeze({
+        findReplace: unavailable, sourceEditor: unavailable,
+        mediaEditor: unavailable, componentEditor: unavailable,
+        close() {}, isOpen: () => false, getSourceDraft: () => null,
+        setSourceDraft() {}, reset() {}
+      });
+    }
     function buildUI() {
       ui = element('div', 'site-editor-inline-root');
       toolbar = floating(element('div', 'site-editor-inline-ui site-editor-format-toolbar'));
