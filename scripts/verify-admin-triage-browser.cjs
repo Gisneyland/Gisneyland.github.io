@@ -79,10 +79,10 @@ const baseUrl = (process.env.BASE_URL || 'http://127.0.0.1:4173').replace(/\/$/,
     await page.waitForFunction(() => document.querySelector('#form-status')?.textContent.includes('問卷不會送出'));
 
     await page.goto(baseUrl + '/admin/', { waitUntil: 'domcontentloaded' });
-    await page.locator('#admin-email').fill('preview-user@example.test');
-    await page.locator('#admin-password').fill('not-a-real-password');
-    await page.locator('#login-form button[type="submit"]').click();
-    await page.waitForFunction(() => document.querySelector('#login-status')?.textContent.includes('管理後台登入功能已停用'));
+    const loginButton = page.locator('#login-form button[type="submit"]');
+    await page.waitForFunction(() => document.querySelector('#staff-session-status')?.textContent.includes('工作人員登入已停用'));
+    assert.equal(await loginButton.isDisabled(), true,
+      'Preview staff login submit must be disabled before any credential entry');
 
     assert.deepEqual(supabaseRequests, [], 'Preview form, questionnaire and login actions must not contact Supabase');
     assert.deepEqual(forbiddenRequests, [], 'Preview form, questionnaire and login actions must not contact payment or Edge Function endpoints');
