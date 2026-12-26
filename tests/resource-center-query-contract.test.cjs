@@ -40,3 +40,46 @@ test('resource center data sections remain lazy and retryable', () => {
   assert.ok(source.includes('sec.deps.forEach(key => { if (cache[key]?.error) delete cache[key]; });'));
   assert.ok(source.includes('重新載入此區段'));
 });
+
+test('resource center projections reference columns present in the migration history', () => {
+  const migrationsDir = path.join(root, 'supabase/migrations');
+  const migrationSql = fs.readdirSync(migrationsDir)
+    .filter(name => name.endsWith('.sql'))
+    .sort()
+    .map(name => fs.readFileSync(path.join(migrationsDir, name), 'utf8'))
+    .join('\n');
+
+  function columnsFor(table) {
+    const columns = new Set();
+    const createPattern = new RegExp(
+      `create\\s+table(?:\\s+if\\s+not\\s+exists)?\\s+public\\.${table}\\s*\\(([\\s\\S]*?)\\n\\);`,
+      'gi'
+    );
+    for (const match of migrationSql.matchAll(createPattern)) {
+      for (const line of match[1].split('\n')) {
+        const column = line.match(/^\\s*([a-z][a-z0-9_]*)\\s+/i);
+        if (column && !['constraint', 'primary', 'foreign', 'unique', 'check', 'exclude'].includes(column[1].toLowerCase())) {
+          columns.add(column[1].toLowerCase());
+        }
+      }
+    }
+
+    const alterPattern = new RegExp(
+      `alter\\s+table\\s+(?:only\\s+)?public\\.${table}\\b([\\s\\S]*?);`,
+      'gi'
+    );
+    for (const match of migrationSql.matchAll(alterPattern)) {
+      for (const added of match[1].matchAll(/add\\s+column(?:\\s+if\\s+not\\s+exists)?\\s+([a-z][a-z0-9_]*)/gi)) {
+        columns.add(added[1].toLowerCase());
+      }
+    }
+    return columns;
+  }
+
+  for (const [table, projection] of Object.entries(expected)) {
+    const available = columnsFor(table);
+    for (const column of projection.split(',')) {
+      assert.ok(available.has(column), `${table}.${column} must exist in the ordered migration history`);
+    }
+  }
+});
