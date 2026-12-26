@@ -13,7 +13,7 @@ const baseUrl = (process.env.BASE_URL || 'http://127.0.0.1:4173').replace(/\/$/,
   const supabaseRequests = [];
   const forbiddenRequests = [];
   const publicRouteResults = [];
-  page.on('pageerror', error => pageErrors.push(error.message));
+  page.on('pageerror', error => pageErrors.push({ url: page.url(), message: error.message, stack: error.stack }));
   page.on('request', request => {
     const url = request.url();
     if (url.includes('.supabase.co') || url.includes('supabase.in')) supabaseRequests.push(url);
