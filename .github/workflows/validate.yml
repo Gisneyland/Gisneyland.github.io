@@ -102,8 +102,10 @@ jobs:
         with:
           bundler-cache: true
           ruby-version: '3.3'
-      - name: Build Jekyll site
-        run: bundle exec jekyll build
+      - name: Build isolated Preview site
+        env:
+          VERCEL_ENV: preview
+        run: node scripts/vercel-preview-build.cjs
       - name: Install Playwright
         run: npm install --prefix /tmp/playwright --no-audit --no-fund playwright@1.66.1
       - name: Install Chromium
