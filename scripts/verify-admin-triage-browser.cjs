@@ -88,22 +88,26 @@ const baseUrl = (process.env.BASE_URL || 'http://127.0.0.1:4173').replace(/\/$/,
       layouts.push({ width, moreRect, popover });
     }
 
-    // Exercise the explicit empty-queue state using only the isolated Demo fixture.
+    // Exercise the explicit empty-queue state through the isolated Demo client.
+    // Do not depend on seeded localStorage: the Demo fixture is intentionally lazy-persisted.
     await page.evaluate(() => {
-      const key = 'gisneyland-admin-demo-data-v3';
-      const data = JSON.parse(localStorage.getItem(key));
-      data.admin_profiles = (data.admin_profiles || []).map(profile =>
-        profile.approval_status === 'pending'
-          ? { ...profile, approval_status: 'approved' }
-          : profile);
-      localStorage.setItem(key, JSON.stringify(data));
-      location.reload();
+      const client = window.questionnaireSupabase;
+      const originalRpc = client.rpc.bind(client);
+      client.rpc = async (name, args) => name === 'triage_list'
+        ? { data: { items: [], deferred: [] }, error: null }
+        : originalRpc(name, args);
+      document.dispatchEvent(new CustomEvent('staff-profile-ready', {
+        detail: {
+          user_id: 'demo-admin',
+          approval_status: 'approved',
+          privacy_consent_at: '2026-12-01T00:00:00Z',
+          account_role: 'administrator',
+          permissions: ['staff.manage']
+        }
+      }));
     });
-    await page.waitForFunction(() => !document.querySelector('#admin-dashboard')?.hidden, { timeout: 20000 });
-    await page.waitForFunction(() => {
-      const mount = document.querySelector('#admin-triage');
-      return mount && mount.textContent.includes('佇列已清空。');
-    }, { timeout: 15000 });
+    await page.waitForFunction(() => document.querySelector('#admin-triage')?.textContent.includes('佇列已清空。'),
+      { timeout: 10000 });
     const emptyQueue = await page.locator('#admin-triage').innerText();
     assert.match(emptyQueue, /佇列已清空。/, 'Empty queue state is rendered');
 
@@ -117,7 +121,9 @@ const baseUrl = (process.env.BASE_URL || 'http://127.0.0.1:4173').replace(/\/$/,
           failOnce = false;
           return { data: null, error: { message: 'synthetic test failure' } };
         }
-        return originalRpc(name, args);
+        return name === 'triage_list'
+          ? { data: { items: [], deferred: [] }, error: null }
+          : originalRpc(name, args);
       };
       document.dispatchEvent(new CustomEvent('staff-profile-ready', {
         detail: {
