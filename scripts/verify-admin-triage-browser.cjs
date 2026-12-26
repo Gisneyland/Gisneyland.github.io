@@ -59,6 +59,24 @@ const baseUrl = (process.env.BASE_URL || 'http://127.0.0.1:4173').replace(/\/$/,
         publicRouteResults.push({ route, width, status: response.status(), title: await page.title(), ...geometry });
       }
     }
+    // Screening map: the static center location remains usable even if optional data or Leaflet fails.
+    await page.goto(baseUrl + '/screening/', { waitUntil: 'domcontentloaded' });
+    await page.locator('#screening-place-list .screening-place-card').first().waitFor({ state: 'visible', timeout: 15000 });
+    await page.locator('#screening-map').scrollIntoViewIfNeeded();
+    await page.waitForFunction(() => {
+      const map = document.querySelector('#screening-map');
+      return map && (map.classList.contains('leaflet-container') || map.classList.contains('is-unavailable'));
+    }, { timeout: 15000 });
+    const screeningMapState = await page.locator('#screening-map').evaluate(element => ({
+      leafletLoaded: element.classList.contains('leaflet-container'),
+      gracefulFallback: element.classList.contains('is-unavailable'),
+      status: document.querySelector('#screening-map-status')?.innerText || ''
+    }));
+    assert.match(await page.locator('#screening-place-list').innerText(), /風城部屋/,
+      'Screening center location remains visible in the Preview');
+    assert.doesNotMatch(screeningMapState.status, /載入中/,
+      'Screening map status resolves to loaded or graceful fallback');
+
     const missing = await page.goto(baseUrl + '/__acceptance_missing_route__/', { waitUntil: 'domcontentloaded' });
     assert.equal(missing?.status(), 404, 'Unknown routes must return HTTP 404');
     assert.deepEqual(supabaseRequests, [], 'Public and Preview pages must not contact Supabase');
@@ -292,8 +310,8 @@ const baseUrl = (process.env.BASE_URL || 'http://127.0.0.1:4173').replace(/\/$/,
     assert.deepEqual(supabaseRequests, [], 'Demo must not contact Supabase');
     assert.deepEqual(forbiddenRequests, [], 'Demo must not contact payment or Edge Function endpoints');
     process.stdout.write(JSON.stringify({
-      result: 'passed', publicRoutes: publicRouteResults, missingRouteStatus: 404,
-      roles: 5, layouts, outsideClick: true, escape: true,
+      result: 'passed', publicRoutes: publicRouteResults, screeningMapState, missingRouteStatus: 404,
+      roles: 5, cashPermissionFlow: true, layouts, outsideClick: true, escape: true,
       emptyQueue: true, loadFailureRetry: true, pageErrors, supabaseRequests, forbiddenRequests, writeRequests, deviceReportPrivacy: true
     }, null, 2) + '\n');
   } finally {
