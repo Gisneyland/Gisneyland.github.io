@@ -43,12 +43,20 @@ const baseUrl = (process.env.BASE_URL || 'http://127.0.0.1:4173').replace(/\/$/,
         'More button must be inside viewport at ' + width + 'px: ' + JSON.stringify(moreRect));
 
       await more.click();
-      assert.equal(await page.locator('#admin-header-more-menu').isVisible(), true, 'More menu opens at ' + width + 'px');
+      const menu = page.locator('#admin-header-more-menu');
+      assert.equal(await menu.isVisible(), true, 'More menu opens at ' + width + 'px');
+      await page.locator('body').click({ position: { x: 5, y: 5 } });
+      await page.waitForFunction(() => document.querySelector('#admin-header-more-menu')?.hidden);
+      assert.equal(await more.getAttribute('aria-expanded'), 'false',
+        'Outside click closes More menu and resets aria-expanded at ' + width + 'px');
+
+      await more.click();
       const triageButton = page.locator('#admin-header-triage-open');
       await triageButton.waitFor({ state: 'visible' });
       await triageButton.click();
+      const popoverLocator = page.locator('#admin-triage-popover');
       await page.waitForFunction(() => !document.querySelector('#admin-triage-popover')?.hidden);
-      const popover = await page.locator('#admin-triage-popover').evaluate(element => {
+      const popover = await popoverLocator.evaluate(element => {
         const rect = element.getBoundingClientRect();
         return {
           position: getComputedStyle(element).position,
@@ -63,14 +71,78 @@ const baseUrl = (process.env.BASE_URL || 'http://127.0.0.1:4173').replace(/\/$/,
       assert.ok(popover.top >= 0 && popover.bottom <= 800, 'Triage popover must fit vertically at ' + width + 'px');
       assert.ok(popover.scrollWidth <= width, 'Page must not overflow horizontally at ' + width + 'px');
       assert.equal(await page.locator('#admin-triage').isVisible(), true, 'Triage queue content should be visible');
-      layouts.push({ width, moreRect, popover });
+
       await page.keyboard.press('Escape');
       await page.waitForFunction(() => document.querySelector('#admin-triage-popover').hidden);
+      assert.equal(await triageButton.getAttribute('aria-expanded'), 'false',
+        'Escape closes triage popover and resets aria-expanded at ' + width + 'px');
+
+      await more.click();
+      await triageButton.click();
+      await page.waitForFunction(() => !document.querySelector('#admin-triage-popover')?.hidden);
+      await page.locator('body').click({ position: { x: 5, y: 5 } });
+      await page.waitForFunction(() => document.querySelector('#admin-triage-popover')?.hidden);
+      assert.equal(await triageButton.getAttribute('aria-expanded'), 'false',
+        'Outside click closes triage popover and resets aria-expanded at ' + width + 'px');
+
+      layouts.push({ width, moreRect, popover });
     }
 
+    // Exercise the explicit empty-queue state using only the isolated Demo fixture.
+    await page.evaluate(() => {
+      const key = 'gisneyland-admin-demo-data-v3';
+      const data = JSON.parse(localStorage.getItem(key));
+      data.admin_profiles = (data.admin_profiles || []).map(profile =>
+        profile.approval_status === 'pending'
+          ? { ...profile, approval_status: 'approved' }
+          : profile);
+      localStorage.setItem(key, JSON.stringify(data));
+      location.reload();
+    });
+    await page.waitForFunction(() => !document.querySelector('#admin-dashboard')?.hidden, { timeout: 20000 });
+    await page.waitForFunction(() => {
+      const mount = document.querySelector('#admin-triage');
+      return mount && mount.textContent.includes('佇列已清空。');
+    }, { timeout: 15000 });
+    const emptyQueue = await page.locator('#admin-triage').innerText();
+    assert.match(emptyQueue, /佇列已清空。/, 'Empty queue state is rendered');
+
+    // Simulate one transient triage RPC failure, then recover to an empty queue.
+    await page.evaluate(() => {
+      const client = window.questionnaireSupabase;
+      const originalRpc = client.rpc.bind(client);
+      let failOnce = true;
+      client.rpc = async (name, args) => {
+        if (name === 'triage_list' && failOnce) {
+          failOnce = false;
+          return { data: null, error: { message: 'synthetic test failure' } };
+        }
+        return originalRpc(name, args);
+      };
+      document.dispatchEvent(new CustomEvent('staff-profile-ready', {
+        detail: {
+          user_id: 'demo-admin',
+          approval_status: 'approved',
+          privacy_consent_at: '2026-12-01T00:00:00Z',
+          account_role: 'administrator',
+          permissions: ['staff.manage']
+        }
+      }));
+    });
+    await page.locator('#admin-header-more-toggle').click();
+    await page.locator('#admin-header-triage-open').click();
+    await page.locator('.triage-retry').waitFor({ state: 'visible', timeout: 10000 });
+    assert.match(await page.locator('#admin-triage').innerText(), /待處理佇列載入失敗/,
+      'Triage load failure is announced with a retry action');
+    await page.locator('.triage-retry').click();
+    await page.waitForFunction(() => document.querySelector('#admin-triage')?.textContent.includes('佇列已清空。'),
+      { timeout: 10000 });
     assert.deepEqual(pageErrors, [], 'No uncaught browser JavaScript errors');
     assert.deepEqual(supabaseRequests, [], 'Demo must not contact Supabase');
-    process.stdout.write(JSON.stringify({ result: 'passed', roles: 5, layouts, pageErrors, supabaseRequests }, null, 2) + '\n');
+    process.stdout.write(JSON.stringify({
+      result: 'passed', roles: 5, layouts, outsideClick: true, escape: true,
+      emptyQueue: true, loadFailureRetry: true, pageErrors, supabaseRequests
+    }, null, 2) + '\n');
   } finally {
     await browser.close();
   }
