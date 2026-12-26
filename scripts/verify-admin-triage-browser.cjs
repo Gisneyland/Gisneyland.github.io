@@ -157,7 +157,8 @@ const baseUrl = (process.env.BASE_URL || 'http://127.0.0.1:4173').replace(/\/$/,
 
     await page.locator('#demo-role').selectOption('finance');
     await page.waitForFunction(() => document.querySelector('#demo-mode-status')?.textContent.includes('已核准'));
-    await staffSubtab.click();
+    await page.locator('#admin-tab-settings').click();
+    if (await staffSubtab.isVisible()) await staffSubtab.click();
     assert.equal(await staffDisclosure.isVisible(), false,
       'Accounting-only screener may see the read-only settings area but not staff management controls');
     const deniedGrant = await page.evaluate(async () => {
