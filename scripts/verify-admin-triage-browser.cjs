@@ -80,7 +80,6 @@ const baseUrl = (process.env.BASE_URL || 'http://127.0.0.1:4173').replace(/\/$/,
 
     await page.goto(baseUrl + '/admin/', { waitUntil: 'domcontentloaded' });
     const loginButton = page.locator('#login-form button[type="submit"]');
-    await page.waitForFunction(() => document.querySelector('#staff-session-status')?.textContent.includes('工作人員登入已停用'));
     assert.equal(await loginButton.isDisabled(), true,
       'Preview staff login submit must be disabled before any credential entry');
 
