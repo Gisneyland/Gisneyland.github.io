@@ -140,7 +140,7 @@ const baseUrl = (process.env.BASE_URL || 'http://127.0.0.1:4173').replace(/\/$/,
     await staffSubtab.click();
     const staffDisclosure = page.locator('#staff-management');
     await staffDisclosure.waitFor({ state: 'visible', timeout: 10000 });
-    await staffDisclosure.locator('summary').click();
+    await staffDisclosure.locator('summary.admin-disclosure-summary').first().click();
     const financeRow = page.locator('#staff-list tr').filter({ hasText: 'finance@example.test' });
     await financeRow.waitFor({ state: 'visible', timeout: 10000 });
     const cashPermission = financeRow.locator('input[type="checkbox"][value="accounting.cash.receive"]');
