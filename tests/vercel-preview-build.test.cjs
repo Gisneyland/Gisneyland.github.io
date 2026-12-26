@@ -171,3 +171,16 @@ test('Preview-disabled pages explain unavailable services instead of silently fa
   assert.match(publicForm, /SUPABASE_PREVIEW_DISABLED[\s\S]*表單資料不會載入或送出/);
   assert.match(commerce, /SUPABASE_PREVIEW_DISABLED[\s\S]*捐款與義賣資料不會載入/);
 });
+
+test('browser smoke job serves an isolated Preview build, never a production-config build', async () => {
+  const workflow = await fs.readFile(path.join(__dirname, '..', '.github/workflows/validate.yml'), 'utf8');
+  const browserJob = workflow.split('\n  browser-smoke:\n')[1];
+  assert.ok(browserJob, 'browser-smoke job exists');
+  const previewBuild = browserJob.indexOf('run: node scripts/vercel-preview-build.cjs');
+  const serve = browserJob.indexOf('Serve built site');
+  assert.ok(previewBuild >= 0 && serve > previewBuild,
+    'browser smoke must build the Preview-safe artifact before serving it');
+  assert.match(browserJob.slice(Math.max(0, previewBuild - 120), previewBuild), /VERCEL_ENV: preview/);
+  assert.doesNotMatch(browserJob.slice(0, serve), /bundle exec jekyll build/,
+    'browser smoke must not serve an unguarded production-config build');
+});
