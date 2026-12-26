@@ -25,21 +25,18 @@ const expected = {
 
 test('resource center list queries use explicit least-privilege projections', () => {
   for (const [table, columns] of Object.entries(expected)) {
-    const query = new RegExp(`db\\.from\\(['"]${table}['"]\\)\\.select\\(['"]([^'"]+)['"]\\)`);
-    const match = fetchers.match(query);
-    assert.ok(match, `${table} query exists`);
-    assert.equal(match[1], columns, `${table} projection changed; review rendered fields before updating this contract`);
-    assert.ok(!match[1].includes('*'), `${table} must not select all columns`);
+    assert.ok(fetchers.includes(`db.from('${table}').select('${columns}')`),
+      `${table} projection changed; review rendered fields before updating this contract`);
   }
-  assert.doesNotMatch(fetchers, /\\.select\\(['"]\\*['"]\\)/,
+  assert.ok(!fetchers.includes(".select('*')"),
     'resource center list fetchers must not use select(*)');
   assert.doesNotMatch(fetchers, /(?:phone|email|account_number|secret|token|document|answers)/i,
     'resource center list projections must not request unrelated personal or secret fields');
 });
 
 test('resource center data sections remain lazy and retryable', () => {
-  assert.match(source, /el\\.addEventListener\\('toggle', \\(\\) => \\{ if \\(el\\.open\\) loadSection\\(sec\\); \\}\\)/);
-  assert.match(source, /if \\(sec\\.loaded \\|\\| sec\\.loading \\|\\| !isCurrent\\(\\)\\) return;/);
-  assert.match(source, /sec\\.deps\\.forEach\\(key => \\{ if \\(cache\\[key\\]\\?\\.error\\) delete cache\\[key\\]; \\}\\)/);
-  assert.match(source, /重新載入此區段/);
+  assert.ok(source.includes("el.addEventListener('toggle', () => { if (el.open) loadSection(sec); });"));
+  assert.ok(source.includes('if (sec.loaded || sec.loading || !isCurrent()) return;'));
+  assert.ok(source.includes('sec.deps.forEach(key => { if (cache[key]?.error) delete cache[key]; });'));
+  assert.ok(source.includes('重新載入此區段'));
 });
