@@ -143,6 +143,7 @@ const baseUrl = (process.env.BASE_URL || 'http://127.0.0.1:4173').replace(/\/$/,
     await staffDisclosure.locator('summary.admin-disclosure-summary').first().click();
     const financeRow = page.locator('#staff-list tr').filter({ hasText: 'finance@example.test' });
     await financeRow.waitFor({ state: 'visible', timeout: 10000 });
+    await financeRow.locator('details.staff-permission-details > summary').click();
     const cashPermission = financeRow.locator('input[type="checkbox"][value="accounting.cash.receive"]');
     assert.equal(await cashPermission.isChecked(), false, 'Finance Demo profile starts without cash receive');
     assert.equal(await cashPermission.isEnabled(), true, 'Administrator can grant cash receive to a screener');
