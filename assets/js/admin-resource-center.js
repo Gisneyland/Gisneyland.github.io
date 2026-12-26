@@ -108,21 +108,21 @@
           return { ...result, data: result.data.center_health };
         })
         : db.rpc('get_center_health')) : none,
-      accounts: isAdmin ? () => db.from('finance_accounts').select('*').order('label') : none,
-      codes: isAdmin ? () => db.from('accounting_codes').select('*').order('code') : none,
-      categories: () => db.from('resource_categories').select('*').order('sort_order').order('label'),
-      items: () => db.from('catalog_items').select('*').order('label'),
+      accounts: isAdmin ? () => db.from('finance_accounts').select('id,label,kind,accounting_code,enabled').order('label') : none,
+      codes: isAdmin ? () => db.from('accounting_codes').select('code,label,standard_version,successor_code,enabled').order('code') : none,
+      categories: () => db.from('resource_categories').select('id,domain,label,color,sort_order,enabled').order('sort_order').order('label'),
+      items: () => db.from('catalog_items').select('id,label,unit,category_id,price,sellable,enabled').order('label'),
       lots: canProduct ? () => loadStockLots(db, isCurrent) : none,
-      rules: isAdmin ? () => db.from('reconciliation_rules').select('*').order('item_kind') : none,
-      materials: canEvents ? () => db.from('activity_materials').select('*').order('label') : none,
-      profiles: canEvents ? () => db.from('activity_profiles').select('*') : none,
+      rules: isAdmin ? () => db.from('reconciliation_rules').select('item_kind,enabled,tolerance').order('item_kind') : none,
+      materials: canEvents ? () => db.from('activity_materials').select('id,label,kind,url,enabled').order('label') : none,
+      profiles: canEvents ? () => db.from('activity_profiles').select('content_id,category_id,frequency,detail') : none,
       // Inventory staff also need the RLS-visible events so the activity
       // resource picker renders; editing activity definitions stays canEvents-only.
       contents: (canEvents || canProduct)
         ? () => db.from('site_content').select('id,title,content_type').order('created_at', { ascending: false }).limit(200)
         : none,
-      relations: canEvents ? () => db.from('content_relations').select('*') : none,
-      links: () => db.from('resource_links').select('*')
+      relations: canEvents ? () => db.from('content_relations').select('news_id,event_id') : none,
+      links: () => db.from('resource_links').select('id,resource_type,resource_id,context_type,context_key')
     };
     const cache = {};
     const inflight = {};
