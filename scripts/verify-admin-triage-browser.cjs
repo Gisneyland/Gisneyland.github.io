@@ -133,6 +133,47 @@ const baseUrl = (process.env.BASE_URL || 'http://127.0.0.1:4173').replace(/\/$/,
     await page.locator('#demo-role').selectOption('administrator');
     await page.waitForTimeout(200);
 
+    // Verify the admin-only screener cash permission control and Demo RPC deny path.
+    await page.locator('#admin-tab-settings').click();
+    const staffSubtab = page.locator('#admin-subtab-settings-staff');
+    await staffSubtab.waitFor({ state: 'visible', timeout: 10000 });
+    await staffSubtab.click();
+    const staffDisclosure = page.locator('#staff-management');
+    await staffDisclosure.waitFor({ state: 'visible', timeout: 10000 });
+    await staffDisclosure.locator('summary').click();
+    const financeRow = page.locator('#staff-list tr').filter({ hasText: 'finance@example.test' });
+    await financeRow.waitFor({ state: 'visible', timeout: 10000 });
+    const cashPermission = financeRow.locator('input[type="checkbox"][value="accounting.cash.receive"]');
+    assert.equal(await cashPermission.isChecked(), false, 'Finance Demo profile starts without cash receive');
+    assert.equal(await cashPermission.isEnabled(), true, 'Administrator can grant cash receive to a screener');
+    await cashPermission.check();
+    await financeRow.locator('button.staff-save-button').click();
+    await page.waitForFunction(() => {
+      const data = JSON.parse(localStorage.getItem('gisneyland-admin-demo-data-v3') || '{}');
+      const profile = (data.admin_profiles || []).find(item => item.user_id === 'demo-finance');
+      return profile?.permissions?.includes('accounting.cash.receive');
+    }, { timeout: 10000 });
+
+    await page.locator('#demo-role').selectOption('finance');
+    await page.waitForFunction(() => document.querySelector('#demo-mode-status')?.textContent.includes('已核准'));
+    assert.equal(await staffSubtab.isVisible(), false,
+      'Accounting-only screener cannot open staff permission management');
+    const deniedGrant = await page.evaluate(async () => {
+      const { error } = await window.questionnaireSupabase.rpc('admin_update_staff_profile', {
+        target_user_id: 'demo-content',
+        target_status: 'approved',
+        target_role: 'screener',
+        target_permissions: ['site_content.manage', 'accounting.cash.receive'],
+        target_screener_number: 'DEMO-002'
+      });
+      return { code: error?.code, message: error?.message };
+    });
+    assert.equal(deniedGrant.code, '42501', 'Non-admin Demo RPC cannot grant cash receive');
+
+    await page.locator('#demo-role').selectOption('administrator');
+    await page.waitForFunction(() => document.querySelector('#demo-mode-status')?.textContent.includes('已核准'));
+    await page.locator('#admin-tab-questionnaire').click();
+
     const layouts = [];
     for (const width of [1280, 360, 375, 390, 430]) {
       await page.setViewportSize({ width, height: 800 });
