@@ -68,6 +68,8 @@ const baseUrl = (process.env.BASE_URL || 'http://127.0.0.1:4173').replace(/\/$/,
       if (window.QuestionnaireScreening?.kitPicker) {
         window.QuestionnaireScreening.kitPicker.validate = () => true;
       }
+      const screener = document.querySelector('#screener');
+      if (screener) screener.value = 'DEMO-TEST';
       document.querySelector('#questionnaire-form')?.dispatchEvent(
         new Event('submit', { bubbles: true, cancelable: true })
       );
