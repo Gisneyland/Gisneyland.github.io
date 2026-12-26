@@ -11,12 +11,52 @@ const baseUrl = (process.env.BASE_URL || 'http://127.0.0.1:4173').replace(/\/$/,
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   const pageErrors = [];
   const supabaseRequests = [];
+  const forbiddenRequests = [];
+  const publicRouteResults = [];
   page.on('pageerror', error => pageErrors.push(error.message));
   page.on('request', request => {
-    if (/\.supabase\.co|supabase\.in/i.test(request.url())) supabaseRequests.push(request.url());
+    const url = request.url();
+    if (/\\.supabase\\.co|supabase\\.in/i.test(url)) supabaseRequests.push(url);
+    if (/\\/functions\\/v1\\/|linepay|ecpay|newebpay|stripe\\.com|paypal\\.com/i.test(url)) forbiddenRequests.push(url);
   });
 
   try {
+    // Public and Preview-safe route smoke: no auth, database, payment or write actions.
+    const publicRoutes = [
+      '/', '/news/', '/activity/', '/screening/', '/support/', '/about/',
+      '/services/', '/contact/', '/privacy/', '/pride/', '/forms/',
+      '/admin/', '/admin/demo/', '/offline.html', '/404.html'
+    ];
+    for (const route of publicRoutes) {
+      for (const width of [1280, 390]) {
+        await page.setViewportSize({ width, height: 844 });
+        const response = await page.goto(baseUrl + route, { waitUntil: 'domcontentloaded' });
+        assert.equal(response?.status(), 200, route + ' should return HTTP 200 at ' + width + 'px');
+        await page.locator('body').waitFor({ state: 'visible' });
+        assert.ok(await page.locator('h1').count(), route + ' should have a primary heading');
+        assert.equal(await page.locator('#preview-safety-banner').isVisible(), true,
+          route + ' should display the Preview safety notice');
+        const geometry = await page.evaluate(() => ({
+          width: window.innerWidth,
+          documentWidth: document.documentElement.scrollWidth,
+          bodyWidth: document.body.scrollWidth
+        }));
+        assert.ok(geometry.documentWidth <= width && geometry.bodyWidth <= width,
+          route + ' must not overflow at ' + width + 'px: ' + JSON.stringify(geometry));
+        const brokenLocalImages = await page.locator('img').evaluateAll(images => images
+          .filter(image => image.complete && image.naturalWidth === 0 &&
+            (!image.currentSrc || new URL(image.currentSrc, location.href).origin === location.origin))
+          .map(image => image.currentSrc || image.src));
+        assert.deepEqual(brokenLocalImages, [], route + ' has broken same-origin images');
+        publicRouteResults.push({ route, width, status: response.status(), title: await page.title(), ...geometry });
+      }
+    }
+    const missing = await page.goto(baseUrl + '/__acceptance_missing_route__/', { waitUntil: 'domcontentloaded' });
+    assert.equal(missing?.status(), 404, 'Unknown routes must return HTTP 404');
+    assert.deepEqual(supabaseRequests, [], 'Public and Preview pages must not contact Supabase');
+    assert.deepEqual(forbiddenRequests, [], 'Public and Preview pages must not contact payment or Edge Function endpoints');
+
+    await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto(baseUrl + '/admin/demo/', { waitUntil: 'domcontentloaded' });
     await page.locator('#demo-quick-login').waitFor({ state: 'visible', timeout: 20000 });
     await page.locator('#demo-quick-login').click();
@@ -145,9 +185,11 @@ const baseUrl = (process.env.BASE_URL || 'http://127.0.0.1:4173').replace(/\/$/,
       { timeout: 10000 });
     assert.deepEqual(pageErrors, [], 'No uncaught browser JavaScript errors');
     assert.deepEqual(supabaseRequests, [], 'Demo must not contact Supabase');
+    assert.deepEqual(forbiddenRequests, [], 'Demo must not contact payment or Edge Function endpoints');
     process.stdout.write(JSON.stringify({
-      result: 'passed', roles: 5, layouts, outsideClick: true, escape: true,
-      emptyQueue: true, loadFailureRetry: true, pageErrors, supabaseRequests
+      result: 'passed', publicRoutes: publicRouteResults, missingRouteStatus: 404,
+      roles: 5, layouts, outsideClick: true, escape: true,
+      emptyQueue: true, loadFailureRetry: true, pageErrors, supabaseRequests, forbiddenRequests
     }, null, 2) + '\n');
   } finally {
     await browser.close();
