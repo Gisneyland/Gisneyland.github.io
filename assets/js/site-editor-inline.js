@@ -39,13 +39,20 @@
     }
     function position(node, rect, below = false) {
       if (!node || !rect) return;
-      const width = Math.min(node.offsetWidth || 320, Math.max(0, global.innerWidth - 16));
+      // visualViewport excludes the on-screen keyboard on mobile browsers.
+      const viewport = global.visualViewport;
+      const leftEdge = viewport?.offsetLeft || 0;
+      const topEdge = viewport?.offsetTop || 0;
+      const viewportWidth = viewport?.width || global.innerWidth;
+      const viewportHeight = viewport?.height || global.innerHeight;
+      const width = Math.min(node.offsetWidth || 320, Math.max(0, viewportWidth - 16));
+      const height = Math.min(node.offsetHeight || 44, Math.max(0, viewportHeight - 16));
       node.style.maxWidth = 'calc(100vw - 16px)';
-      node.style.left = `${Math.max(8, Math.min(rect.left, global.innerWidth - width - 8))}px`;
-      // Keep the floating panel clear of the fixed bottom nav (#109 工作包6).
+      node.style.left = `${Math.max(leftEdge + 8, Math.min(rect.left, leftEdge + viewportWidth - width - 8))}px`;
+      // Keep the floating panel clear of the fixed bottom nav and virtual keyboard.
       const navHeight = document.querySelector('.bottom-nav')?.offsetHeight || 0;
-      node.style.top = `${Math.max(8, Math.min(below ? rect.bottom + 8 : rect.top - (node.offsetHeight || 44) - 8,
-        global.innerHeight - navHeight - (node.offsetHeight || 44) - 8))}px`;
+      const desiredTop = below ? rect.bottom + 8 : rect.top - height - 8;
+      node.style.top = `${Math.max(topEdge + 8, Math.min(desiredTop, topEdge + viewportHeight - navHeight - height - 8))}px`;
     }
     function floating(node) {
       node.style.position = 'fixed'; node.style.zIndex = '10060'; node.hidden = true;
@@ -697,6 +704,10 @@
         updateSelection();
       };
       listen(global, 'scroll', reposition, true); listen(global, 'resize', reposition);
+      if (global.visualViewport) {
+        listen(global.visualViewport, 'resize', reposition);
+        listen(global.visualViewport, 'scroll', reposition);
+      }
     }
     function stop() {
       if (!running) return;
