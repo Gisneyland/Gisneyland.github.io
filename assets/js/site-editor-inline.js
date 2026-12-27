@@ -420,13 +420,31 @@
       toolbar.querySelector('[data-count]').textContent = `${counts.words} 字詞／${counts.chars} 字元`;
       position(toolbar, rect && (rect.width || rect.height) ? rect : record.element.getBoundingClientRect());
     }
-    dialogs = global.SiteEditorDialogs.create({
-      baseline, getDraft, mutate, notify, uploadMedia, enabled,
-      element, button, floating, position, selectedNow, selectedRecord,
-      restoreSelection, recordFor, records, flush, commit, insert,
-      reselect, rich, SOURCE_TYPES, MEDIA_TYPES, VISUAL_TYPES,
-      getUi: () => ui, getSelected: () => selected,
-      setComposing: value => { composing = value; }
+    // Dialogs are optional enhancements; a missing/failed bundle must not
+    // prevent the core inline editor and its formatting toolbar from starting.
+    if (global.SiteEditorDialogs && typeof global.SiteEditorDialogs.create === 'function') {
+      try {
+        dialogs = global.SiteEditorDialogs.create({
+          baseline, getDraft, mutate, notify, uploadMedia, enabled,
+          element, button, floating, position, selectedNow, selectedRecord,
+          restoreSelection, recordFor, records, flush, commit, insert,
+          reselect, rich, SOURCE_TYPES, MEDIA_TYPES, VISUAL_TYPES,
+          getUi: () => ui, getSelected: () => selected,
+          setComposing: value => { composing = value; }
+        });
+      } catch (error) {
+        notify('編輯器對話視窗模組初始化失敗；基本文字格式仍可使用。');
+        dialogs = null;
+      }
+    } else {
+      notify('編輯器對話視窗模組未載入；基本文字格式仍可使用。');
+    }
+    const unavailableDialog = () => notify('此進階編輯功能暫時無法使用，請重新整理頁面後再試。');
+    dialogs ||= Object.freeze({
+      findReplace: unavailableDialog, sourceEditor: unavailableDialog,
+      mediaEditor: unavailableDialog, componentEditor: unavailableDialog,
+      close() {}, isOpen: () => false, getSourceDraft: () => null,
+      setSourceDraft() {}, reset() {}
     });
     function buildUI() {
       ui = element('div', 'site-editor-inline-root');
