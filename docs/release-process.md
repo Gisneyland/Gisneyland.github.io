@@ -44,6 +44,22 @@
 - 驗收報告記錄 commit SHA、Preview URL、SSO 狀態、CI run、瀏覽器 Console、Network request、手機／桌面檢查與已知限制。
 - 若 Preview deployment 因平台額度或授權阻塞，應記錄阻塞並先完成不依賴部署的測試；不得反覆無限制重試。
 
+
+### Vercel Preview 專案設定（2026-12-28）
+
+專案：`gisneyland-preview`（`prj_nW4jL7SNcI5MT2MVU1tWIEpnEctQ`）。SSO 回讀為 `enabled=true`、`deploymentType=all`，不得關閉。
+
+已透過 Vercel Project Settings API 提交以下設定更新：
+
+- Framework：`jekyll`
+- Install Command：`bundle install`
+- Build Command：`node scripts/vercel-preview-build.cjs`
+- Output Directory：`_site`
+- Node.js：`22.x`
+- Ignored Build Step：`node -e "process.exit(process.env.VERCEL_ENV === 'production' ? 0 : 1)"`（Production 回傳 0 以略過；Preview 回傳 1 以繼續建置）
+
+**驗證限制：**更新 API 已接受請求，且更新後重新讀取確認 SSO 仍啟用；但目前可用的 Vercel Project read API 回傳資料未包含 Build Command、Output Directory、Install Command 或 Ignored Build Step 欄位，因此上述四項仍標記為「已提交、未能獨立 read-back」。在取得設定回讀證據前，不得建立 Vercel Preview deployment，也不得將此項標記為 P0 完成。最近一次已知 Vercel 部署仍為舊版／CANCELED，不可拿來替代最新 PR Preview。
+
 ## 5. Supabase Migration 流程
 
 ### 開發與測試
