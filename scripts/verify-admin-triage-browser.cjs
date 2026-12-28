@@ -66,6 +66,12 @@ const baseUrl = (process.env.BASE_URL || 'http://127.0.0.1:4173').replace(/\/$/,
       layouts.push({ width, moreRect, popover });
       await page.keyboard.press('Escape');
       await page.waitForFunction(() => document.querySelector('#admin-triage-popover').hidden);
+
+      // Reopen the queue and verify a click outside the toolbar dismisses it.
+      await more.click();
+      await triageButton.click();
+      await page.mouse.click(width - 4, 780);
+      await page.waitForFunction(() => document.querySelector('#admin-triage-popover').hidden);
     }
 
     assert.deepEqual(pageErrors, [], 'No uncaught browser JavaScript errors');
