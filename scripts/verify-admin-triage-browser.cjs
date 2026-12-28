@@ -74,6 +74,58 @@ const baseUrl = (process.env.BASE_URL || 'http://127.0.0.1:4173').replace(/\/$/,
       await page.waitForFunction(() => document.querySelector('#admin-triage-popover').hidden);
     }
 
+    // Exercise the actual rendered empty and failed states using the Demo-local
+    // client only; no Supabase or external network request is made.
+    await page.evaluate(() => {
+      const client = window.questionnaireSupabase;
+      if (!client || typeof client.rpc !== 'function') {
+        throw new Error('Demo-local questionnaire client is unavailable');
+      }
+      const originalRpc = client.rpc.bind(client);
+      let scenario = 'empty';
+      client.rpc = (name, args) => {
+        if (name === 'triage_list') {
+          return Promise.resolve(scenario === 'empty'
+            ? { data: { items: [], deferred: [] }, error: null }
+            : { data: null, error: { message: 'Synthetic triage list failure' } });
+        }
+        return originalRpc(name, args);
+      };
+      window.setTriageSmokeScenario = next => {
+        scenario = next;
+        document.dispatchEvent(new CustomEvent('staff-profile-ready', { detail: {
+          user_id: 'demo-smoke-admin',
+          account_role: 'administrator',
+          approval_status: 'approved',
+          privacy_consent_at: '2026-12-28T00:00:00Z',
+          permissions: []
+        } }));
+      };
+    });
+
+    const openTriage = async () => {
+      await page.locator('#admin-header-more-toggle').click();
+      const entry = page.locator('#admin-header-triage-open');
+      await entry.waitFor({ state: 'visible' });
+      await entry.click();
+      await page.waitForFunction(() => !document.querySelector('#admin-triage-popover')?.hidden);
+    };
+
+    await page.evaluate(() => window.setTriageSmokeScenario('empty'));
+    await page.waitForFunction(() => document.querySelector('#admin-triage')?.textContent.includes('佇列已清空'));
+    await openTriage();
+    await page.locator('#admin-triage').getByText('佇列已清空。').waitFor({ state: 'visible' });
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => document.querySelector('#admin-triage-popover').hidden);
+
+    await page.evaluate(() => window.setTriageSmokeScenario('error'));
+    await page.waitForFunction(() => document.querySelector('#admin-header-triage-count')?.textContent === '!');
+    await openTriage();
+    await page.locator('#admin-triage .triage-retry').waitFor({ state: 'visible' });
+    await page.locator('#admin-triage').getByText(/待處理佇列載入失敗/).waitFor({ state: 'visible' });
+    await page.locator('#admin-triage .triage-retry').click();
+    await page.waitForFunction(() => document.querySelector('#admin-triage')?.textContent.includes('待處理佇列載入失敗'));
+
     assert.deepEqual(pageErrors, [], 'No uncaught browser JavaScript errors');
     assert.deepEqual(supabaseRequests, [], 'Demo must not contact Supabase');
     process.stdout.write(JSON.stringify({ result: 'passed', roles: 5, layouts, pageErrors, supabaseRequests }, null, 2) + '\n');
