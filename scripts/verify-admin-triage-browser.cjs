@@ -83,16 +83,20 @@ const baseUrl = (process.env.BASE_URL || 'http://127.0.0.1:4173').replace(/\/$/,
       }
       const originalRpc = client.rpc.bind(client);
       let scenario = 'empty';
+      let remainingFailures = 0;
       client.rpc = (name, args) => {
         if (name === 'triage_list') {
-          return Promise.resolve(scenario === 'empty'
-            ? { data: { items: [], deferred: [] }, error: null }
-            : { data: null, error: { message: 'Synthetic triage list failure' } });
+          if (scenario === 'error' && remainingFailures > 0) {
+            remainingFailures -= 1;
+            return Promise.resolve({ data: null, error: { message: 'Synthetic triage list failure' } });
+          }
+          return Promise.resolve({ data: { items: [], deferred: [] }, error: null });
         }
         return originalRpc(name, args);
       };
       window.setTriageSmokeScenario = next => {
         scenario = next;
+        remainingFailures = next === 'error' ? 1 : 0;
         document.dispatchEvent(new CustomEvent('staff-profile-ready', { detail: {
           user_id: 'demo-smoke-admin',
           account_role: 'administrator',
@@ -124,7 +128,11 @@ const baseUrl = (process.env.BASE_URL || 'http://127.0.0.1:4173').replace(/\/$/,
     await page.locator('#admin-triage .triage-retry').waitFor({ state: 'visible' });
     await page.locator('#admin-triage').getByText(/待處理佇列載入失敗/).waitFor({ state: 'visible' });
     await page.locator('#admin-triage .triage-retry').click();
-    await page.waitForFunction(() => document.querySelector('#admin-triage')?.textContent.includes('待處理佇列載入失敗'));
+    await page.waitForFunction(() => document.querySelector('#admin-triage')?.textContent.includes('佇列已清空'));
+    assert.equal(await page.locator('#admin-triage .triage-retry').count(), 0,
+      'Retry should clear the transient error and restore the empty-queue state');
+    assert.notEqual(await page.locator('#admin-header-triage-count').textContent(), '!',
+      'Retry should clear the failed queue indicator');
 
     assert.deepEqual(pageErrors, [], 'No uncaught browser JavaScript errors');
     assert.deepEqual(supabaseRequests, [], 'Demo must not contact Supabase');
