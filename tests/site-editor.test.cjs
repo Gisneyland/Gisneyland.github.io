@@ -707,3 +707,28 @@ test('browser: static CRUD/order, nested cards, safe blocks/navigation, private 
   });
   assert.deepEqual(errors, []);
 });
+
+test('editor dialog bundle failure degrades gracefully without hiding the formatting toolbar', () => {
+  const inline = fs.readFileSync(path.join(root, 'assets/js/site-editor-inline.js'), 'utf8');
+  assert.match(inline, /global\.SiteEditorDialogs && typeof global\.SiteEditorDialogs\.create === 'function'/);
+  assert.match(inline, /編輯器對話視窗模組初始化失敗/);
+  assert.match(inline, /dialogs \|\|= Object\.freeze/);
+  assert.match(inline, /function buildUI\(\)/);
+  assert.ok(inline.indexOf('dialogs ||= Object.freeze') < inline.indexOf('function buildUI()'));
+  for (const command of ['粗體', '斜體', '底線', '刪除線', '加入連結', '復原', '重做']) {
+    assert.ok(inline.includes(command), `missing formatting action: ${command}`);
+  }
+});
+
+test('editor floating controls account for visual viewport and mobile keyboard changes', () => {
+  const inline = fs.readFileSync(path.join(root, 'assets/js/site-editor-inline.js'), 'utf8');
+  const css = fs.readFileSync(path.join(root, 'assets/css/site-editor.css'), 'utf8');
+  assert.match(inline, /global\.visualViewport/);
+  assert.match(inline, /visualViewport, 'resize'/);
+  assert.match(inline, /visualViewport, 'scroll'/);
+  assert.match(inline, /viewportHeight/);
+  assert.match(css, /100dvh/);
+  assert.match(css, /env\(safe-area-inset-bottom/);
+  assert.match(css, /@media \(max-width: 640px\)/);
+  assert.match(css, /min-width: 44px/);
+});

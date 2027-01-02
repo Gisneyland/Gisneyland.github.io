@@ -39,13 +39,20 @@
     }
     function position(node, rect, below = false) {
       if (!node || !rect) return;
-      const width = Math.min(node.offsetWidth || 320, Math.max(0, global.innerWidth - 16));
+      // visualViewport excludes the on-screen keyboard on mobile browsers.
+      const viewport = global.visualViewport;
+      const leftEdge = viewport?.offsetLeft || 0;
+      const topEdge = viewport?.offsetTop || 0;
+      const viewportWidth = viewport?.width || global.innerWidth;
+      const viewportHeight = viewport?.height || global.innerHeight;
+      const width = Math.min(node.offsetWidth || 320, Math.max(0, viewportWidth - 16));
+      const height = Math.min(node.offsetHeight || 44, Math.max(0, viewportHeight - 16));
       node.style.maxWidth = 'calc(100vw - 16px)';
-      node.style.left = `${Math.max(8, Math.min(rect.left, global.innerWidth - width - 8))}px`;
-      // Keep the floating panel clear of the fixed bottom nav (#109 工作包6).
+      node.style.left = `${Math.max(leftEdge + 8, Math.min(rect.left, leftEdge + viewportWidth - width - 8))}px`;
+      // Keep the floating panel clear of the fixed bottom nav and virtual keyboard.
       const navHeight = document.querySelector('.bottom-nav')?.offsetHeight || 0;
-      node.style.top = `${Math.max(8, Math.min(below ? rect.bottom + 8 : rect.top - (node.offsetHeight || 44) - 8,
-        global.innerHeight - navHeight - (node.offsetHeight || 44) - 8))}px`;
+      const desiredTop = below ? rect.bottom + 8 : rect.top - height - 8;
+      node.style.top = `${Math.max(topEdge + 8, Math.min(desiredTop, topEdge + viewportHeight - navHeight - height - 8))}px`;
     }
     function floating(node) {
       node.style.position = 'fixed'; node.style.zIndex = '10060'; node.hidden = true;
@@ -420,13 +427,31 @@
       toolbar.querySelector('[data-count]').textContent = `${counts.words} 字詞／${counts.chars} 字元`;
       position(toolbar, rect && (rect.width || rect.height) ? rect : record.element.getBoundingClientRect());
     }
-    dialogs = global.SiteEditorDialogs.create({
-      baseline, getDraft, mutate, notify, uploadMedia, enabled,
-      element, button, floating, position, selectedNow, selectedRecord,
-      restoreSelection, recordFor, records, flush, commit, insert,
-      reselect, rich, SOURCE_TYPES, MEDIA_TYPES, VISUAL_TYPES,
-      getUi: () => ui, getSelected: () => selected,
-      setComposing: value => { composing = value; }
+    // Dialogs are optional enhancements; a missing/failed bundle must not
+    // prevent the core inline editor and its formatting toolbar from starting.
+    if (global.SiteEditorDialogs && typeof global.SiteEditorDialogs.create === 'function') {
+      try {
+        dialogs = global.SiteEditorDialogs.create({
+          baseline, getDraft, mutate, notify, uploadMedia, enabled,
+          element, button, floating, position, selectedNow, selectedRecord,
+          restoreSelection, recordFor, records, flush, commit, insert,
+          reselect, rich, SOURCE_TYPES, MEDIA_TYPES, VISUAL_TYPES,
+          getUi: () => ui, getSelected: () => selected,
+          setComposing: value => { composing = value; }
+        });
+      } catch (error) {
+        notify('編輯器對話視窗模組初始化失敗；基本文字格式仍可使用。');
+        dialogs = null;
+      }
+    } else {
+      notify('編輯器對話視窗模組未載入；基本文字格式仍可使用。');
+    }
+    const unavailableDialog = () => notify('此進階編輯功能暫時無法使用，請重新整理頁面後再試。');
+    dialogs ||= Object.freeze({
+      findReplace: unavailableDialog, sourceEditor: unavailableDialog,
+      mediaEditor: unavailableDialog, componentEditor: unavailableDialog,
+      close() {}, isOpen: () => false, getSourceDraft: () => null,
+      setSourceDraft() {}, reset() {}
     });
     function buildUI() {
       ui = element('div', 'site-editor-inline-root');
@@ -679,6 +704,10 @@
         updateSelection();
       };
       listen(global, 'scroll', reposition, true); listen(global, 'resize', reposition);
+      if (global.visualViewport) {
+        listen(global.visualViewport, 'resize', reposition);
+        listen(global.visualViewport, 'scroll', reposition);
+      }
     }
     function stop() {
       if (!running) return;
