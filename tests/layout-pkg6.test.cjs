@@ -122,7 +122,8 @@ test('站內編輯面板不蓋底欄', () => {
   assert.doesNotMatch(editor, /bottom: (85|80|68)px/);
   assert.match(editor, /calc\(var\(--bottom-nav-height, 4\.25rem\) \+ 12px\)/);
   const inline = read('assets/js/site-editor-inline.js');
-  assert.match(inline, /global\.innerHeight - navHeight/);
+  assert.match(inline, /global\.visualViewport/);
+  assert.match(inline, /topEdge \+ viewportHeight - navHeight - height - 8/);
 });
 
 test('觸控目標 >=44px（無 <2.75rem 的 min-height 互動目標）', () => {
