@@ -721,7 +721,7 @@ test('editor dialog bundle failure degrades gracefully without hiding the format
 });
 
 test('editor floating controls account for visual viewport and mobile keyboard changes', () => {
-  const inline = read('assets/js/site-editor-inline.js');
+  const inline = fs.readFileSync(path.join(root, 'assets/js/site-editor-inline.js'), 'utf8');
   const css = fs.readFileSync(path.join(root, 'assets/css/site-editor.css'), 'utf8');
   assert.match(inline, /global\.visualViewport/);
   assert.match(inline, /visualViewport, 'resize'/);
