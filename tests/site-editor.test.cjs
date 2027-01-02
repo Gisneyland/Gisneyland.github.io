@@ -709,7 +709,7 @@ test('browser: static CRUD/order, nested cards, safe blocks/navigation, private 
 });
 
 test('editor dialog bundle failure degrades gracefully without hiding the formatting toolbar', () => {
-  const inline = read('assets/js/site-editor-inline.js');
+  const inline = fs.readFileSync(path.join(root, 'assets/js/site-editor-inline.js'), 'utf8');
   assert.match(inline, /global\.SiteEditorDialogs && typeof global\.SiteEditorDialogs\.create === 'function'/);
   assert.match(inline, /編輯器對話視窗模組初始化失敗/);
   assert.match(inline, /dialogs \|\|= Object\.freeze/);
@@ -722,7 +722,7 @@ test('editor dialog bundle failure degrades gracefully without hiding the format
 
 test('editor floating controls account for visual viewport and mobile keyboard changes', () => {
   const inline = read('assets/js/site-editor-inline.js');
-  const css = read('assets/css/site-editor.css');
+  const css = fs.readFileSync(path.join(root, 'assets/css/site-editor.css'), 'utf8');
   assert.match(inline, /global\.visualViewport/);
   assert.match(inline, /visualViewport, 'resize'/);
   assert.match(inline, /visualViewport, 'scroll'/);
